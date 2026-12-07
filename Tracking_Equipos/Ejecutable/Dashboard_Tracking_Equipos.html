@@ -154,6 +154,18 @@ button{font-family:inherit}
 .gyq-k2 [data-k]{cursor:pointer}.gyq-k2 [data-k]:hover{box-shadow:0 0 18px -6px var(--c)}
 .gyq-k2 em.who{display:table;font:800 10px Inter;letter-spacing:.6px;background:#ffd966;color:#14182b;border-radius:5px;padding:1px 7px;margin-bottom:4px;font-style:normal}
 .gyq-mx th{white-space:normal}.gyq-mx td,.gyq-mx th{padding:6px 6px}
+.stm2{overflow-x:auto}.stm-g{display:grid;gap:5px;align-items:stretch;min-width:720px}
+.stm-g .gh{font:800 10.5px Inter;letter-spacing:1px;text-transform:uppercase;text-align:center;color:#5fd4f0;padding:2px 0 4px;border-bottom:2px solid rgba(95,212,240,.35)}
+.stm-g .ch{font:700 9.5px Inter;letter-spacing:.5px;text-transform:uppercase;text-align:center;color:#9fb3d9;padding:2px 2px 3px;align-self:end}
+.stm-g .rh{font:700 12px Inter;color:var(--text);display:flex;flex-direction:column;justify-content:center}
+.stm-g .rh small{font:500 10.5px Inter;color:var(--muted)}
+.stm-g .c{border-radius:8px;background:#0f1630;border:1px solid transparent;text-align:center;padding:5px 4px 4px;cursor:pointer;transition:.15s;min-height:40px;display:flex;flex-direction:column;justify-content:center}
+.stm-g .c:hover{border-color:#5fd4f0;transform:translateY(-1px)}
+.stm-g .c b{font:700 18px/1 Rajdhani;color:#eef3ff;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+.stm-g .c span{font-size:10px;margin-top:1px;color:#c9d6f5;opacity:.9}
+.stm-g .c.z b{color:#3d4a70}.stm-g .c.z,.stm-g .c.nk{cursor:default}
+.stm-g .tot .c{background:#131c3a;border-color:rgba(255,255,255,.08)}
+.stm-g .rh.tot{color:#ffe14d;letter-spacing:.8px}
 .obar{display:flex;height:16px;border-radius:5px;overflow:hidden;margin:7px 0 4px;background:rgba(255,255,255,.05)}
 .obar i{display:flex;align-items:center;justify-content:center;font:700 10.5px Inter;color:#0b1226;cursor:pointer;min-width:14px}
 .olg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10.5px;color:var(--text2)}.olg em{font-style:normal;cursor:pointer}.olg em:before{content:'';display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:4px}
@@ -289,7 +301,7 @@ footer{margin-top:30px;color:var(--muted);font-size:11.5px;text-align:center}
   <div class="gyq-k2" id="gyq-k"></div>
   <div class="grid2 gyq-g">
     <div class="card"><h3>Estado del proceso de suministro según MRs generadas</h3><div class="hint">Cantidades por etapa · clic para ver las líneas</div><div class="gyq-pie"><svg id="gyq-pie" viewBox="0 0 170 170"></svg><div class="gyq-lg" id="gyq-lg"></div></div></div>
-    <div class="card"><h3>Material × etapa</h3><div class="hint">Cantidades por especialidad y etapa, como la tabla de la presentación · clic en una celda para ver las líneas</div><div style="overflow-x:auto"><table class="mx gyq-mx" id="gyq-mx"></table></div></div>
+    <div class="card"><h3>Material × etapa</h3><div class="hint">Cantidades por especialidad, como la tabla de la presentación · clic en una celda para ver las líneas · el color sube con la cantidad</div><div class="stm2"><div class="stm-g" id="gyq-mx"></div></div></div>
   </div>
   <div class="card" style="margin-top:14px"><h3><span class="gyq-l">!</span> A. Materiales <span class="gyq-y">sin comprar</span></h3><div class="hint" id="gyq-ah"></div><div style="overflow-x:auto;max-height:440px"><table class="t gyq-t" id="gyq-a"></table></div></div>
   <div class="card" style="margin-top:14px"><h3><span class="gyq-l">!</span> B. Principales <span class="gyq-y">ODB</span> <small id="gyq-bt"></small></h3><div class="hint" id="gyq-bh"></div><div style="overflow-x:auto;max-height:520px"><table class="t gyq-t" id="gyq-b"></table></div></div>
@@ -961,6 +973,7 @@ const ETG = ETAPAS.concat(['Suma global fija aliado construcción', 'Suministro 
 const GS = x => x.fs || x.et;   // etapa como en la presentación: lo del aliado va aparte de 'Recibido'
 Object.assign(ET_D, { 'Suma global fija aliado construcción': 'Aliado · ODS', 'Suministro aliado de construcción': 'Aliado · contratista' });
 const HOJAS = ['Pad Tillavá', 'Troncales Eléctricas', 'Troncales Mecánicas'];
+const NR = n => Math.round(Number(n || 0)).toLocaleString('es-CO');
 function gyq(R) {
   const ALI = x => !!x.fs || x.et === 'Suministro aliado de construcción';
   const tot = qs(R), sin = R.filter(x => PLAN(x) && !ALI(x)), ali = R.filter(ALI), con = R.filter(x => !PLAN(x) && !ALI(x));
@@ -979,10 +992,10 @@ function gyq(R) {
   const cnt = OBE.map(([k, l, c]) => [k, l, c, O.filter(o => o.est === k).length]), ab = O.filter(o => o.est !== 'CERRADA' && o.est !== 'CANCELADA').length;
   const bar = O.length ? `<div class="obar">${cnt.filter(z => z[3]).map(([k, l, c, n]) => `<i data-o="${k}" style="background:${c};flex:${Math.max(n, O.length * .06)}" title="${l}: ${n}">${n}</i>`).join('')}</div><div class="olg">${cnt.filter(z => z[3]).map(([k, l, c, n]) => `<em data-o="${k}" style="--c:${c}">${l} ${n}</em>`).join('')}</div>` : '<small>Sin ODB asignadas</small>';
   $('gyq-k').innerHTML = `<div style="--c:#00e5ff" data-k="mr"><span>MR emitidas</span><b>${N(mrs)}</b><small>${N(R.length)} líneas</small></div>
-    <div style="--c:#eef3ff" data-k="tot"><span>Total cantidades en MR</span><b>${N1(tot)}</b><small>suma de cantidades</small></div><div class="op">=</div>
-    <div style="--c:#ff3d71" data-k="sin"><em class="who">ECOPETROL</em><span>Cantidades sin ODB</span><b>${N1(qs(sin))}</b><small>${pct(qs(sin))} · ${N(sin.length)} líneas en planeación</small></div><div class="op">+</div>
-    <div style="--c:#b46bff" data-k="con"><em class="who">ECOPETROL</em><span>Cantidades con ODB / tránsito</span><b>${N1(qs(con))}</b><small>${pct(qs(con))} · ${N(con.length)} líneas</small></div><div class="op">+</div>
-    <div style="--c:#ffb000" data-k="ali"><em class="who">ALIADO</em><span>Materiales suministro aliado construcción</span><b>${N1(qs(ali))}</b><small>${pct(qs(ali))} · suma global fija ${N1(qs(sgf))} · suministro ${N1(qs(sal))}</small></div>
+    <div style="--c:#eef3ff" data-k="tot"><span>Total cantidades en MR</span><b>${NR(tot)}</b><small>suma de cantidades</small></div><div class="op">=</div>
+    <div style="--c:#ff3d71" data-k="sin"><em class="who">ECOPETROL</em><span>Cantidades sin ODB</span><b>${NR(qs(sin))}</b><small>${pct(qs(sin))} · ${N(sin.length)} líneas en planeación</small></div><div class="op">+</div>
+    <div style="--c:#b46bff" data-k="con"><em class="who">ECOPETROL</em><span>Cantidades con ODB / tránsito</span><b>${NR(qs(con))}</b><small>${pct(qs(con))} · ${N(con.length)} líneas</small></div><div class="op">+</div>
+    <div style="--c:#ffb000" data-k="ali"><em class="who">ALIADO</em><span>Materiales suministro aliado construcción</span><b>${NR(qs(ali))}</b><small>${pct(qs(ali))} · suma global fija ${NR(qs(sgf))} · suministro ${NR(qs(sal))}</small></div>
     <div style="--c:#4d7cff"><span>ODB</span><b>${N(O.length)} <small style="display:inline;font:600 12px Inter">· ${N(ab)} abiertas</small></b>${bar}</div>
     <div style="--c:${cov >= 90 ? '#39ff88' : cov >= 60 ? '#ffe14d' : '#ff3d71'}" data-k="cov"><span>Cobertura materiales comprados</span><b>${cov.toFixed(2).replace('.', ',')}%</b><small>cantidades con ODB / total</small></div>`;
   $('gyq-k').querySelectorAll('[data-k]').forEach(el => { el.title = 'Clic para ver el detalle'; el.onclick = e => { e.stopPropagation(); const k = el.dataset.k;
@@ -993,25 +1006,33 @@ function gyq(R) {
     open_(`ODB ${OBE.find(z => z[0] === el.dataset.o)[1].toLowerCase()}`, `${Q.length} ODB · clic en una ODB para ver la ficha completa`, odbRows(Q)); $('modal').classList.add('wide'); bindOdb(); });
   // torta: etapas por cantidad
   const ce = ETG.map(e => [e, qs(R.filter(x => GS(x) === e)), ETG_C[e]]).filter(z => z[1] || ETAPAS.includes(z[0]));
-  donut('gyq-pie', ce.map(([e, v, c]) => [e, v, c, `${e}: ${N1(v)} (${pct(v)})`]), cov.toFixed(1).replace('.', ',') + '%', 'comprado');
-  $('gyq-lg').innerHTML = ce.map(([e, v, c]) => `<div data-k="${esc(e)}"><span><i style="--c:${c}"></i>${e}<small>${ET_D[e] || ''}</small></span><b>${N1(v)} <small>${pct(v)}</small></b></div>`).join('');
+  donut('gyq-pie', ce.map(([e, v, c]) => [e, v, c, `${e}: ${NR(v)} (${pct(v)})`]), cov.toFixed(1).replace('.', ',') + '%', 'comprado');
+  $('gyq-lg').innerHTML = ce.map(([e, v, c]) => `<div data-k="${esc(e)}"><span><i style="--c:${c}"></i>${e}<small>${ET_D[e] || ''}</small></span><b>${NR(v)} <small>${pct(v)}</small></b></div>`).join('');
   document.querySelectorAll('#gyq-pie [data-k],#gyq-lg [data-k]').forEach(el => el.onclick = () => lineList(el.dataset.k, R.filter(x => GS(x) === el.dataset.k)));
-  // tabla material x etapa (cantidades)
-  const ets = ETG.filter(e => R.some(x => GS(x) === e)), M = {}, MT = {};
-  R.forEach(x => { const g = x.es || '—', e = GS(x); M[g] = M[g] || {}; M[g][e] = (M[g][e] || 0) + (x.q || 0); MT[g] = (MT[g] || 0) + (x.q || 0); });
+  // tabla material x etapa (cantidades) · estilo 'Estatus de HC1'
+  const HEAT = '#00b8ff', hexA = (c, a) => { const n = parseInt(c.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+  const M = {}, MT = {}; R.forEach(x => { const g = x.es || '—', e = GS(x); M[g] = M[g] || {}; M[g][e] = (M[g][e] || 0) + (x.q || 0); MT[g] = (MT[g] || 0) + (x.q || 0); });
   const gs = Object.keys(M).sort((a, b) => a.localeCompare(b));
-  $('gyq-mx').innerHTML = gs.length ? `<tr><th>Material</th>${ets.map(e => `<th style="color:${ETG_C[e]}">${e.replace('Planeación', 'Plan.').replace('Suma global fija aliado construcción', 'SGF aliado').replace('Suministro aliado de construcción', 'Sum. aliado')}</th>`).join('')}<th>Total</th></tr>` +
-    gs.map(g => `<tr><td>${esc(g)}</td>${ets.map(e => { const v = M[g][e] || 0; return `<td data-g="${esc(g)}" data-e="${esc(e)}" style="${v ? `color:${e === 'Recibido' ? '#eef3ff' : ETG_C[e]};font-weight:700` : 'color:#3d4a70'}">${v ? N1(v) : '0'}</td>`; }).join('')}<td style="font-weight:800">${N1(MT[g])}</td></tr>`).join('') +
-    `<tr class="tot"><td>Total general</td>${ets.map(e => `<td style="color:${ETG_C[e]}">${N1(gs.reduce((t, g) => t + (M[g][e] || 0), 0))}</td>`).join('')}<td>${N1(tot)}</td></tr>` : '<tr><td>Sin líneas con el filtro actual</td></tr>';
-  $('gyq-mx').querySelectorAll('td[data-e]').forEach(td => td.onclick = () => { const L = R.filter(x => (x.es || '—') === td.dataset.g && GS(x) === td.dataset.e); if (L.length) lineList(`${td.dataset.g} · ${td.dataset.e}`, L); });
+  const GR = [['Ecopetrol · sin comprar', ['Planeación PY', 'Planeación PC', 'Planeación ABA']], ['Ecopetrol · comprado', ['En fabricación', 'En tránsito', 'Recibido']],
+    ['Aliado construcción', ['Suma global fija aliado construcción', 'Suministro aliado de construcción']]];
+  const CN = { 'Planeación PY': 'Plan. PY', 'Planeación PC': 'Plan. PC', 'Planeación ABA': 'Plan. ABA', 'En fabricación': 'En fabricación', 'En tránsito': 'En tránsito', 'Recibido': 'Recibido', 'Suma global fija aliado construcción': 'Suma global fija', 'Suministro aliado de construcción': 'Suministro aliado' };
+  const G2 = GR.map(([l, es]) => [l, es.filter(e => R.some(x => GS(x) === e))]).filter(z => z[1].length), cols = G2.flatMap(z => z[1]);
+  const mxv = Object.fromEntries(cols.map(e => [e, Math.max(1, ...gs.map(g => M[g][e] || 0))])), mxt = Math.max(1, ...gs.map(g => MT[g]));
+  const cel = (v, max, n, g, e, tot) => `<div class="c${v ? '' : ' z'}${e ? '' : ' nk'}" style="${v && !tot ? `background:${hexA(HEAT, .14 + .80 * v / max)}` : ''}"${e && v ? ` data-g="${esc(g)}" data-e="${esc(e)}"` : ''} title="${esc(g)}${e ? ' · ' + esc(e) : ''}: ${NR(v)}"><b>${NR(v)}</b>${v && n ? `<span>${(100 * v / n).toFixed(1).replace('.', ',')}%</span>` : ''}</div>`;
+  let gx = gs.length ? `<div></div>` + G2.map(([l, es]) => `<div class="gh" style="grid-column:span ${es.length}">${l}</div>`).join('') + `<div class="gh">Totales</div>` +
+    `<div></div>` + cols.map(e => `<div class="ch">${CN[e] || e}</div>`).join('') + `<div class="ch">Total</div>` : '<div class="rh">Sin líneas con el filtro actual</div>';
+  gs.forEach(g => { gx += `<div class="rh">${esc(g)}</div>` + cols.map(e => cel(M[g][e] || 0, mxv[e], MT[g], g, e, false)).join('') + cel(MT[g], mxt, 0, g, '', false); });
+  if (gs.length) gx += `<div class="rh tot">TOTAL GENERAL</div>` + cols.map(e => `<div class="tot" style="display:contents">${cel(gs.reduce((t, g) => t + (M[g][e] || 0), 0), 1, tot, 'Total', e, true)}</div>`).join('') + `<div class="tot" style="display:contents">${cel(tot, 1, 0, 'Total', '', true)}</div>`;
+  $('gyq-mx').style.gridTemplateColumns = `118px repeat(${cols.length + 1},minmax(62px,1fr))`; $('gyq-mx').innerHTML = gx;
+  $('gyq-mx').querySelectorAll('[data-e]').forEach(td => td.onclick = () => { const L = R.filter(x => (td.dataset.g === 'Total' || (x.es || '—') === td.dataset.g) && GS(x) === td.dataset.e); if (L.length) lineList(`${td.dataset.g} · ${td.dataset.e}`, L); });
   // A. materiales sin comprar (agrupado por subproyecto, MR y material)
   const A = {}; sin.forEach(x => { const k = x.sp + '|' + x.et + '|' + x.mr + '|' + (x.ti || x.de || ''); const g = A[k] = A[k] || { sp: x.sp, et: x.et, mr: x.mr, ti: x.ti || x.de || '', q: 0, u: new Set(), fre: null, adq: new Set(), sol: new Set(), L: [] };
     g.q += x.q || 0; if (x.u) g.u.add(x.u); if (x.adq) g.adq.add(x.adq); if (x.sol) g.sol.add(x.sol); const fx = x.fre || x.eta; if (fx && (!g.fre || fx < g.fre)) g.fre = fx; g.L.push(x); });
   const AL = Object.values(A).map(g => (g.d = dias(g.fre), g)).sort((a, b) => ETAPAS.indexOf(a.et) - ETAPAS.indexOf(b.et) || (a.d ?? 9e9) - (b.d ?? 9e9) || b.q - a.q);
   const crit = d => d === null ? ['SIN FECHA', '#6b7aa6'] : d < 0 ? ['ALTA', '#ff3d71'] : d <= 30 ? ['MEDIA', '#ffe14d'] : ['BAJA', '#39ff88'];
-  $('gyq-ah').textContent = sin.length ? `${N(AL.length)} materiales · ${N1(qs(sin))} unidades en planeación (PY, PC, ABA) · por etapa y días restantes · fecha: requerida por el proyecto o, si no la trae, la proyectada · clic para ver las líneas` : 'No hay materiales sin comprar con el filtro actual';
+  $('gyq-ah').textContent = sin.length ? `${N(AL.length)} materiales · ${NR(qs(sin))} unidades en planeación (PY, PC, ABA) · por etapa y días restantes · fecha: requerida por el proyecto o, si no la trae, la proyectada · clic para ver las líneas` : 'No hay materiales sin comprar con el filtro actual';
   $('gyq-a').innerHTML = AL.length ? `<tr><th>Etapa proceso</th><th>Subproyecto</th><th>Documento de ingeniería</th><th>Material sin fuente de suministro</th><th>Cant.</th><th>Fuente</th><th>Solped</th><th>Fecha requerida</th><th>Días rest.</th><th>Criticidad</th></tr>` + AL.slice(0, 500).map((g, i) => { const [cl, cc] = crit(g.d);
-    return `<tr data-k="${i}"><td><span class="pill" style="--c:${ET_C[g.et]}">${esc(g.et.replace('Planeación PY', 'Planeación proyecto').replace('Planeación PC', 'Planeación precontractual').replace('Planeación ABA', 'Planeación abastecimiento'))}</span></td><td>${esc(g.sp)}</td><td>${esc(g.mr)}</td><td>${esc(g.ti)}</td><td style="white-space:nowrap">${N1(g.q)} ${esc([...g.u].join('/'))}</td><td>${esc([...g.adq].join(', ') || '—')}</td><td>${esc([...g.sol].join(', ') || '—')}</td><td>${fd(g.fre)}</td><td style="color:${cc};font-weight:700">${g.d ?? '—'}</td><td><span class="crit" style="--c:${cc}">${cl}</span></td></tr>`; }).join('') : '';
+    return `<tr data-k="${i}"><td><span class="pill" style="--c:${ET_C[g.et]}">${esc(g.et.replace('Planeación PY', 'Planeación proyecto').replace('Planeación PC', 'Planeación precontractual').replace('Planeación ABA', 'Planeación abastecimiento'))}</span></td><td>${esc(g.sp)}</td><td>${esc(g.mr)}</td><td>${esc(g.ti)}</td><td style="white-space:nowrap">${NR(g.q)} ${esc([...g.u].join('/'))}</td><td>${esc([...g.adq].join(', ') || '—')}</td><td>${esc([...g.sol].join(', ') || '—')}</td><td>${fd(g.fre)}</td><td style="color:${cc};font-weight:700">${g.d ?? '—'}</td><td><span class="crit" style="--c:${cc}">${cl}</span></td></tr>`; }).join('') : '';
   $('gyq-a').querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => { const g = AL[+tr.dataset.k]; lineList(`${g.mr} · ${g.ti}`, g.L); });
   // B. principales ODB (abiertas, más atrasadas primero)
   const B = O.filter(o => o.n_ab > 0 || (o.est !== 'CERRADA' && o.est !== 'CANCELADA')).sort((a, b) => (a.dv ?? 9e9) - (b.dv ?? 9e9));
@@ -1028,7 +1049,7 @@ function gyq(R) {
     g.q += x.q || 0; if (x.u) g.u.add(x.u); if (x.odb) g.odb.add(x.odb); if (x.eta && (!g.eta || x.eta < g.eta)) g.eta = x.eta; g.L.push(x); });
   const CL = Object.values(C);
   $('gyq-ch').textContent = CL.length ? `${N(CL.length)} materiales en transferencia sin recibir · clic para ver las líneas` : 'No hay SBT en curso con el filtro actual';
-  $('gyq-c').innerHTML = CL.length ? `<tr><th>Subproyecto</th><th>Documento (MR)</th><th>Material</th><th>Cant.</th><th>Estado</th><th>ODB / traslado</th><th>Llegada</th></tr>` + CL.map((g, i) => `<tr data-k="${i}"><td>${esc(g.sp)}</td><td>${esc(g.mr)}</td><td>${esc(g.ti)}</td><td style="white-space:nowrap">${N1(g.q)} ${esc([...g.u].join('/'))}</td><td><span class="pill" style="--c:${ET_C[g.et] || '#9fb3d9'}">${esc(g.et)}</span></td><td>${esc([...g.odb].join(', ') || '—')}</td><td>${fd(g.eta)}</td></tr>`).join('') : '';
+  $('gyq-c').innerHTML = CL.length ? `<tr><th>Subproyecto</th><th>Documento (MR)</th><th>Material</th><th>Cant.</th><th>Estado</th><th>ODB / traslado</th><th>Llegada</th></tr>` + CL.map((g, i) => `<tr data-k="${i}"><td>${esc(g.sp)}</td><td>${esc(g.mr)}</td><td>${esc(g.ti)}</td><td style="white-space:nowrap">${NR(g.q)} ${esc([...g.u].join('/'))}</td><td><span class="pill" style="--c:${ET_C[g.et] || '#9fb3d9'}">${esc(g.et)}</span></td><td>${esc([...g.odb].join(', ') || '—')}</td><td>${fd(g.eta)}</td></tr>`).join('') : '';
   $('gyq-c').querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => { const g = CL[+tr.dataset.k]; lineList(`${g.mr} · ${g.ti}`, g.L); });
 }
 
