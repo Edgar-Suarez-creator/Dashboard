@@ -775,6 +775,8 @@ function alerts(R) {
 
 // ---------- detalle
 const COLS = [['mr', 'MR'], ['m', 'Mód.'], ['sp', 'Subproyecto'], ['es', 'Especialidad'], ['de', 'Descripción'], ['q', 'Cant.'], ['et', 'Etapa'], ['odb', 'ODB'], ['pv', 'Proveedor'], ['fre', 'Requerida'], ['eta', 'Llegada (real/proy.)'], ['ll', 'Estado llegada']];
+const FS_L = { 'Suma global fija aliado construcción': ['Suma global fija aliado', '#2f6bff'], 'Suministro aliado de construcción': ['Suministro aliado', '#ff2bd6'] };
+const etPill = x => { const f = x.fs && FS_L[x.fs]; return f ? `<span class="pill" style="--c:${f[1]}" title="${esc(x.fs)} · no lleva ODB de Ecopetrol">${f[0]}</span>` : `<span class="pill" style="--c:${ET_C[x.et] || '#9fb3d9'}">${esc(x.et)}</span>`; };
 function table(R) {
   const k = st.sort, d = st.dir;
   R = R.slice().sort((a, b) => { const x = a[k] ?? '', y = b[k] ?? ''; return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))) * d; });
@@ -782,15 +784,15 @@ function table(R) {
   $('more').style.display = R.length > st.lim ? '' : 'none';
   $('tbl').innerHTML = `<tr>${COLS.map(([c, l]) => `<th data-c="${c}">${l}${st.sort === c ? (d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>` +
     R.slice(0, st.lim).map((x, i) => `<tr data-i="${ITEMS.indexOf(x)}"><td>${esc(x.mr)}${x.dup ? ' <span class="pill" style="--c:#ff9f1c" title="Misma MR, versión, ítem, TAG, área, descripción, cantidad, No. Orden de Compra e ítem de la OC en el mismo archivo">duplicada</span>' : x.rep ? ' <span class="pill" style="--c:#b46bff" title="Mismo ítem de MR (MR, versión, ítem, TAG, área, descripción y cantidad) registrado con otra OC o ítem de OC en el mismo archivo">MR en varias OC</span>' : ''}</td><td>${x.m}</td><td>${esc(x.sp)}</td><td>${esc(x.eq || x.es)}</td><td><div class="clip">${esc(x.de || x.ti || '')}</div></td><td style="white-space:nowrap">${N1(x.q)} ${esc(x.u)}</td>
-      <td><span class="pill" style="--c:${ET_C[x.et] || '#9fb3d9'}">${esc(x.et)}</span></td><td>${esc(x.odb || '—')}</td><td>${esc(x.pv || '—')}</td><td>${fd(x.fre)}</td><td>${fd(x.eta)}</td><td><span class="pill" style="--c:${LL_C[x.ll]}">${esc(x.ll)}</span></td></tr>`).join('');
+      <td>${etPill(x)}</td><td>${esc(x.odb || '—')}</td><td>${esc(x.pv || (x.fs ? 'Aliado construcción' : '—'))}</td><td>${fd(x.fre || x.frp)}</td><td>${fd(x.eta)}</td><td><span class="pill" style="--c:${LL_C[x.ll]}">${esc(x.ll)}</span></td></tr>`).join('');
   $('tbl').querySelectorAll('th').forEach(th => th.onclick = () => { st.dir = st.sort === th.dataset.c ? -st.dir : 1; st.sort = th.dataset.c; table(rows()); });
   $('tbl').querySelectorAll('tr[data-i]').forEach(tr => tr.onclick = () => ficha(ITEMS[+tr.dataset.i]));
 }
 function ficha(x) {
   const F = [['Módulo', x.m], ['Subproyecto', x.sp], ['Especialidad', x.es], ['Tipología', x.tp], ['Tipo de material', x.ti], ['Tipo de equipo (ATIP)', x.eq || 'No es equipo'],
     ['Código de MR', x.mr], ['Ítem MR', x.imr], ['TAG', x.tag], ['Cantidad', N1(x.q) + ' ' + x.u], ['Diámetro', x.dia], ['Ubicación', x.loc || x.a1],
-    ['Etapa', x.et], ['Solped', x.sol], ['Expediente / SBT', x.exp], ['Planeación precontractual', x.epc], ['Tipo de adquisición', x.adq], ['Proveedor', x.pv],
-    ['ODB', x.odb], ['Ítem OC', x.ioc], ['Estado ODB', x.eo], ['Entrega pactada ODB', fd(x.foc)], ['Requerida por el proyecto', fd(x.fre)], ['Llegada real / proyectada', fd(x.eta)],
+    ['Etapa', x.et], ['Fuente de suministro', x.fs ? x.fs + ' (no lleva ODB de Ecopetrol)' : ''], ['Solped', x.sol], ['Expediente / SBT', x.exp], ['Planeación precontractual', x.epc], ['Tipo de adquisición', x.adq], ['Proveedor', x.pv],
+    ['ODB', x.odb], ['Ítem OC', x.ioc], ['Estado ODB', x.eo], ['Entrega pactada ODB', fd(x.foc)], ['Requerida por el proyecto', fd(x.fre || x.frp)], ['Llegada real / proyectada', fd(x.eta)],
     ['Recibido en SAP', fd(x.fsap)], ['Cant. recibida', N1(x.rec)], ['Cant. pendiente', N1(x.pen)], ['Desviación vs requerido', x.dv === undefined ? '—' : x.dv + ' días'], ['Inspección', x.ins],
     ['Liberación', fd(x.flib)], ['Taladro (clúster)', x.tal ? x.tal + ' · llega ' + fd(x.tin) : ''], ['Área 2', x.a2]].filter(([, v]) => v && v !== '—');
   open_(x.de || x.ti || x.mr, `${x.m} · ${x.sp} · ${x.mr}`, `<div class="fg">${F.map(([a, b]) => `<div><span>${a}</span>${esc(b)}</div>`).join('')}</div>${x.ob ? `<div class="box"><b>Observaciones</b>\n${esc(x.ob)}</div>` : ''}`);
