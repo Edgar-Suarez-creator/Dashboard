@@ -140,6 +140,29 @@ button{font-family:inherit}
 .gyq-lg b{font:700 14px Rajdhani}.gyq-lg small{color:var(--muted);font-size:11px;margin-left:6px}
 .gyq-t tr[data-k],.gyq-t tr[data-o]{cursor:pointer}.gyq-t td{font-size:12px}
 .crit{display:inline-block;padding:2px 8px;border-radius:7px;font:700 10.5px Inter;color:#04060d;background:var(--c)}
+.gyq-hd{display:flex;justify-content:space-between;align-items:stretch;gap:14px;margin:22px 0 10px}
+.gyq-hd h2{font:700 24px Rajdhani;letter-spacing:.5px;margin:0}.gyq-hd p{margin:4px 0 0;color:var(--text2);font-size:12.5px}
+.gyq-fc{background:#ffb000;color:#14182b;border-radius:12px;padding:8px 16px;display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:150px}
+.gyq-fc span{font:700 10px Inter;letter-spacing:.8px;text-transform:uppercase}.gyq-fc b{font:700 24px Rajdhani}
+.gyq-sp{margin-bottom:12px;flex-wrap:wrap}
+.gyq-k2{display:grid;grid-template-columns:1fr 1.15fr auto 1fr auto 1fr 1.5fr 1fr;gap:8px;align-items:stretch;margin-bottom:14px}
+.gyq-k2>div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 13px;position:relative;overflow:hidden}
+.gyq-k2>div:before{content:'';position:absolute;inset:0 0 auto 0;height:3px;background:var(--c)}
+.gyq-k2>div.op{background:none;border:0;padding:0 2px;display:flex;align-items:center;font:700 30px Rajdhani;color:#b46bff}.gyq-k2>div.op:before{display:none}
+.gyq-k2 b{display:block;font:700 26px/1.1 Rajdhani;color:var(--c)}.gyq-k2 span{font:700 10px Inter;letter-spacing:.8px;text-transform:uppercase;color:var(--text2)}
+.gyq-k2 small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.gyq-k2 [data-k]{cursor:pointer}.gyq-k2 [data-k]:hover{box-shadow:0 0 18px -6px var(--c)}
+.obar{display:flex;height:16px;border-radius:5px;overflow:hidden;margin:7px 0 4px;background:rgba(255,255,255,.05)}
+.obar i{display:flex;align-items:center;justify-content:center;font:700 10.5px Inter;color:#0b1226;cursor:pointer;min-width:14px}
+.olg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10.5px;color:var(--text2)}.olg em{font-style:normal;cursor:pointer}.olg em:before{content:'';display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:4px}
+.gyq-mx td,.gyq-mx th{font-size:12px;text-align:right;white-space:nowrap}.gyq-mx td:first-child,.gyq-mx th:first-child{text-align:left}
+.gyq-mx td[data-e]{cursor:pointer}.gyq-mx td,.gyq-mx th{padding:6px 7px}
+.gyq-g{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+.gyq-l{color:#ff3d71;font-weight:800;margin-right:4px}.gyq-y{color:#ffb000}h3 small{font:500 12px Inter;color:var(--text2);margin-left:6px}
+.dvb{display:inline-block;min-width:44px;text-align:center;padding:4px 6px;border-radius:6px;font-weight:800;color:#0b1226}
+.avp{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.avp span{font-size:10.5px;padding:1px 6px;border-radius:5px;background:rgba(180,107,255,.16);color:#d9c2ff}
+@media(max-width:1300px){.gyq-g{grid-template-columns:1fr}.gyq-k2{grid-template-columns:repeat(3,1fr)}.gyq-k2>div.op{display:none}}
+@media(max-width:760px){.gyq-k2{grid-template-columns:1fr 1fr}.gyq-hd{flex-direction:column}}
 @media(max-width:1300px){.gyq-k{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:760px){.gyq-k{grid-template-columns:1fr 1fr}.gyq-pie{flex-direction:column}}
 .filters{position:relative;z-index:70}
@@ -256,8 +279,23 @@ footer{margin-top:30px;color:var(--muted);font-size:11.5px;text-align:center}
   </div>
   <div class="chips" id="chips"></div>
 
-  <div class="kpis" id="kpis"></div>
+  <div class="gyq-hd">
+    <div><h2>Reporte de gestión de materiales</h2><p id="gyq-s"></p></div>
+    <div class="gyq-fc"><span>Fecha corte</span><b id="gyq-fc"></b></div>
+  </div>
+  <div class="seg gyq-sp" id="gyq-sp"></div>
+  <div class="gyq-k2" id="gyq-k"></div>
+  <div class="grid2 gyq-g">
+    <div class="card"><h3>Estado del proceso de suministro según MRs generadas</h3><div class="hint">Cantidades por etapa · clic para ver las líneas</div><div class="gyq-pie"><svg id="gyq-pie" viewBox="0 0 170 170"></svg><div class="gyq-lg" id="gyq-lg"></div></div></div>
+    <div class="card"><h3>Material × etapa</h3><div class="hint">Cantidades por especialidad y etapa, como la tabla de la presentación · clic en una celda para ver las líneas</div><div style="overflow-x:auto"><table class="mx gyq-mx" id="gyq-mx"></table></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3><span class="gyq-l">!</span> A. Materiales <span class="gyq-y">sin comprar</span></h3><div class="hint" id="gyq-ah"></div><div style="overflow-x:auto;max-height:440px"><table class="t gyq-t" id="gyq-a"></table></div></div>
+  <div class="card" style="margin-top:14px"><h3><span class="gyq-l">!</span> B. Principales <span class="gyq-y">ODB</span> <small id="gyq-bt"></small></h3><div class="hint" id="gyq-bh"></div><div style="overflow-x:auto;max-height:520px"><table class="t gyq-t" id="gyq-b"></table></div></div>
+  <div class="card" style="margin-top:14px"><h3><span class="gyq-l">!</span> C. Transferencias activas de materiales <span class="gyq-y">SBT</span></h3><div class="hint" id="gyq-ch"></div><div style="overflow-x:auto;max-height:360px"><table class="t gyq-t" id="gyq-c"></table></div></div>
 
+  <div class="kpis" id="kpis" style="display:none"></div>
+
+  <div style="display:none">
   <div class="sec"><h2 id="b-title">Llegada de equipos por mes</h2><p>Lo que ya llegó, lo que se proyecta y lo que tiene la fecha de llegada vencida. Clic en una barra para ver qué llega ese mes.</p></div>
   <div class="card">
     <div class="tbar">
@@ -269,6 +307,8 @@ footer{margin-top:30px;color:var(--muted);font-size:11.5px;text-align:center}
     </div>
     <svg id="bars"></svg>
     <div class="legend" id="b-legend"></div>
+  </div>
+
   </div>
 
   <div class="sec"><h2>Curva S de suministro</h2><p>Acumulado de líneas por mes. Pasa el cursor para ver el detalle de cada mes.</p></div>
@@ -285,6 +325,7 @@ footer{margin-top:30px;color:var(--muted);font-size:11.5px;text-align:center}
     <div class="curve-notes" id="cnotes"></div>
   </div>
 
+  <div style="display:none">
   <div class="grid2" style="margin-top:14px">
     <div class="card">
       <h3>Embudo de aprovisionamiento</h3>
@@ -311,14 +352,8 @@ footer{margin-top:30px;color:var(--muted);font-size:11.5px;text-align:center}
     </div>
   </div>
 
-  <div class="sec"><h2>Estado del suministro</h2><p id="gyq-s">Como la presentación de reunión de GyQ, en cantidades. Sigue los filtros del tablero (módulo, subproyecto, especialidad…).</p></div>
-  <div class="gyq-k" id="gyq-k"></div>
-  <div class="grid2">
-    <div class="card"><h3>Estado del proceso de suministro</h3><div class="hint">Cantidades por etapa según las MR · clic para ver las líneas</div><div class="gyq-pie"><svg id="gyq-pie" viewBox="0 0 170 170"></svg><div class="gyq-lg" id="gyq-lg"></div></div></div>
-    <div class="card"><h3>Estado de las ODB</h3><div class="hint" id="gyq-oh"></div><div class="gyq-pie"><svg id="gyq-opie" viewBox="0 0 170 170"></svg><div class="gyq-lg" id="gyq-ol"></div></div></div>
   </div>
-  <div class="card" style="margin-top:14px"><h3>A. Materiales sin comprar</h3><div class="hint" id="gyq-ah"></div><div style="overflow-x:auto;max-height:440px"><table class="t gyq-t" id="gyq-a"></table></div></div>
-  <div class="card" style="margin-top:14px"><h3>B. Principales ODB</h3><div class="hint" id="gyq-bh"></div><div style="overflow-x:auto;max-height:440px"><table class="t gyq-t" id="gyq-b"></table></div></div>
+
   <div class="subs" id="subs" style="display:none"></div>
 
   <div class="sec"><h2>ODB en seguimiento</h2><p>Órdenes de compra con líneas pendientes: fecha requerida vs. proyectada, avance de fabricación y último seguimiento.</p></div>
@@ -920,53 +955,80 @@ function donut(id, parts, center, sub) {   // parts: [[clave, valor, color, tít
   $(id).innerHTML = (T ? s : '<circle cx="85" cy="85" r="65" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="30"/>') +
     `<text x="85" y="84" text-anchor="middle" fill="#eef3ff" font-size="20" font-weight="700">${center}</text><text x="85" y="102" text-anchor="middle" fill="#6b7aa6" font-size="10.5">${sub}</text>`;
 }
+const ETG = ETAPAS.concat(['Suministro aliado de construcción']), ETG_C = Object.assign({ 'Suministro aliado de construcción': '#ff2bd6' }, ET_C);
+const HOJAS = ['Pad Tillavá', 'Troncales Eléctricas', 'Troncales Mecánicas'];
 function gyq(R) {
-  const tot = qs(R), sin = R.filter(PLAN), con = R.filter(x => !PLAN(x)), mrs = new Set(R.map(x => x.m + '|' + x.mr).filter(k => !k.endsWith('|undefined'))).size;
-  const keys = new Set(R.filter(x => x.odb).map(x => x.m + '|' + x.odb)), O = DATA.odb.filter(o => keys.has(o.mod + '|' + o.odb)), cov = tot ? 100 * qs(con) / tot : 0;
-  const ctx = st.sp.length === 1 ? st.sp[0] : st.sp.length ? `${st.sp.length} subproyectos` : 'todos los subproyectos del filtro';
-  $('gyq-s').textContent = `Como la presentación de reunión de GyQ, en cantidades · ${ctx} · corte ${fd(DATA.corte)}. Usa el filtro de Subproyecto de arriba para ver una hoja de la presentación.`;
-  const K = [['MR emitidas', N(mrs), '#00e5ff', `${N(R.length)} líneas`, 'mr'], ['Total cantidades en MR', N1(tot), '#eef3ff', 'suma de cantidades', 'tot'],
-    ['Cantidades sin ODB', N1(qs(sin)), '#ff3d71', `${N(sin.length)} líneas en planeación`, 'sin'], ['Cantidades con ODB / tránsito', N1(qs(con)), '#b46bff', `${N(con.length)} líneas`, 'con'],
-    ['ODB', N(O.length), '#4d7cff', `${O.filter(o => o.n_ab > 0).length} con líneas pendientes`, 'odb'], ['Cobertura materiales comprados', cov.toFixed(2).replace('.', ',') + '%', cov >= 90 ? '#39ff88' : cov >= 60 ? '#ffe14d' : '#ff3d71', 'cantidades con ODB / total', 'cov']];
-  $('gyq-k').innerHTML = K.map(([t, v, c, s, k]) => `<div style="--c:${c}${k ? ';cursor:pointer' : ''}"${k ? ` data-k="${k}"` : ''}><span>${t}</span><b>${v}</b><small>${s}</small></div>`).join('');
-  $('gyq-k').querySelectorAll('[data-k]').forEach(el => { el.title = 'Clic para ver el detalle'; el.onclick = () => { const k = el.dataset.k;
-    if (k === 'mr') lineList('MR emitidas', R); else if (k === 'tot') lineList('Total cantidades en MR', R);
-    else if (k === 'sin') lineList('Cantidades sin ODB', sin); else if (k === 'con') lineList('Cantidades con ODB / tránsito', con);
-    else if (k === 'odb') odbModal('ODB del filtro', O); else if (k === 'cov') lineList('Cobertura · materiales comprados (con ODB / tránsito)', con); }; });
-  // torta 1: etapas por cantidad
-  const ce = ETAPAS.map(e => [e, qs(R.filter(x => x.et === e)), ET_C[e], e]);
-  donut('gyq-pie', ce.map(([e, v, c]) => [e, v, c, `${e}: ${N1(v)}`]), cov.toFixed(1).replace('.', ',') + '%', 'comprado');
-  $('gyq-lg').innerHTML = ce.map(([e, v, c]) => `<div data-k="${esc(e)}"><span><i style="--c:${c}"></i>${e}<small>${ET_D[e] || ''}</small></span><b>${N1(v)} <small>${tot ? (100 * v / tot).toFixed(1).replace('.', ',') : 0}%</small></b></div>`).join('');
+  const tot = qs(R), sin = R.filter(PLAN), ali = R.filter(x => x.et === 'Suministro aliado de construcción'), con = R.filter(x => !PLAN(x) && x.et !== 'Suministro aliado de construcción');
+  const mrs = new Set(R.map(x => x.m + '|' + x.mr).filter(k => !k.endsWith('|undefined'))).size;
+  const keys = new Set(R.filter(x => x.odb).map(x => x.m + '|' + x.odb)), O = DATA.odb.filter(o => keys.has(o.mod + '|' + o.odb)), cov = tot ? 100 * (qs(con) + qs(ali)) / tot : 0;
+  const ctx = st.sp.length === 1 ? st.sp[0] : st.sp.length ? `${st.sp.length} subproyectos` : 'todos los subproyectos';
+  $('gyq-s').textContent = `Como la presentación de GyQ, en cantidades · ${ctx}${st.m.length ? ' · ' + st.m.join(', ') : ''} · sigue los filtros de arriba.`;
+  $('gyq-fc').textContent = fd(DATA.corte);
+  // hojas de la presentación
+  const hs = HOJAS.filter(s => ITEMS.some(x => x.sp === s));
+  $('gyq-sp').innerHTML = `<button data-s=""${!st.sp.length ? ' class="on"' : ''}>Todos los subproyectos</button>` + hs.map(s => `<button data-s="${esc(s)}"${st.sp.length === 1 && st.sp[0] === s ? ' class="on"' : ''}>${esc(s)}</button>`).join('');
+  $('gyq-sp').querySelectorAll('button').forEach(b => b.onclick = () => { st.sp = b.dataset.s ? [b.dataset.s] : []; st.lim = 200; render(); });
+  // fila de indicadores: total = sin ODB + con ODB/tránsito (+ aliado)
+  const pct = v => tot ? (100 * v / tot).toFixed(1).replace('.', ',') + '%' : '—';
+  const cnt = OBE.map(([k, l, c]) => [k, l, c, O.filter(o => o.est === k).length]), ab = O.filter(o => o.est !== 'CERRADA' && o.est !== 'CANCELADA').length;
+  const bar = O.length ? `<div class="obar">${cnt.filter(z => z[3]).map(([k, l, c, n]) => `<i data-o="${k}" style="background:${c};flex:${Math.max(n, O.length * .06)}" title="${l}: ${n}">${n}</i>`).join('')}</div><div class="olg">${cnt.filter(z => z[3]).map(([k, l, c, n]) => `<em data-o="${k}" style="--c:${c}">${l} ${n}</em>`).join('')}</div>` : '<small>Sin ODB asignadas</small>';
+  $('gyq-k').innerHTML = `<div style="--c:#00e5ff" data-k="mr"><span>MR emitidas</span><b>${N(mrs)}</b><small>${N(R.length)} líneas</small></div>
+    <div style="--c:#eef3ff" data-k="tot"><span>Total cantidades en MR</span><b>${N1(tot)}</b><small>suma de cantidades</small></div><div class="op">=</div>
+    <div style="--c:#ff3d71" data-k="sin"><span>Cantidades sin ODB</span><b>${N1(qs(sin))}</b><small>${pct(qs(sin))} · ${N(sin.length)} líneas en planeación</small></div><div class="op">+</div>
+    <div style="--c:#b46bff" data-k="con"><span>Cantidades con ODB / tránsito</span><b>${N1(qs(con))}</b><small>${pct(qs(con))} · ${N(con.length)} líneas</small>${ali.length ? `<small data-k="ali" style="color:#ff2bd6">+ ${N1(qs(ali))} suministro aliado de construcción</small>` : ''}</div>
+    <div style="--c:#4d7cff"><span>ODB</span><b>${N(O.length)} <small style="display:inline;font:600 12px Inter">· ${N(ab)} abiertas</small></b>${bar}</div>
+    <div style="--c:${cov >= 90 ? '#39ff88' : cov >= 60 ? '#ffe14d' : '#ff3d71'}" data-k="cov"><span>Cobertura materiales comprados</span><b>${cov.toFixed(2).replace('.', ',')}%</b><small>cantidades con ODB / total</small></div>`;
+  $('gyq-k').querySelectorAll('[data-k]').forEach(el => { el.title = 'Clic para ver el detalle'; el.onclick = e => { e.stopPropagation(); const k = el.dataset.k;
+    if (k === 'mr' || k === 'tot') lineList(k === 'mr' ? 'MR emitidas' : 'Total cantidades en MR', R); else if (k === 'sin') lineList('Cantidades sin ODB', sin);
+    else if (k === 'con') lineList('Cantidades con ODB / tránsito', con); else if (k === 'ali') lineList('Suministro aliado de construcción', ali);
+    else if (k === 'cov') lineList('Cobertura · materiales comprados', con.concat(ali)); }; });
+  $('gyq-k').querySelectorAll('[data-o]').forEach(el => el.onclick = () => { const Q = O.filter(o => o.est === el.dataset.o).sort((a, b) => (a.dv ?? 9e9) - (b.dv ?? 9e9)); if (!Q.length) return;
+    open_(`ODB ${OBE.find(z => z[0] === el.dataset.o)[1].toLowerCase()}`, `${Q.length} ODB · clic en una ODB para ver la ficha completa`, odbRows(Q)); $('modal').classList.add('wide'); bindOdb(); });
+  // torta: etapas por cantidad
+  const ce = ETG.map(e => [e, qs(R.filter(x => x.et === e)), ETG_C[e]]).filter(z => z[1] || ETAPAS.includes(z[0]));
+  donut('gyq-pie', ce.map(([e, v, c]) => [e, v, c, `${e}: ${N1(v)} (${pct(v)})`]), cov.toFixed(1).replace('.', ',') + '%', 'comprado');
+  $('gyq-lg').innerHTML = ce.map(([e, v, c]) => `<div data-k="${esc(e)}"><span><i style="--c:${c}"></i>${e}<small>${ET_D[e] || ''}</small></span><b>${N1(v)} <small>${pct(v)}</small></b></div>`).join('');
   document.querySelectorAll('#gyq-pie [data-k],#gyq-lg [data-k]').forEach(el => el.onclick = () => lineList(el.dataset.k, R.filter(x => x.et === el.dataset.k)));
-  // torta 2: estado de las ODB
-  const co = OBE.map(([k, l, c]) => [k, O.filter(o => o.est === k).length, c, l]), ab = O.filter(o => o.est !== 'CERRADA' && o.est !== 'CANCELADA').length;
-  $('gyq-oh').textContent = O.length ? `${N(O.length)} ODB · ${N(ab)} abiertas · clic para ver las ODB` : 'No hay ODB asignadas con el filtro actual';
-  donut('gyq-opie', co.map(([k, v, c, l]) => [k, v, c, `${l}: ${v}`]), N(ab), 'ODB abiertas');
-  $('gyq-ol').innerHTML = co.map(([k, v, c, l]) => `<div data-k="${k}"><span><i style="--c:${c}"></i>${l}</span><b>${N(v)} <small>${O.length ? Math.round(100 * v / O.length) : 0}%</small></b></div>`).join('');
-  document.querySelectorAll('#gyq-opie [data-k],#gyq-ol [data-k]').forEach(el => el.onclick = () => { const Q = O.filter(o => o.est === el.dataset.k).sort((a, b) => (a.dv ?? 9e9) - (b.dv ?? 9e9)); if (!Q.length) return;
-    open_(`ODB ${OBE.find(z => z[0] === el.dataset.k)[1].toLowerCase()}`, `${Q.length} ODB · clic en una ODB para ver la ficha completa`, odbRows(Q)); $('modal').classList.add('wide'); bindOdb(); });
+  // tabla material x etapa (cantidades)
+  const ets = ETG.filter(e => R.some(x => x.et === e)), M = {}, MT = {};
+  R.forEach(x => { const g = x.es || '—'; M[g] = M[g] || {}; M[g][x.et] = (M[g][x.et] || 0) + (x.q || 0); MT[g] = (MT[g] || 0) + (x.q || 0); });
+  const gs = Object.keys(M).sort((a, b) => a.localeCompare(b));
+  $('gyq-mx').innerHTML = gs.length ? `<tr><th>Material</th>${ets.map(e => `<th style="color:${ETG_C[e]}">${e.replace('Planeación', 'Plan.').replace('Suministro aliado de construcción', 'Aliado constr.')}</th>`).join('')}<th>Total</th></tr>` +
+    gs.map(g => `<tr><td>${esc(g)}</td>${ets.map(e => { const v = M[g][e] || 0; return `<td data-g="${esc(g)}" data-e="${esc(e)}" style="${v ? `color:${e === 'Recibido' ? '#eef3ff' : ETG_C[e]};font-weight:700` : 'color:#3d4a70'}">${v ? N1(v) : '0'}</td>`; }).join('')}<td style="font-weight:800">${N1(MT[g])}</td></tr>`).join('') +
+    `<tr class="tot"><td>Total general</td>${ets.map(e => `<td style="color:${ETG_C[e]}">${N1(gs.reduce((t, g) => t + (M[g][e] || 0), 0))}</td>`).join('')}<td>${N1(tot)}</td></tr>` : '<tr><td>Sin líneas con el filtro actual</td></tr>';
+  $('gyq-mx').querySelectorAll('td[data-e]').forEach(td => td.onclick = () => { const L = R.filter(x => (x.es || '—') === td.dataset.g && x.et === td.dataset.e); if (L.length) lineList(`${td.dataset.g} · ${td.dataset.e}`, L); });
   // A. materiales sin comprar (agrupado por subproyecto, MR y material)
   const A = {}; sin.forEach(x => { const k = x.sp + '|' + x.et + '|' + x.mr + '|' + (x.ti || x.de || ''); const g = A[k] = A[k] || { sp: x.sp, et: x.et, mr: x.mr, ti: x.ti || x.de || '', q: 0, u: new Set(), fre: null, adq: new Set(), sol: new Set(), L: [] };
     g.q += x.q || 0; if (x.u) g.u.add(x.u); if (x.adq) g.adq.add(x.adq); if (x.sol) g.sol.add(x.sol); const fx = x.fre || x.eta; if (fx && (!g.fre || fx < g.fre)) g.fre = fx; g.L.push(x); });
-  const AL = Object.values(A).map(g => (g.d = dias(g.fre), g)).sort((a, b) => (a.d ?? 9e9) - (b.d ?? 9e9) || b.q - a.q);
+  const AL = Object.values(A).map(g => (g.d = dias(g.fre), g)).sort((a, b) => ETAPAS.indexOf(a.et) - ETAPAS.indexOf(b.et) || (a.d ?? 9e9) - (b.d ?? 9e9) || b.q - a.q);
   const crit = d => d === null ? ['SIN FECHA', '#6b7aa6'] : d < 0 ? ['ALTA', '#ff3d71'] : d <= 30 ? ['MEDIA', '#ffe14d'] : ['BAJA', '#39ff88'];
-  $('gyq-ah').textContent = sin.length ? `${N(AL.length)} materiales · ${N1(qs(sin))} unidades en planeación (PY, PC, ABA) · ordenado por días restantes · fecha: requerida por el proyecto o, si no la trae, la proyectada de recibo en sitio · clic para ver las líneas` : 'No hay materiales sin comprar con el filtro actual';
-  $('gyq-a').innerHTML = AL.length ? `<tr><th>Etapa</th><th>Subproyecto</th><th>Documento (MR)</th><th>Material</th><th>Cant.</th><th>Fuente</th><th>Solped</th><th>F. requerida / proyectada</th><th>Días rest.</th><th>Criticidad</th></tr>` + AL.slice(0, 500).map((g, i) => { const [cl, cc] = crit(g.d);
-    return `<tr data-k="${i}"><td><span class="pill" style="--c:${ET_C[g.et]}">${esc(g.et.replace('Planeación ', ''))}</span></td><td>${esc(g.sp)}</td><td>${esc(g.mr)}</td><td>${esc(g.ti)}</td><td style="white-space:nowrap">${N1(g.q)} ${esc([...g.u].join('/'))}</td><td>${esc([...g.adq].join(', ') || '—')}</td><td>${esc([...g.sol].join(', ') || '—')}</td><td>${fd(g.fre)}</td><td style="color:${cc};font-weight:700">${g.d ?? '—'}</td><td><span class="crit" style="--c:${cc}">${cl}</span></td></tr>`; }).join('') : '';
+  $('gyq-ah').textContent = sin.length ? `${N(AL.length)} materiales · ${N1(qs(sin))} unidades en planeación (PY, PC, ABA) · por etapa y días restantes · fecha: requerida por el proyecto o, si no la trae, la proyectada · clic para ver las líneas` : 'No hay materiales sin comprar con el filtro actual';
+  $('gyq-a').innerHTML = AL.length ? `<tr><th>Etapa proceso</th><th>Subproyecto</th><th>Documento de ingeniería</th><th>Material sin fuente de suministro</th><th>Cant.</th><th>Fuente</th><th>Solped</th><th>Fecha requerida</th><th>Días rest.</th><th>Criticidad</th></tr>` + AL.slice(0, 500).map((g, i) => { const [cl, cc] = crit(g.d);
+    return `<tr data-k="${i}"><td><span class="pill" style="--c:${ET_C[g.et]}">${esc(g.et.replace('Planeación PY', 'Planeación proyecto').replace('Planeación PC', 'Planeación precontractual').replace('Planeación ABA', 'Planeación abastecimiento'))}</span></td><td>${esc(g.sp)}</td><td>${esc(g.mr)}</td><td>${esc(g.ti)}</td><td style="white-space:nowrap">${N1(g.q)} ${esc([...g.u].join('/'))}</td><td>${esc([...g.adq].join(', ') || '—')}</td><td>${esc([...g.sol].join(', ') || '—')}</td><td>${fd(g.fre)}</td><td style="color:${cc};font-weight:700">${g.d ?? '—'}</td><td><span class="crit" style="--c:${cc}">${cl}</span></td></tr>`; }).join('') : '';
   $('gyq-a').querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => { const g = AL[+tr.dataset.k]; lineList(`${g.mr} · ${g.ti}`, g.L); });
   // B. principales ODB (abiertas, más atrasadas primero)
   const B = O.filter(o => o.n_ab > 0 || (o.est !== 'CERRADA' && o.est !== 'CANCELADA')).sort((a, b) => (a.dv ?? 9e9) - (b.dv ?? 9e9));
-  $('gyq-bh').textContent = B.length ? `${N(B.length)} ODB abiertas · más atrasadas primero · clic para la ficha completa` : 'No hay ODB abiertas con el filtro actual';
-  $('gyq-b').innerHTML = B.length ? `<tr><th>Material</th><th>Subproyecto</th><th>Proveedor</th><th>ODB</th><th>F. entrega ODB</th><th>F. requerida</th><th>F. proyectada</th><th>Último seguimiento</th><th>Días desv.</th></tr>` + B.slice(0, 300).map(o =>
-    `<tr data-o="${esc(o.mod + '|' + o.odb)}"><td>${esc(o.tipo)}${o.eq ? ' <span class="pill" style="--c:#ffe14d">equipo</span>' : ''}</td><td>${esc(o.sp)}</td><td>${esc(o.prov)}</td><td><b>${esc(o.odb)}</b></td><td>${fd(o.f_ent)}</td><td>${fd(o.f_req)}</td><td><b>${fd(o.f_proy)}</b></td>
-     <td style="min-width:240px;white-space:normal"><div class="clip">${esc(ultimo(o.avance)).slice(0, 240) || '—'}</div></td><td style="color:${o.dv === null ? '#6b7aa6' : o.dv < 0 ? '#ff3d71' : '#39ff88'};font-weight:700">${o.dv === null ? '—' : o.dv}</td></tr>`).join('') : '';
+  const ce2 = k => B.filter(o => o.est === k).length;
+  $('gyq-bt').textContent = B.length ? `[Total abiertas ${B.length}: vigentes ${ce2('VIGENTE')} · vencidas ${ce2('VENCIDA')} · pendiente cargue ${ce2('RECIBIDA PEND. CARGUE SAP')}]` : '';
+  $('gyq-bh').textContent = B.length ? 'Más atrasadas primero · días de desviación = fecha requerida − fecha proyectada (rojo: llega después de lo requerido) · clic para la ficha completa' : 'No hay ODB abiertas con el filtro actual';
+  const avp = o => [['Ingeniería', o.p_ing], ['Compras', o.p_mat], ['Fabricación', o.p_prod], ['Ensayos', o.p_ens]].filter(z => z[1] !== null && z[1] !== undefined && z[1] !== '').map(([l, v]) => `<span>${l} ${typeof v === 'number' ? Math.round(v) + '%' : esc(v)}</span>`).join('');
+  $('gyq-b').innerHTML = B.length ? `<tr><th>Material</th><th>Subproyecto</th><th>Proveedor</th><th>ODB</th><th>Fecha ODB</th><th>F. requerida</th><th>F. proyectada</th><th>Avance expediting</th><th>Días desviación</th></tr>` + B.slice(0, 300).map(o => { const p = avp(o);
+    return `<tr data-o="${esc(o.mod + '|' + o.odb)}"><td>${esc(o.tipo)}${o.eq ? ' <span class="pill" style="--c:#ffe14d">equipo</span>' : ''}</td><td>${esc(o.sp)}</td><td>${esc(o.prov)}</td><td><b>${esc(o.odb)}</b></td><td>${fd(o.f_ent)}</td><td>${fd(o.f_req)}</td><td><b>${fd(o.f_proy)}</b></td>
+     <td style="min-width:260px;white-space:normal"><div class="clip">${esc(ultimo(o.avance)).slice(0, 260) || '—'}</div>${p ? `<div class="avp">${p}</div>` : ''}</td><td style="text-align:center"><span class="dvb" style="background:${o.dv === null ? '#3d4a70' : o.dv < 0 ? '#ff3d71' : '#39ff88'}">${o.dv === null ? '—' : o.dv}</span></td></tr>`; }).join('') : '';
   $('gyq-b').querySelectorAll('tr[data-o]').forEach(tr => tr.onclick = () => fichaOdb(tr.dataset.o));
+  // C. transferencias (SBT) activas
+  const C = {}; R.filter(x => x.adq === 'TRANSFERENCIA' && x.et !== 'Recibido').forEach(x => { const k = x.sp + '|' + x.mr + '|' + (x.ti || x.de || ''); const g = C[k] = C[k] || { sp: x.sp, mr: x.mr, ti: x.ti || x.de || '', q: 0, u: new Set(), et: x.et, odb: new Set(), eta: null, L: [] };
+    g.q += x.q || 0; if (x.u) g.u.add(x.u); if (x.odb) g.odb.add(x.odb); if (x.eta && (!g.eta || x.eta < g.eta)) g.eta = x.eta; g.L.push(x); });
+  const CL = Object.values(C);
+  $('gyq-ch').textContent = CL.length ? `${N(CL.length)} materiales en transferencia sin recibir · clic para ver las líneas` : 'No hay SBT en curso con el filtro actual';
+  $('gyq-c').innerHTML = CL.length ? `<tr><th>Subproyecto</th><th>Documento (MR)</th><th>Material</th><th>Cant.</th><th>Estado</th><th>ODB / traslado</th><th>Llegada</th></tr>` + CL.map((g, i) => `<tr data-k="${i}"><td>${esc(g.sp)}</td><td>${esc(g.mr)}</td><td>${esc(g.ti)}</td><td style="white-space:nowrap">${N1(g.q)} ${esc([...g.u].join('/'))}</td><td><span class="pill" style="--c:${ET_C[g.et] || '#9fb3d9'}">${esc(g.et)}</span></td><td>${esc([...g.odb].join(', ') || '—')}</td><td>${fd(g.eta)}</td></tr>`).join('') : '';
+  $('gyq-c').querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => { const g = CL[+tr.dataset.k]; lineList(`${g.mr} · ${g.ti}`, g.L); });
 }
 
 // ---------- render
 function render() {
   filters(); const R = rows();
-  renderChanges(); kpis(R); bars(R); curve(R); funnel(R); matrix(R); provs(R); eqs(R); subs(); gyq(R); odbs(R); alerts(R); table(R); quality(R);
+  renderChanges(); curve(R); subs(); gyq(R); odbs(R); alerts(R); table(R); quality(R);
   document.querySelectorAll('#scope button').forEach(b => b.classList.toggle('on', b.dataset.s === st.scope));
 }
 document.querySelectorAll('#scope button').forEach(b => b.onclick = () => { st.scope = b.dataset.s; st.es = []; render(); });
