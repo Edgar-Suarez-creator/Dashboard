@@ -220,6 +220,11 @@ button{font-family:inherit}
 /* ---------- tablas */
 .tbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
 .tbar .info{color:var(--text2);font-size:12.5px}
+.odbx{min-width:200px}.odbx>label{display:block;font:700 10.5px Inter;letter-spacing:1px;text-transform:uppercase;color:var(--text2);margin-bottom:4px}
+.odbx .ms .mq{margin-bottom:6px;width:100%}
+.odbx .ms label.mo{display:flex;align-items:center;gap:8px;margin:0;padding:5px 6px;border-radius:6px;font:400 12.5px Inter;letter-spacing:0;text-transform:none;color:var(--text);cursor:pointer}
+.odbx .ms label.mo:hover{background:rgba(0,229,255,.08)}
+.odbx .ms label.mo input{width:14px;height:14px;margin:0;padding:0;accent-color:var(--cy);flex:none}
 .tbtn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:7px 12px;border-radius:10px;cursor:pointer;font:600 12px Inter}
 .tbtn:hover{border-color:var(--cy)}
 .twrap{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel2)}
@@ -380,7 +385,7 @@ footer{margin-top:30px;color:var(--muted);font-size:11.5px;text-align:center}
 
   <div class="sec"><h2>ODB en seguimiento</h2><p>Órdenes de compra con líneas pendientes: fecha requerida vs. proyectada, avance de fabricación y último seguimiento.</p></div>
   <div class="card">
-    <div class="tbar"><div class="info" id="odb-info"></div><div class="seg" id="odb-f"><button data-o="ab" class="on">Abiertas</button><button data-o="tarde">Atrasadas vs requerido</button><button data-o="all">Todas</button></div></div>
+    <div class="tbar"><div class="info" id="odb-info"></div><div class="odbx"><label>ODB</label><div class="ms" id="f-odbx"></div></div></div>
     <div class="twrap" style="max-height:480px"><table class="t" id="odb"></table></div>
   </div>
 
@@ -433,7 +438,7 @@ const LL_C = { 'ETA vencida': '#ff3d71', '≤30 días': '#ff9f1c', '31–90 día
 const NIV_C = { 'MUY ALTA': '#ff3d71', 'ALTA': '#ff9f1c', 'MEDIA': '#ffe14d', 'BAJA': '#4d7cff' };
 const HOY = DATA.hoy;
 const PLAN = x => x.et.startsWith('Planeación');
-const st = { dup: 'una', scope: 'all', m: [], sp: [], es: [], et: [], ll: [], pv: [], q: '', range: '24', met: 'pct', mxm: 'n', odbf: 'ab', sort: 'eta', dir: 1, lim: 200, off: {} };
+const st = { dup: 'una', scope: 'all', m: [], sp: [], es: [], et: [], ll: [], pv: [], q: '', range: '24', met: 'pct', mxm: 'n', odbx: [], sort: 'eta', dir: 1, lim: 200, off: {} };
 
 // ---------- filtros
 const grp = x => st.scope === 'eq' ? (x.eq || '—') : x.es;
@@ -749,10 +754,11 @@ function subs() {
 function odbs(R) {
   const keys = new Set(R.filter(x => x.odb).map(x => x.m + '|' + x.odb));
   let L = DATA.odb.filter(o => keys.has(o.mod + '|' + o.odb));
-  if (st.odbf === 'ab') L = L.filter(o => o.n_ab > 0);
-  if (st.odbf === 'tarde') L = L.filter(o => o.n_ab > 0 && o.dv !== null && o.dv < 0);
+  L = L.filter(o => o.n_ab > 0);
   L.sort((a, b) => (a.dv ?? 9e9) - (b.dv ?? 9e9));
-  $('odb-info').textContent = `${N(L.length)} ODB${st.odbf === 'ab' ? ' con líneas pendientes' : st.odbf === 'tarde' ? ' con fecha proyectada después de la requerida' : ''}`;
+  odbxFill(L);
+  if (st.odbx.length) L = L.filter(o => st.odbx.includes(o.odb));
+  $('odb-info').textContent = `${N(L.length)} ODB${st.odbx.length ? ' seleccionada' + (L.length === 1 ? '' : 's') : ' con líneas pendientes'}`;
   const ec = { VIGENTE: '#00e5ff', VENCIDA: '#ff3d71', CERRADA: '#39ff88', 'RECIBIDA PEND. CARGUE SAP': '#ffe14d', CANCELADA: '#6b7aa6' };
   $('odb').innerHTML = `<tr><th>ODB</th><th>Mód.</th><th>Subproyecto</th><th>Material / equipo</th><th>Proveedor</th><th>Estado</th><th>Requerida</th><th>Proyectada</th><th>Desviación</th><th>Producción</th><th>Último seguimiento</th></tr>` +
     L.slice(0, 400).map(o => `<tr data-o="${esc(o.mod + '|' + o.odb)}"><td><b>${esc(o.odb)}</b>${o.eq ? ' <span class="pill" style="--c:#ffe14d">equipo</span>' : ''}<br><small style="color:#6b7aa6">${o.n_ab}/${o.n} líneas pend.</small></td><td>${o.mod}</td><td>${esc(o.sp)}</td><td>${esc(o.tipo)}</td><td>${esc(o.prov)}</td>
@@ -1086,10 +1092,10 @@ Object.keys(MSK).forEach(k => { const el = $('f-' + k);
 document.addEventListener('click', e => { if (e.target.isConnected && !e.target.closest('.ms')) document.querySelectorAll('.ms.open').forEach(m => m.classList.remove('open')); });
 let qt; $('f-q').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value.trim().toLowerCase(); render(); }, 250); };
 $('f-dup').onchange = e => { st.dup = e.target.value; st.lim = 200; render(); };
-$('clear').onclick = () => { Object.assign(st, { m: [], sp: [], es: [], et: [], ll: [], pv: [], q: '', dup: 'una' }); $('f-q').value = ''; $('f-dup').value = 'una'; render(); };
+$('clear').onclick = () => { Object.assign(st, { m: [], sp: [], es: [], et: [], ll: [], pv: [], q: '', dup: 'una', odbx: [] }); $('f-q').value = ''; $('f-dup').value = 'una'; render(); };
 // botón flotante "Limpiar filtros": visible al bajar (barra de filtros fuera de vista) y con filtros activos
 let FILT_VIS = true;
-function updClearFloat() { const n = ['m', 'sp', 'es', 'et', 'll', 'pv', 'q'].filter(k => st[k]).length; const b = $('clearFloat');
+function updClearFloat() { const n = ['m', 'sp', 'es', 'et', 'll', 'pv', 'q', 'odbx'].filter(k => k === 'q' ? st.q : st[k].length).length; const b = $('clearFloat');
   b.textContent = '✕ Limpiar filtros' + (n ? ` (${n})` : ''); b.classList.toggle('show', !FILT_VIS && n > 0); }
 $('clearFloat').onclick = () => { $('clear').click(); };
 new IntersectionObserver(es => es.forEach(e => { FILT_VIS = e.isIntersecting; updClearFloat(); })).observe(document.querySelector('.filters'));
@@ -1097,7 +1103,26 @@ new IntersectionObserver(es => es.forEach(e => { FILT_VIS = e.isIntersecting; up
 document.querySelectorAll('#c-range button').forEach(b => b.onclick = () => { st.range = b.dataset.r; document.querySelectorAll('#c-range button').forEach(x => x.classList.toggle('on', x === b)); curve(rows()); });
 document.querySelectorAll('#c-met button').forEach(b => b.onclick = () => { st.met = b.dataset.m; document.querySelectorAll('#c-met button').forEach(x => x.classList.toggle('on', x === b)); curve(rows()); });
 document.querySelectorAll('#mx-met button').forEach(b => b.onclick = () => { st.mxm = b.dataset.m; document.querySelectorAll('#mx-met button').forEach(x => x.classList.toggle('on', x === b)); matrix(rows()); });
-document.querySelectorAll('#odb-f button').forEach(b => b.onclick = () => { st.odbf = b.dataset.o; document.querySelectorAll('#odb-f button').forEach(x => x.classList.toggle('on', x === b)); odbs(rows()); });
+// selector ODB (solo afecta la tabla "ODB en seguimiento")
+function odbxFill(L) {
+  const el = $('f-odbx'), cnt = {};
+  L.forEach(o => { cnt[o.odb] = (cnt[o.odb] || 0) + (o.n || 0); });
+  const ks = Object.keys(cnt).sort();
+  st.odbx.forEach(v => { if (!ks.includes(v)) ks.unshift(v); });
+  const qi = el.querySelector('.mq'), q = qi ? qi.value.toLowerCase() : '', ML = el.querySelector('.ml'), sc = ML.scrollTop;
+  ML.innerHTML = ks.map(v => `<label class="mo"${q && !v.toLowerCase().includes(q) ? ' style="display:none"' : ''}><input type="checkbox" value="${esc(v)}"${st.odbx.includes(v) ? ' checked' : ''}><span>${esc(v)}</span><small>${N(cnt[v] || 0)}</small></label>`).join('') || '<div class="mo">Sin opciones</div>';
+  ML.scrollTop = sc;
+  const b = el.querySelector('button'); b.textContent = !st.odbx.length ? 'Todas' : st.odbx.length === 1 ? st.odbx[0] : st.odbx.length + ' seleccionadas';
+  b.classList.toggle('on', st.odbx.length > 0); b.title = st.odbx.join(', ');
+}
+{ const el = $('f-odbx');
+  el.innerHTML = `<button type="button"></button><div class="mp"><input class="mq" placeholder="Buscar…"><div class="ma"><a data-a="all">Marcar todos</a><a data-a="none">Limpiar</a></div><div class="ml"></div></div>`;
+  el.querySelector('button').onclick = () => { const o = !el.classList.contains('open'); document.querySelectorAll('.ms.open').forEach(m => m.classList.remove('open')); if (!o) return;
+    el.classList.add('open'); const p = el.querySelector('.mp'); p.classList.remove('rt'); if (p.getBoundingClientRect().right > innerWidth - 8) p.classList.add('rt'); el.querySelector('.mq').focus(); };
+  el.querySelector('.ml').onchange = e => { const v = e.target.value; st.odbx = e.target.checked ? [...st.odbx, v] : st.odbx.filter(x => x !== v); odbs(rows());updClearFloat(); };
+  el.querySelector('.ma').onclick = e => { const a = e.target.dataset.a; if (!a) return; st.odbx = a === 'all' ? [...el.querySelectorAll('label.mo')].filter(l => l.style.display !== 'none').map(l => l.querySelector('input').value) : []; odbs(rows());updClearFloat(); };
+  const qi = el.querySelector('.mq'); qi.oninput = () => { const q = qi.value.toLowerCase(); el.querySelectorAll('label.mo').forEach(l => l.style.display = l.querySelector('span').textContent.toLowerCase().includes(q) ? '' : 'none'); };
+}
 $('more').onclick = () => { st.lim += 200; table(rows()); };
 $('csv').onclick = () => { const R = rows(), C = [['m', 'Módulo'], ['sp', 'Subproyecto'], ['es', 'Especialidad'], ['eq', 'Tipo de equipo'], ['mr', 'MR'], ['tag', 'TAG'], ['ti', 'Tipo de material'], ['de', 'Descripción'], ['q', 'Cantidad'], ['u', 'Unidad'], ['et', 'Etapa'], ['odb', 'ODB'], ['pv', 'Proveedor'], ['foc', 'Entrega ODB'], ['fre', 'Requerida'], ['eta', 'Llegada real/proyectada'], ['fsap', 'Recibido SAP'], ['ll', 'Estado llegada'], ['dv', 'Desviación días']];
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'; const csv = '﻿' + C.map(c => q(c[1])).join(';') + '\n' + R.map(x => C.map(c => q(x[c[0]])).join(';')).join('\n');
