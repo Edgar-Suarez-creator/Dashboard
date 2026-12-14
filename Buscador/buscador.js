@@ -313,6 +313,83 @@
     return card(`Dónde están los taladros · ${cuando}`, "", cards.join(""), [["Timeline Taladro", LNK.tal]], `RyC del taladro ${fd(D.tal_corte)} (fechas reales cuando existen; si no, programadas)`);
   }
 
+
+  /* ---------------- Garantías ---------------- */
+  function respGar(qn) {
+    let L = (D.gar || []).slice(); const f = [];
+    const est = /CERRAD/.test(qn) ? "CERRADA" : /ABIERT|PENDIENT|ACTIV/.test(qn) ? "ABIERTA" : null;
+    if (est) { L = L.filter(g => g.st === est); f.push(est.toLowerCase() + "s"); }
+    const mm = qn.match(/\bMODULO\s*([345])\b|\bM([345])\b/); if (mm) { const m = "M" + (mm[1] || mm[2]); L = L.filter(g => g.mod === m); f.push(m); }
+    if (/CRITIC/.test(qn)) { L = L.filter(g => /CRIT/i.test(norm(g.nivel))); f.push("críticas"); } else if (/\bALT[OA]S?\b/.test(qn)) { L = L.filter(g => /ALTO/i.test(g.nivel)); f.push("nivel alto"); }
+    const od = qn.match(/\b(\d{6,10})\b/); if (od) { L = L.filter(g => g.odb === od[1]); f.push("ODB " + od[1]); }
+    const rest = qn.replace(/\b(GARANTIAS?|ABIERTAS?|CERRADAS?|PENDIENTES?|ACTIVAS?|CUANTAS?|CUALES|QUE|HAY|DE|DEL|LA|LAS|LOS|EL|EN|CON|POR|ESTADO|STATUS|MODULO|M[345]|CRITICAS?|ALTAS?|ODB|PROVEEDOR|LISTA|DAME|VER|TODAS?|\d+)\b/g, " ").split(/[^A-Z0-9Ñ]+/).filter(t => t.length >= 3);
+    if (rest.length) { const L2 = L.filter(g => rest.every(t => norm(g.prov + " " + g.tipo + " " + g.tag + " " + g.rep + " " + g.grupo + " " + g.disc).includes(t))); if (L2.length) { L = L2; f.push('"' + rest.join(" ").toLowerCase() + '"'); } }
+    const tot = (D.gar || []).length, ab = (D.gar || []).filter(g => g.st === "ABIERTA").length;
+    if (!L.length) return sug(`No hay garantías ${f.join(" · ")}. En total hay ${tot} garantías, ${ab} abiertas.`);
+    L.sort((a, b) => (a.st === "ABIERTA" ? 0 : 1) - (b.st === "ABIERTA" ? 0 : 1) || (b.dias || 0) - (a.dias || 0));
+    const porProv = {}; L.forEach(g => porProv[g.prov] = (porProv[g.prov] || 0) + 1);
+    const top = Object.entries(porProv).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${esc(k)} (${v})`).join(" · ");
+    let body;
+    if (L.length === 1) { const g = L[0];
+      body = kv([["Estado", `${esc(g.st)}${g.st === "ABIERTA" ? ` · ${g.dias} días abierta` : ` · cerrada ${fd(g.fc)}`}`], ["Proveedor", esc(g.prov)], ["Equipo", esc(g.tipo)], ["Módulo · grupo", esc([g.mod, g.grupo, g.disc].filter(Boolean).join(" · "))],
+        ["ODB · reporte", esc([g.odb, g.rep].filter(Boolean).join(" · "))], ["Nivel", esc(g.nivel || "–")], ["Apertura", fd(g.fa)], ["Último seguimiento", esc(g.ult || "–")]]) + (g.desc ? `<div class="ask-h">Descripción</div><div class="ask-lead">${esc(g.desc)}</div>` : ""); }
+    else body = `<div class="ask-lead ask-mut">Por proveedor: ${top}</div>` + tbl(["Estado", "Proveedor", "Equipo", "Mód.", "Nivel", "Días", "Reporte", "Último seguimiento"],
+      L.slice(0, 40).map(g => [esc(g.st), esc(g.prov), esc(g.tipo), esc(g.mod), esc(g.nivel), g.st === "ABIERTA" ? esc(g.dias) : "–", esc(g.rep), esc(g.ult)])) + (L.length > 40 ? `<div class="ask-mut">… y ${L.length - 40} más.</div>` : "");
+    return card(`Garantías${f.length ? " · " + f.join(" · ") : ""}`, `<b>${L.length} garantía(s)</b>${est ? "" : ` · ${L.filter(g => g.st === "ABIERTA").length} abiertas`} (de ${tot} en total, ${ab} abiertas).`, body,
+      [["Dashboard de Garantías", "Garantias/Ejecutable/Dashboard_Garantias.html"]], `Seguimiento de garantías al ${fd(D.gar_corte)}`);
+  }
+
+  /* ---------------- Pendientes por frente en todas las locaciones (Ruta al Arranque) ---------------- */
+  const FRENTES = [
+    { re: /\b(QA|NCR|NO CONFORMIDAD\w*|HALLAZGOS?|SOLICITUDES TECNICAS)\b/, k: "qa", t: "QA abiertos", v: x => x.ab, txt: x => `${x.ab} abierto(s) de ${x.n}${x.ncr ? ` · ${x.ncr} NCR` : ""}` },
+    { re: /\bDOSSIER\w*\b/, k: "dos", t: "Dossier pendientes", v: x => x.n - x.ok, txt: x => `${x.ok} de ${x.n} aprobados${x.dev ? ` · ${x.dev} devuelto(s)` : ""}${x.crit ? ` · ${x.crit} crítico(s)` : ""}` },
+    { re: /\bPRESERVACION\b/, k: "pre", t: "Preservación", v: x => (x.venc || 0) * 1000 + (x.pend || 0), txt: x => `${x.n} equipo(s) · ${x.pend} actividad(es) pendiente(s)${x.venc ? ` · ${x.venc} vencida(s)` : ""}` },
+    { re: /\bAC\s?1\b/, k: "ac1", t: "AC1 pendientes", v: x => x.n - x.ok, txt: x => `${x.ok} de ${x.n} certificados${x.venc ? ` · ${x.venc} vencido(s)` : ""}` },
+    { re: /\bHC\s?1\b/, k: "hc1", t: "HC1 pendientes", v: x => x.n - x.ok, txt: x => `${x.ok} de ${x.n} entregados${x.cert ? ` · ${x.cert} certificados pendientes` : ""}` },
+    { re: /\b(CONSTRUCCION|OBRA|OBRAS|CONSTRUCTOR\w*)\b/, k: "cons", t: "Construcción", v: x => (x.prog || 0) - (x.ejec || 0), txt: x => `${esc((x.al || []).join(", "))} · ejecutado ${x.ejec} % vs programado ${x.prog} % · fin ${fd(x.fin)}${x.pron && x.pron !== x.fin ? ` (pronóstico ${fd(x.pron)})` : ""}${x.done ? " · terminada" : ""}` },
+    { re: /\b(SIN COMPRA|EQUIPOS PENDIENTES|EQUIPOS ATRASADOS|TRACKING|POR LLEGAR)\b/, k: "trk", t: "Equipos pendientes", v: x => x.pend, txt: x => `${x.n} equipo(s): ${x.ok} recibido(s), ${x.pend} pendiente(s)${x.sc ? ` (${x.sc} sin compra)` : ""}${x.late ? `, ${x.late} atrasado(s)` : ""}` },
+  ];
+  function respFrente(F, qn) {
+    let L = Object.entries(D.locs).map(([k, l]) => ({ k, l, x: (l.S || {})[F.k] })).filter(o => o.x && o.x.n && F.v(o.x) > 0);
+    if (/CRITIC|ROJ/.test(qn)) L = L.filter(o => o.x.st === "bad");
+    L.sort((a, b) => ({ bad: 0, warn: 1 }[a.x.st] ?? 2) - ({ bad: 0, warn: 1 }[b.x.st] ?? 2) || F.v(b.x) - F.v(a.x));
+    if (!L.length) return sug(`No hay locaciones con pendientes de ${F.t.toLowerCase()}.`);
+    return card(`${F.t} · por locación`, `<b>${L.length} locación(es)</b> con pendientes · ${L.filter(o => o.x.st === "bad").length} en crítico.`,
+      L.slice(0, 40).map(o => `<div class="ask-row">${pill(o.x.st)}<b>${esc(o.l.loc || o.k)}</b><span>${F.txt(o.x)}</span></div>`).join(""),
+      [["Ruta al Arranque", LNK.ruta]], `Ruta al Arranque ${fd(D.ruta_hoy)} · pregunta por una locación para ver el detalle`);
+  }
+
+  /* ---------------- Búsqueda libre y ayuda ---------------- */
+  function respLibre(qn) {
+    const toks = qn.split(/[^A-Z0-9Ñ]+/).filter(t => t.length >= 4 && !STOP.has(t)); if (!toks.length) return null;
+    const hit = t => toks.every(x => t.includes(x)), part = t => toks.some(x => t.includes(x));
+    const fuentes = [
+      ["Personas", D.sch.personas, p => p.k + " " + norm(p.cargo + " " + p.area + " " + p.esp), p => esc(p.n), p => p.n],
+      ["Locaciones", Object.entries(D.locs).map(([k, l]) => ({ k, l })), o => norm(o.k + " " + (o.l.loc || "") + " " + (o.l.fr || "")), o => esc(o.l.loc || o.k), o => "status " + o.k],
+      ["Asistencias técnicas", D.at || [], a => norm([a.id, a.ven, a.eq, a.ubic, a.ods, a.obs].join(" ")), a => `${esc(a.id)} · ${esc(a.ven)} · ${esc(a.eq)}`, a => a.id],
+      ["Garantías", D.gar || [], g => norm([g.prov, g.tipo, g.tag, g.rep, g.odb, g.desc].join(" ")), g => `${esc(g.st)} · ${esc(g.prov)} · ${esc(g.tipo)}`, g => "garantia " + (g.rep || g.odb)],
+      ["Compras (ODB)", D.odb || [], o => norm([o.odb, o.tipo, o.prov].join(" ")), o => `${esc(o.odb)} · ${esc(o.tipo)} · ${esc(o.prov)}`, o => "odb " + o.odb],
+      ["Inventario", D.inv || [], r => norm(r[1] + " " + r[2] + " " + r[6]), r => `${esc(r[0])} · ${esc(r[2])} · ${N(r[3])} ${esc(r[4])}`, r => "inventario " + r[2]],
+    ];
+    let out = [], parcial = false;
+    for (const modo of [hit, part]) {
+      out = fuentes.map(([t, arr, txt, lab, q]) => { const m = arr.filter(x => modo(txt(x))); return m.length ? [t, m, lab, q] : null; }).filter(Boolean);
+      if (out.length) { parcial = modo === part; break; }
+    }
+    if (!out.length) return null;
+    const html = out.map(([t, m, lab, q]) => `<div class="ask-h">${t} · ${m.length}</div>` + m.slice(0, 8).map(x => `<button class="ask-chip" data-q="${esc(q(x))}">${lab(x)}</button>`).join("") + (m.length > 8 ? ` <span class="ask-mut">… y ${m.length - 8} más</span>` : "")).join("");
+    return card(`Resultados para "${esc(toks.join(" ").toLowerCase())}"`, `No es una pregunta que reconozca, así que busqué esas palabras en todos los dashboards${parcial ? " (coincidencias parciales)" : ""}. Toca un resultado para ver su ficha.`, html, [], "todos los dashboards");
+  }
+  function respAyuda() {
+    const G = [["Personas y turnos", ["¿Cuándo sale a descanso Edgar Suárez?", "¿Cuántos días ha trabajado Luis Ramos?", "¿Con quién comparte habitación Javier Cruz?", "¿Quiénes ingresan el 20-dic?", "¿Quién está en campo hoy?"]],
+      ["Locaciones y taladros", ["Status completo del CASE-0580", "Estado de Centauros", "¿Dónde están los taladros?", "¿Dónde estará el Petroworks 157 en enero?"]],
+      ["Pendientes por frente", ["Garantías abiertas", "Garantías críticas M4", "QA abiertos", "Dossier pendientes", "Preservación", "HC1 pendientes", "Construcción", "Equipos sin compra"]],
+      ["Vendors y compras", ["AT-031", "Asistencias Schneider", "ODB 90070782"]],
+      ["Inventario", ["Valor del inventario", "Inventario noviembre", "Inventario transformador"]]];
+    return card("Qué le puedes preguntar", "Escribe con palabras clave: el nombre de la persona, la locación, el vendor, la ODB, el material o el tema (garantías, QA, dossier…). Si no reconoce la pregunta, busca esas palabras en todos los dashboards.",
+      G.map(([t, l]) => `<div class="ask-h">${t}</div>` + l.map(q => `<button class="ask-chip" data-q="${esc(q)}">${esc(q)}</button>`).join("")).join(""), [], "buscador del tablero");
+  }
+
   /* ---------------- render ---------------- */
   const kv = rows => `<div class="ask-kv">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
   const tbl = (h, rows) => `<div class="ask-tw"><table class="ask-t"><thead><tr>${h.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -321,19 +398,22 @@
 
   function responder(q) {
     const qn = norm(q); if (!qn) return "";
+    if (/^(AYUDA|AYUDAME|HELP|\?|QUE PUEDO PREGUNTAR\w*|EJEMPLOS?|COMO (TE )?PREGUNT\w*.*)$/.test(qn)) return respAyuda();
+    if (/\bGARANTIA/.test(qn) && !/\b(CASE|CUMA|EMBR|WDCS|CMO)\b/.test(qn)) return respGar(qn);
     let m = qn.match(/\bAT[\s\-]?0*(\d{1,3})\b/);
     if (m) { const id = "AT-" + String(+m[1]).padStart(3, "0"); return respAT((D.at || []).filter(a => a.id === id), id) || sug(`No encontré la asistencia ${id}.`); }
     m = qn.match(/\b(\d{8,10})\b/); if (m) { const r = respODB(m[1]); if (r) return r; }
     if (esEvol(qn)) return respEvol(qn);
     if (RIGQ.test(qn) && !/\b(CASE|CUMA|EMBR|WDCS|CMO)\b/.test(qn)) return respTaladros(qn);
     const lk = locKey(qn); if (lk) return respLoc(lk) || sug(`No encontré información de ${esc(lk)} en los dashboards.`);
+    if (!lk) { const F = FRENTES.find(F => F.re.test(qn)); if (F) return respFrente(F, qn); }
     const ps = findPersonas(qn);
     if (ps.length === 1) return respPersona(ps[0], qn);
     if (ps.length > 1) return sug(`Encontré ${ps.length} personas. ¿Cuál?<br>` + ps.slice(0, 12).map(p => `<button class="ask-chip" data-q="${esc(q + " · " + p.n)}">${esc(p.n)}</button>`).join(""));
     if (/QUIEN|QUIENES|PERSONAL|GENTE/.test(qn)) return respLista(qn);
     const vend = (D.at || []).filter(a => qn.split(" ").some(t => t.length >= 4 && norm(a.ven).split(/\W+/).includes(t)));
     if (vend.length) return respAT(vend, `Asistencias técnicas · ${esc(vend[0].ven)}`);
-    return respInv(qn) || sug(`No entendí la pregunta. Prueba con una persona, una locación (CASE-0580, Centauros, PAD Mito 2), una asistencia (AT-031), un vendor (Schneider), una ODB o un material en bodega.`);
+    return respInv(qn) || respLibre(qn) || sug(`No entendí la pregunta. Escribe <b>ayuda</b> para ver ejemplos de todo lo que se puede preguntar, o prueba con una persona, una locación (CASE-0580, Centauros, PAD Mito 2), una asistencia (AT-031), un vendor (Schneider), una ODB o un material en bodega.`);
   }
 
   async function run(q) {
