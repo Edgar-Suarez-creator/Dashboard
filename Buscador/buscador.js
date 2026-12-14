@@ -30,7 +30,7 @@
   const M = n => { n = Number(n || 0); const a = Math.abs(n); return a >= 1e9 ? "$" + (n / 1e9).toFixed(2).replace(".", ",") + " mil M" : a >= 1e6 ? "$" + (n / 1e6).toFixed(1).replace(".", ",") + " M" : "$" + N(n); };
   const HOY = iso(new Date());
 
-  let D = null, loading = null, OV = {}, NP = [], live = "";
+  let D = null, loading = null, OV = {}, NP = [], MV = [], RM = [], live = "";
 
   async function load() {
     if (D) return D;
@@ -44,6 +44,8 @@
             const d = r.datos || {};
             if (d.k === "ov") (d.cambios || []).forEach(c => { if (c.code === null) { if (OV[c.nombre]) delete OV[c.nombre][c.fecha]; } else { (OV[c.nombre] = OV[c.nombre] || {})[c.fecha] = String(c.code || "").toUpperCase(); } });
             else if (d.k === "np" && d.p) NP.push(d.p);
+            else if (d.k === "mv" && d.mv) MV.push(d.mv);
+            else if (d.k === "rm" && d.op) RM.push(d);
           });
           live = "con los cambios en línea del Schedule";
         }
@@ -104,15 +106,16 @@
       L.push(`<b>${i.campo + i.rem} días de trabajo</b> desde el ${fd(i.primero)}: ${i.campo} en campo y ${i.rem} remotos.`);
       L.push(`Además: ${i.desc} días de descanso${i.nov ? ` y ${i.nov} de novedades (vacaciones, compensatorios, licencias…)` : ""}.`);
       if (i.primero === fechas()[0]) L.push(`<span class="ask-mut">El Schedule empieza el ${fd(fechas()[0])}; antes de esa fecha no hay registro.</span>`);
-    } else if (quiere("HABITACION|HOTEL|CUARTO|DUERME")) {
-      L.push(p.hab ? `Habitación: <b>${esc(p.hab)}</b>.` : "No tiene habitación asignada en el Schedule.");
+    } else if (quiere("HABITACION|HOTEL|CUARTO|DUERME|COMPA\\w*")) {
+      const c = cuarto(p, HOY), otros = c ? c.occ.filter(o => norm(o.nombre) !== p.k) : [];
+      L.push(c ? `Habitación: <b>${esc(c.nom)}</b>. ${otros.length ? `La comparte con <b>${otros.map(o => esc(o.nombre)).join("</b> y <b>")}</b>.` : "No la comparte con nadie."}` : (p.hab ? `Habitación: <b>${esc(p.hab)}</b>.` : "No tiene habitación asignada en el Schedule."));
     }
     const ficha = [["Hoy", esc(estado)], ["Próxima salida", i.enTrabajo ? (i.sal ? fd(i.sal) : "–") : `en descanso desde ${fd(i.desdeDesc)}`],
       ["Próximo ingreso", i.ing ? fd(i.ing) : "–"], ["Días trabajados", `${i.campo + i.rem} (${i.campo} campo · ${i.rem} remoto) desde ${fd(i.primero)}`],
       ["Cargo · área", esc([p.cargo, p.esp, p.area].filter(Boolean).join(" · "))], ["Turno · ruta", esc([p.turno && "Turno " + p.turno, p.ruta].filter(Boolean).join(" · "))],
-      ["Habitación", esc(p.hab || "–")]];
+      ["Habitación", esc((cuarto(p, HOY) || {}).nom || p.hab || "–")]];
     const prox = []; for (let k = 0; k < 21; k++) { const f = addD(HOY, k); if (!D.sch.idx.hasOwnProperty(f)) break; prox.push(`<span class="ask-d c-${esc(code(p, f) || "X")}" title="${fd(f)} · ${esc(COD[code(p, f)] || code(p, f) || "sin dato")}">${+f.slice(8)}<i>${esc(code(p, f) || "·")}</i></span>`); }
-    return card(esc(p.n), L.join("<br>"), kv(ficha) + `<div class="ask-h">Próximos 21 días</div><div class="ask-days">${prox.join("")}</div>`,
+    return card(esc(p.n), L.join("<br>"), kv(ficha) + `<div class="ask-h">Próximos 21 días</div><div class="ask-days">${prox.join("")}</div>` + bloqueCuarto(p),
       [["Abrir Schedule", LNK.sch]], `Schedule ${esc(D.sch.generado)} ${esc(live)}`);
   }
   function respLista(qn) {
@@ -135,6 +138,31 @@
     m = qn.match(/\b(\d{1,2})[\s\-\/]*(?:DE\s*)?(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)[A-Z]*(?:[\s\-\/]*(?:DE\s*)?(\d{4}))?/);
     if (m) { const mo = MESES.indexOf(m[2].toLowerCase()) + 1; let y = m[3] || HOY.slice(0, 4); const f = `${y}-${String(mo).padStart(2, "0")}-${m[1].padStart(2, "0")}`; return f; }
     return null;
+  }
+
+  /* ---------------- Habitaciones (misma lógica del Schedule: movimientos y cambios de hotel en línea) ---------------- */
+  let RMS = null;
+  function rmState() { if (RMS) return RMS; const S = { al: {}, hal: {} };
+    RM.forEach(d => { if (d.op === "ren") { S.al[d.de] = d.a; delete S.al[d.a]; } else if (d.op === "renh") { S.hal[d.de] = d.a; delete S.hal[d.a]; } }); return RMS = S; }
+  function canon(k) { if (!k) return ""; const S = rmState(); for (let i = 0; i < 8; i++) { let n = S.al[k] || k; const j = n.indexOf("|"), h = n.slice(0, j); if (S.hal[h]) n = S.hal[h] + n.slice(j); if (n === k) break; k = n; } return k; }
+  function filasHab() { const F = (D.sch.hab || []).map(o => ({ hotel: o.h, hab: o.r, terna: o.t, nombre: o.n }));
+    RM.forEach(d => { if (d.op === "asg" && d.nombre && !F.some(o => norm(o.nombre) === norm(d.nombre))) { const j = d.key.indexOf("|"); F.push({ hotel: d.key.slice(0, j), hab: d.key.slice(j + 1), terna: d.t || "", nombre: d.nombre }); } });
+    NP.forEach(np => { if (np.hotel && !F.some(o => norm(o.nombre) === norm(np.nombre))) F.push({ hotel: np.hotel, hab: np.hab, terna: "", nombre: np.nombre }); });
+    return F; }
+  function keyAt(o, f) { let k = o.hotel + "|" + o.hab; const n = norm(o.nombre);
+    MV.filter(m => m.n === n && m.desde <= f).sort((a, b) => a.desde.localeCompare(b.desde) || String(a.ts).localeCompare(String(b.ts))).forEach(m => k = m.a); return canon(k); }
+  function cuarto(p, f) {   // {key, nombre del cuarto, ocupantes:[{p, nombre, terna}]}
+    const F = filasHab(), yo = F.find(o => norm(o.nombre) === p.k); if (!yo) return null;
+    const key = keyAt(yo, f), occ = F.filter(o => keyAt(o, f) === key).sort((a, b) => String(a.terna).localeCompare(String(b.terna)));
+    return { key, nom: key.replace("|", " · "), occ: occ.map(o => ({ nombre: o.nombre, terna: o.terna, p: D.sch.personas.find(x => x.k === norm(o.nombre)) })) };
+  }
+  function bloqueCuarto(p) {
+    const c = cuarto(p, HOY); if (!c) return "";
+    const fila = o => { if (!o.p) return [esc(o.nombre), esc(o.terna), "–", "–", "–"];
+      const i = personaInfo(o.p); const est = COD[i.hoy] || i.hoy || "sin dato";
+      return [(o.p === p ? "<b>" : "") + esc(o.nombre) + (o.p === p ? "</b>" : ""), esc(o.terna), esc(est), i.enTrabajo ? (i.sal ? fd(i.sal) : "–") : "en descanso", i.ing ? fd(i.ing) : "–"]; };
+    const dentro = c.occ.filter(o => o.p && CAMPO.has(code(o.p, HOY))).length;
+    return `<div class="ask-h">🏨 ${esc(c.nom)} · ${c.occ.length} asignado(s), ${dentro} hoy en campo</div>` + tbl(["Nombre", "Terna", "Hoy", "Sale", "Ingresa"], c.occ.map(fila));
   }
 
   /* ---------------- Locaciones ---------------- */
