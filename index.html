@@ -196,6 +196,8 @@
   #ask .ask-in{display:flex;gap:10px}
   #ask input{flex:1;min-width:0;background:rgba(7,11,24,.7);border:1px solid rgba(0,229,255,.35);border-radius:14px;color:var(--text);font:15px Inter,'Segoe UI',sans-serif;padding:14px 16px;outline:none}
   #ask input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,229,255,.15)}
+  #ask #ask-clear{border:1px solid var(--line);border-radius:14px;padding:0 18px;font:700 14px Inter,'Segoe UI',sans-serif;color:var(--text2);background:rgba(7,11,24,.7);cursor:pointer}
+  #ask #ask-clear:hover{border-color:var(--pink);color:var(--text)}
   #ask #ask-go{border:0;border-radius:14px;padding:0 22px;font:800 14px Inter,'Segoe UI',sans-serif;color:#001318;background:var(--cyan);cursor:pointer;box-shadow:0 0 18px -4px var(--cyan)}
   #ask .ask-exs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
   #ask .ask-ex,#ask .ask-chip,#ask-modal .ask-chip{background:rgba(0,229,255,.07);border:1px solid var(--line);color:var(--text2);border-radius:999px;padding:5px 12px;font:12.5px Inter,'Segoe UI',sans-serif;cursor:pointer}
@@ -231,7 +233,7 @@
   </style>
   <div id="ask">
     <div class="ask-top"><span class="eb">✦ Pregúntale al tablero</span><span class="sb">Personas, turnos, hoteles, locaciones, taladros, garantías, QA, vendors, ODB e inventario · escribe <b>ayuda</b> para ver ejemplos</span></div>
-    <div class="ask-in"><input id="ask-q" type="search" placeholder="Ej.: ¿cuándo sale a descanso Edgar Suárez? · status completo del CASE-0580" autocomplete="off"><button id="ask-go">Preguntar</button></div>
+    <div class="ask-in"><input id="ask-q" type="search" placeholder="Ej.: ¿cuándo sale a descanso Edgar Suárez? · status completo del CASE-0580" autocomplete="off"><button id="ask-go">Preguntar</button><button id="ask-clear" title="Borrar la pregunta y la respuesta (Esc)">✕ Borrar</button></div>
     <div class="ask-exs">
       <button class="ask-ex">¿Cuándo sale a descanso Edgar Suárez?</button>
       <button class="ask-ex">¿Cuántos días ha trabajado Edgar Suárez?</button>

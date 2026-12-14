@@ -508,6 +508,8 @@
     inp.addEventListener("focus", () => load().catch(() => {}), { once: true });
     inp.addEventListener("keydown", e => { if (e.key === "Enter") run(inp.value); if (e.key === "Escape") { inp.value = ""; $("ask-out").innerHTML = ""; } });
     $("ask-go").onclick = () => run(inp.value);
+    const limpiar = () => { inp.value = ""; $("ask-out").innerHTML = ""; const m = $("ask-modal"); if (m) m.classList.remove("on"); inp.focus(); };
+    if ($("ask-clear")) $("ask-clear").onclick = limpiar;
     document.querySelectorAll("#ask .ask-ex").forEach(b => b.onclick = () => { inp.value = b.textContent; run(b.textContent); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
