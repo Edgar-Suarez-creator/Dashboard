@@ -206,6 +206,43 @@
     return card(`Inventario · "${esc(toks.join(" ").toLowerCase())}"`, `<b>${l.length} ítem(s)</b> en bodega por <b>${M(v)}</b>.`, tbl(["Módulo", "Material", "Cantidad", "UM", "Valor"], rows.map(r => [esc(r[0]), esc(r[1]), N(r[2]), esc(r[3]), M(r[4])])), [["Inventarios", LNK.inv]], `Inventario ${fd(D.inv_corte)}`);
   }
 
+
+  /* ---------------- Inventario: valor y evolución mensual por módulo ---------------- */
+  const MESL = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
+  const EVW = /\b(VALOR|VALE|VALIA|EVOLUCION|COMO|VA|IBA|COMPORTAMIENTO|TENDENCIA|HISTORIC\w*|TOTAL|TOTALES|MES|MESES|MENSUAL|CIERRE|A|POR|MODULO|MODULOS|M3|M4|M5|3|4|5|INVENTARIO|BODEGA|CUANTO|CUAL|ES|ERA|FUE|EL|LA|DE|DEL|EN|QUE|Y|ACTUAL|HOY|DAME|VER|MUESTRAME|20\d\d|\d{2})\b/g;
+  function mesDe(qn) {
+    let m = qn.match(/\b(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|SET|OCT|NOV|DIC)[A-Z]*\b(?:\s*(?:DE\s*|DEL\s*)?(20\d\d|\d{2})\b)?/);
+    if (!m) return null; const mo = m[1] === "SET" ? 9 : MESES.indexOf(m[1].toLowerCase()) + 1; let y = m[2] ? (m[2].length === 2 ? "20" + m[2] : m[2]) : null; return { mo, y };
+  }
+  function esEvol(qn) {
+    if (!/\b(INVENTARIO|BODEGA)\b/.test(qn) || !(D.inv_evol && D.inv_evol.mensual)) return false;
+    let r = qn.replace(EVW, " "); MESL.forEach(x => r = r.replace(new RegExp("\\b" + x + "\\b", "g"), " "));
+    r = r.replace(/\b(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|SET|OCT|NOV|DIC)\b/g, " ");
+    return !r.replace(/[^A-Z0-9Ñ]+/g, "").length;   // no queda ninguna palabra de material
+  }
+  function respEvol(qn) {
+    const E = D.inv_evol, ML = E.mensual, MOD = ["M3", "M4", "M5"], NMM = { M3: "Módulo 3", M4: "Módulo 4", M5: "Módulo 5" };
+    const mm = qn.match(/\bMODULO\s*([345])\b|\bM([345])\b/), mods = mm ? ["M" + (mm[1] || mm[2])] : MOD;
+    const tot = m => mods.reduce((s, k) => s + m[k], 0), dv = (a, b) => { const v = a - b; return `<span style="color:${v > 0 ? "var(--orange)" : v < 0 ? "var(--lime)" : "var(--muted)"}">${v > 0 ? "▲ +" : v < 0 ? "▼ −" : ""}${M(Math.abs(v))}${b ? ` (${(v / b * 100).toFixed(1).replace(".", ",")} %)` : ""}</span>`; };
+    const nom = mods.length === 1 ? NMM[mods[0]] : "M3 + M4 + M5";
+    const pie = `Gráfica de evolución (dic-25 a sep-26 de la tabla de J. Lozano; desde oct-26, informes del buzón) · último corte ${fd(E.ultimo)}`;
+    const md = mesDe(qn);
+    if (md) {
+      const c = ML.filter(m => +m.f.slice(5, 7) === md.mo && (!md.y || m.f.startsWith(md.y)));
+      if (!c.length) return sug(`No hay cierre de inventario para ${MESL[md.mo - 1].toLowerCase()}${md.y ? " de " + md.y : ""}. Hay datos de ${ML[0].lbl} a ${ML[ML.length - 1].lbl}.`);
+      const m = c[c.length - 1], i = ML.indexOf(m), p = ML[i - 1];
+      const rows = mods.map(k => [NMM[k], M(m[k]), p ? dv(m[k], p[k]) : "–"]); if (mods.length > 1) rows.push(["<b>Total</b>", `<b>${M(tot(m))}</b>`, p ? dv(tot(m), tot(p)) : "–"]);
+      return card(`Inventario ${nom} · ${m.lbl}`, `<b>${M(tot(m))}</b> en bodega al corte del ${fd(m.f)}${m.f === E.ultimo && m.f.slice(0, 7) === HOY.slice(0, 7) ? " (mes en curso, parcial)" : ""}.`,
+        tbl(["Módulo", "Valor", p ? `Variación vs ${p.lbl}` : "Variación"], rows), [["Ver gráfica en Inventarios", LNK.inv]], pie);
+    }
+    const u = ML[ML.length - 1], a = ML[ML.length - 2], f0 = ML[0];
+    const serie = tbl(["Mes", "Corte", ...mods.map(k => NMM[k]), ...(mods.length > 1 ? ["Total"] : []), "Variación"],
+      ML.map((m, i) => [m.lbl, fd(m.f), ...mods.map(k => M(m[k])), ...(mods.length > 1 ? [`<b>${M(tot(m))}</b>`] : []), i ? dv(tot(m), tot(ML[i - 1])) : "–"]));
+    const lead = `<b>${M(tot(u))}</b> al ${fd(u.f)} · ${dv(tot(u), tot(a))} frente a ${a.lbl} · ${dv(tot(u), tot(f0))} desde ${f0.lbl}.`;
+    const kvs = mods.length > 1 ? kv(MOD.map(k => [NMM[k], `${M(u[k])} · ${dv(u[k], a[k])}`])) : "";
+    return card(`Evolución del inventario · ${nom}`, lead, kvs + `<div class="ask-h">Cierre de cada mes</div>` + serie, [["Ver gráfica en Inventarios", LNK.inv]], pie);
+  }
+
   /* ---------------- render ---------------- */
   const kv = rows => `<div class="ask-kv">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
   const tbl = (h, rows) => `<div class="ask-tw"><table class="ask-t"><thead><tr>${h.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -217,6 +254,7 @@
     let m = qn.match(/\bAT[\s\-]?0*(\d{1,3})\b/);
     if (m) { const id = "AT-" + String(+m[1]).padStart(3, "0"); return respAT((D.at || []).filter(a => a.id === id), id) || sug(`No encontré la asistencia ${id}.`); }
     m = qn.match(/\b(\d{8,10})\b/); if (m) { const r = respODB(m[1]); if (r) return r; }
+    if (esEvol(qn)) return respEvol(qn);
     const lk = locKey(qn); if (lk) return respLoc(lk) || sug(`No encontré información de ${esc(lk)} en los dashboards.`);
     const ps = findPersonas(qn);
     if (ps.length === 1) return respPersona(ps[0], qn);
