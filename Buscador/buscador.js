@@ -384,6 +384,7 @@
   function respAyuda() {
     const G = [["Personas y turnos", ["¿Cuándo sale a descanso Edgar Suárez?", "¿Cuántos días ha trabajado Luis Ramos?", "¿Con quién comparte habitación Javier Cruz?", "¿Quiénes ingresan el 20-dic?", "¿Quién está en campo hoy?"]],
       ["Locaciones y taladros", ["Status completo del CASE-0580", "Estado de Centauros", "¿Dónde están los taladros?", "¿Dónde estará el Petroworks 157 en enero?"]],
+      ["Alertas", ["Alertas", "Alertas críticas", "Alertas de compras", "Alertas con taladro"]],
       ["Pendientes por frente", ["Garantías abiertas", "Garantías críticas M4", "QA abiertos", "Dossier pendientes", "Preservación", "HC1 pendientes", "Construcción", "Equipos sin compra"]],
       ["Vendors y compras", ["AT-031", "Asistencias Schneider", "ODB 90070782"]],
       ["Inventario", ["Valor del inventario", "Inventario noviembre", "Inventario transformador"]]];
@@ -442,6 +443,32 @@
     root.querySelectorAll(".ask-chip[data-q]").forEach(b => b.onclick = () => popup("Q:" + b.dataset.q));
   }
 
+
+  /* ---------------- Alertas (Ruta al Arranque) ---------------- */
+  const ALF = { "Compras": "trk", "Garantías": "gar", "Dossier": "hc1", "HC1 / Dossier": "hc1", "QA": "qa", "Construcción": "cons", "Certificación": "ac1", "Preservación": "pre" };
+  const ALCAT = [[/COMPRA|SIN COMPRA|EQUIPO/, "Compras"], [/GARANT/, "Garantías"], [/DOSSIER/, "Dossier"], [/HC\s?1/, "HC1 / Dossier"], [/\bQA\b|HALLAZGO|NCR/, "QA"],
+    [/CONSTRUC|OBRA/, "Construcción"], [/CERTIFIC|AC\s?1/, "Certificación"], [/PREPARA|VENTANA/, "Preparación"], [/PRESERV/, "Preservación"]];
+  function respAlertas(qn) {
+    let A = []; Object.entries(D.locs).forEach(([k, l]) => (l.al || []).forEach(a => A.push({ k, l, st: a[0], cat: a[1], txt: a[2] })));
+    const tot = A.length, f = [];
+    if (/CRITIC|ROJ|GRAVE/.test(qn)) { A = A.filter(a => a.st === "bad"); f.push("críticas"); }
+    const cats = ALCAT.filter(([re]) => re.test(qn.replace(/\bALERTAS?\b/g, ""))).map(c => c[1]);
+    if (cats.length) { A = A.filter(a => cats.includes(a.cat) || (cats.includes("Dossier") && a.cat === "HC1 / Dossier")); f.push(cats.join(", ").toLowerCase()); }
+    if (/\bTALADRO|PROXIM|URGENTE|PRIORIDAD/.test(qn)) { A = A.filter(a => a.l.S && a.l.S.prog && a.l.S.prog.ini); f.push("con taladro programado"); }
+    if (!A.length) return sug(`No hay alertas ${f.join(" · ")}. En total hay ${tot} alertas en la Ruta al Arranque.`);
+    const by = {}; A.forEach(a => (by[a.k] = by[a.k] || { k: a.k, l: a.l, al: [] }).al.push(a));
+    const rank = st => ({ bad: 0, warn: 1 }[st] ?? 2), tal = o => (o.l.S && o.l.S.prog && o.l.S.prog.ini) || "9999";
+    const G = Object.values(by).map(o => (o.al.sort((a, b) => rank(a.st) - rank(b.st)), o.worst = o.al[0].st, o)).sort((a, b) => rank(a.worst) - rank(b.worst) || tal(a).localeCompare(tal(b)) || b.al.length - a.al.length);
+    const cnt = {}; A.forEach(a => cnt[a.cat] = (cnt[a.cat] || 0) + 1);
+    const chips = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<button class="ask-chip" data-q="alertas ${esc(c.replace(" / ", " "))}">${esc(c)} · ${n}</button>`).join("");
+    const rows = G.slice(0, 60).map(o => { const p = o.l.S && o.l.S.prog;
+      return `<div class="ask-row">${pill(o.worst)}<b class="ask-pop" data-pop="Q:status ${esc(o.k)}" title="Ver status completo">${esc(o.l.loc || o.k)}${p && p.ini ? `<br><small class="ask-mut">taladro ${fd(p.ini)}</small>` : ""}</b><span>${o.al.map(a =>
+        `<div class="${ALF[a.cat] ? "ask-pop" : ""}"${ALF[a.cat] ? ` data-pop="F:${ALF[a.cat]}:${esc(o.k)}" title="Clic para ver el detalle"` : ""}>${a.st === "bad" ? "🔴" : "🟡"} <b>${esc(a.cat)}:</b> ${esc(a.txt)}</div>`).join("")}</span></div>`; }).join("");
+    return card(`Alertas${f.length ? " · " + f.join(" · ") : ""}`, `<b>${A.length} alerta(s)</b> en <b>${G.length} locación(es)</b> · ${A.filter(a => a.st === "bad").length} críticas. Ordenadas por gravedad y por la fecha en que entra el taladro.`,
+      `<div style="margin-bottom:8px">${chips}</div>` + rows + (G.length > 60 ? `<div class="ask-mut">… y ${G.length - 60} locaciones más.</div>` : "") + `<div class="ask-mut" style="margin-top:8px">Clic en la locación para ver su status completo, o en una alerta para ver su detalle.</div>`,
+      [["Ruta al Arranque", LNK.ruta]], `Ruta al Arranque ${fd(D.ruta_hoy)}`);
+  }
+
   /* ---------------- render ---------------- */
   const kv = rows => `<div class="ask-kv">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
   const tbl = (h, rows, at) => `<div class="ask-tw"><table class="ask-t"><thead><tr>${h.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map((r, i) => `<tr${at && at[i] ? ` class="ask-pop" data-pop="${esc(at[i])}" title="Clic para ver el detalle"` : ""}>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -451,6 +478,7 @@
   function responder(q) {
     const qn = norm(q); if (!qn) return "";
     if (/^(AYUDA|AYUDAME|HELP|\?|QUE PUEDO PREGUNTAR\w*|EJEMPLOS?|COMO (TE )?PREGUNT\w*.*)$/.test(qn)) return respAyuda();
+    if (/\b(ALERTAS?|RIESGOS?|PRIORIDADES|QUE HAY CRITICO|LO CRITICO|CRITICOS)\b/.test(qn) && !locKey(qn)) return respAlertas(qn);
     if (/\bGARANTIA/.test(qn) && !/\b(CASE|CUMA|EMBR|WDCS|CMO)\b/.test(qn)) return respGar(qn);
     let m = qn.match(/\bAT[\s\-]?0*(\d{1,3})\b/);
     if (m) { const id = "AT-" + String(+m[1]).padStart(3, "0"); return respAT((D.at || []).filter(a => a.id === id), id) || sug(`No encontré la asistencia ${id}.`); }
