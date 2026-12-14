@@ -186,6 +186,64 @@
     </div>
   </div>
 
+  <!-- ====== PREGÚNTALE AL TABLERO ====== -->
+  <style>
+  #ask{margin:18px 0 26px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:22px;padding:22px 24px;position:relative;overflow:hidden}
+  #ask:before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,var(--cyan),var(--lime),var(--pink))}
+  #ask .ask-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  #ask .ask-top .eb{font:800 12px Inter,'Segoe UI',sans-serif;letter-spacing:2px;color:var(--cyan);text-transform:uppercase}
+  #ask .ask-top .sb{color:var(--text2);font-size:13px}
+  #ask .ask-in{display:flex;gap:10px}
+  #ask input{flex:1;min-width:0;background:rgba(7,11,24,.7);border:1px solid rgba(0,229,255,.35);border-radius:14px;color:var(--text);font:15px Inter,'Segoe UI',sans-serif;padding:14px 16px;outline:none}
+  #ask input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,229,255,.15)}
+  #ask #ask-go{border:0;border-radius:14px;padding:0 22px;font:800 14px Inter,'Segoe UI',sans-serif;color:#001318;background:var(--cyan);cursor:pointer;box-shadow:0 0 18px -4px var(--cyan)}
+  #ask .ask-exs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  #ask .ask-ex,#ask .ask-chip{background:rgba(0,229,255,.07);border:1px solid var(--line);color:var(--text2);border-radius:999px;padding:5px 12px;font:12.5px Inter,'Segoe UI',sans-serif;cursor:pointer}
+  #ask .ask-ex:hover,#ask .ask-chip:hover{border-color:var(--cyan);color:var(--text)}
+  #ask .ask-chip{margin:6px 6px 0 0}
+  #ask-out .ask-card{margin-top:14px;background:rgba(7,11,24,.55);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  #ask-out .ask-tt{font:800 17px Inter,'Segoe UI',sans-serif;margin-bottom:6px}
+  #ask-out .ask-lead{color:var(--text);font-size:14.5px;line-height:1.6;margin-bottom:8px}
+  #ask-out .ask-mut,#ask-out .ask-mut *{color:var(--muted)}
+  #ask-out .ask-kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin:8px 0}
+  #ask-out .ask-kv div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 11px}
+  #ask-out .ask-kv span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.6px}
+  #ask-out .ask-kv b{font-weight:600;font-size:13.5px}
+  #ask-out .ask-h{margin:14px 0 6px;color:var(--text2);font:700 12px Inter,'Segoe UI',sans-serif;text-transform:uppercase;letter-spacing:1px}
+  #ask-out .ask-days{display:flex;gap:4px;flex-wrap:wrap}
+  #ask-out .ask-d{width:38px;text-align:center;border-radius:8px;padding:3px 0;font-size:11px;color:var(--text2);background:var(--panel2);border:1px solid var(--line)}
+  #ask-out .ask-d i{display:block;font-style:normal;font-weight:800;color:var(--text);font-size:12px}
+  #ask-out .c-T,#ask-out .c-E,#ask-out .c-RUB{background:rgba(244,176,131,.18);border-color:rgba(244,176,131,.5)}
+  #ask-out .c-D{background:rgba(73,244,44,.12);border-color:rgba(73,244,44,.45)} #ask-out .c-R{background:rgba(0,176,240,.15);border-color:rgba(0,176,240,.5)}
+  #ask-out .c-DS,#ask-out .c-RS,#ask-out .c-S{background:rgba(255,59,107,.18);border-color:rgba(255,59,107,.55)}
+  #ask-out .ask-row{display:grid;grid-template-columns:92px 170px 1fr;gap:10px;align-items:start;padding:7px 0;border-bottom:1px solid rgba(140,170,255,.07);font-size:13.5px}
+  #ask-out .ask-row span{color:var(--text2)}
+  #ask-out .ask-st{display:inline-block;border-radius:999px;padding:2px 9px;font:700 11px Inter,sans-serif;text-align:center}
+  #ask-out .ask-st.ok{background:rgba(166,255,0,.15);color:var(--lime)} #ask-out .ask-st.warn{background:rgba(255,230,0,.13);color:var(--yellow)}
+  #ask-out .ask-st.bad{background:rgba(255,59,107,.16);color:var(--red)} #ask-out .ask-st.info{background:rgba(0,229,255,.12);color:var(--cyan)} #ask-out .ask-st.na{background:var(--panel2);color:var(--muted)}
+  #ask-out .ask-ul{margin:0;padding-left:0;list-style:none;font-size:13.5px;color:var(--text2)} #ask-out .ask-ul li{margin:4px 0}
+  #ask-out .ask-tw{overflow-x:auto} #ask-out .ask-t{width:100%;border-collapse:collapse;font-size:12.8px}
+  #ask-out .ask-t th{text-align:left;color:var(--muted);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:6px 8px;border-bottom:1px solid var(--line)}
+  #ask-out .ask-t td{padding:6px 8px;border-bottom:1px solid rgba(140,170,255,.06);color:var(--text2)}
+  #ask-out .ask-ft{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--muted)}
+  #ask-out .ask-ft a{color:var(--cyan);text-decoration:none;margin-left:14px;font-weight:700}
+  @media(max-width:760px){#ask-out .ask-row{grid-template-columns:80px 1fr}#ask-out .ask-row span{grid-column:1/-1}}
+  </style>
+  <div id="ask">
+    <div class="ask-top"><span class="eb">✦ Pregúntale al tablero</span><span class="sb">Personas, turnos, locaciones, vendors, ODB e inventario · responde con los datos de todos los dashboards</span></div>
+    <div class="ask-in"><input id="ask-q" type="search" placeholder="Ej.: ¿cuándo sale a descanso Edgar Suárez? · status completo del CASE-0580" autocomplete="off"><button id="ask-go">Preguntar</button></div>
+    <div class="ask-exs">
+      <button class="ask-ex">¿Cuándo sale a descanso Edgar Suárez?</button>
+      <button class="ask-ex">¿Cuántos días ha trabajado Edgar Suárez?</button>
+      <button class="ask-ex">Status completo del CASE-0580</button>
+      <button class="ask-ex">¿Quiénes ingresan mañana?</button>
+      <button class="ask-ex">Asistencias Schneider</button>
+      <button class="ask-ex">Inventario transformador</button>
+    </div>
+    <div id="ask-out"></div>
+  </div>
+  <script src="Buscador/buscador.js" defer></script>
+
   <!-- ====== DIAGRAMA DE FLUJO ====== -->
   <div class="fl-top">
     <a class="card" data-c="ruta" style="--c:var(--orange)" href="Ruta_Arranque/Ejecutable/Dashboard_Ruta_Arranque.html">

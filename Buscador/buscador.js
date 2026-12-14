@@ -1,0 +1,245 @@
+/* Pregúntale al tablero · buscador sin IA del tablero principal ATIP CSE.
+   Datos: Buscador/datos_buscador.json (lo genera dashboard_pipeline\busq.py con lo publicado en cada dashboard)
+   + cambios del Schedule en línea (Supabase, solo lectura con la clave pública del Schedule). */
+(function () {
+  const SB_URL = "https://gykipsayfoorplndxygh.supabase.co", SB_KEY = "sb_publishable_GA3X10q7hAm3N1Acla5Otg_kYsStFKw", TBL = "schedule_movimientos";
+  const LNK = {
+    sch: "Schedule/Avisos/Schedule_ATIP_Publico.html", ruta: "Ruta_Arranque/Ejecutable/Dashboard_Ruta_Arranque.html",
+    tal: "Timeline_Taladro/Ejecutable/Timeline_Taladro_Q3Q4_2026.html", at: "Asistencias_Tecnicas/Ejecutable/Dashboard_Asistencias_Tecnicas.html",
+    trk: "Tracking_Equipos/Ejecutable/Dashboard_Tracking_Equipos.html", inv: "Inventarios/Ejecutable/Dashboard_Inventarios.html",
+    pano: "Panorama_3_Meses/Ejecutable/Panorama_3_Meses.html"
+  };
+  const COD = { T: "Trabajo en campo", E: "Entrada a turno", RUB: "Rubiales", D: "Descanso", R: "Trabajo remoto", DS: "Descanso · día de salida",
+    RS: "Remoto · día de salida", S: "Cambio de turno", V: "Vacaciones", C: "Compensatorio", CD: "Calamidad doméstica", L: "Licencia",
+    I: "Incapacidad / novedad", M: "Novedad (M)", NR: "No reporta", DF: "Día de la familia" };
+  const CAMPO = new Set(["T", "E", "RUB"]), SALE = new Set(["DS", "RS", "S"]), FUERA = new Set(["D", "DS", "RS", "S", "V", "C", "CD", "L", "I", "M", "NR", "DF", ""]);
+  const SINON = { TRANSFORMADOR: ["TRANSFORMER"], BOMBA: ["PUMP"], VALVULA: ["VALVE"], TUBERIA: ["PIPE", "TUBE"], TUBO: ["PIPE", "TUBE"], TABLERO: ["SWITCHBOARD", "PANEL", "BOARD"],
+    FILTRO: ["STRAINER", "FILTER"], VARIADOR: ["DRIVE", "VFD"], MEDIDOR: ["METER", "TRANSMITTER"], TRANSMISOR: ["TRANSMITTER"], CABLE: ["CABLE"], BRIDA: ["FLANGE"],
+    CODO: ["ELBOW"], TANQUE: ["TANK"], BATERIA: ["BATTERY"], LUMINARIA: ["LUMINAIRE", "LIGHT"], EMPAQUE: ["GASKET"], ESPARRAGO: ["STUD"], TORNILLO: ["BOLT", "SCREW"] };
+  const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const STOP = new Set("CUANDO CUANTO CUANTOS CUANTAS DIAS DIA SALE SALIDA DESCANSO ENTRA INGRESA INGRESO REGRESA VUELVE TRABAJADO TRABAJA TRABAJO DESDE QUE QUIEN QUIENES ESTA ESTAN DONDE DAME STATUS ESTADO COMPLETO COMPLETA DEL LOS LAS UNA UNO PARA POR CON SOBRE HOY MANANA PROXIMO PROXIMA TURNO HABITACION HOTEL CUARTO FICHA INFORMACION INFO SU SUS TIENE HAY EN DE EL LA Y A ME".split(" "));
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+  const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const addD = (f, n) => { const d = new Date(f + "T12:00:00"); d.setDate(d.getDate() + n); return iso(d); };
+  const fd = f => { if (!f) return "–"; const [y, m, d] = String(f).slice(0, 10).split("-"); return y && m && d ? `${+d}-${MESES[+m - 1]}-${y}` : String(f); };
+  const dif = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
+  const N = n => Number(n || 0).toLocaleString("es-CO", { maximumFractionDigits: 0 });
+  const M = n => { n = Number(n || 0); const a = Math.abs(n); return a >= 1e9 ? "$" + (n / 1e9).toFixed(2).replace(".", ",") + " mil M" : a >= 1e6 ? "$" + (n / 1e6).toFixed(1).replace(".", ",") + " M" : "$" + N(n); };
+  const HOY = iso(new Date());
+
+  let D = null, loading = null, OV = {}, NP = [], live = "";
+
+  async function load() {
+    if (D) return D;
+    if (!loading) loading = (async () => {
+      const r = await fetch("Buscador/datos_buscador.json?v=" + Date.now(), { cache: "no-store" });
+      D = await r.json();
+      try {   // cambios del Schedule hechos en línea por los editores
+        const q = await fetch(`${SB_URL}/rest/v1/${TBL}?select=id,datos&order=id`, { headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY } });
+        if (q.ok) {
+          (await q.json()).forEach(r => {
+            const d = r.datos || {};
+            if (d.k === "ov") (d.cambios || []).forEach(c => { if (c.code === null) { if (OV[c.nombre]) delete OV[c.nombre][c.fecha]; } else { (OV[c.nombre] = OV[c.nombre] || {})[c.fecha] = String(c.code || "").toUpperCase(); } });
+            else if (d.k === "np" && d.p) NP.push(d.p);
+          });
+          live = "con los cambios en línea del Schedule";
+        }
+      } catch (e) { live = "sin los cambios en línea (no se pudo conectar)"; }
+      const S = D.sch; S.idx = {}; S.fechas.forEach((f, i) => S.idx[f] = i);
+      S.personas.forEach(p => { p.cc = p.c.split("|"); p.k = norm(p.n); });
+      NP.forEach(np => { if (!S.personas.some(p => p.k === norm(np.nombre))) S.personas.push({ n: np.nombre, cargo: np.cargo || "", area: np.area || "", esp: np.esp || "", turno: np.turno || "", hab: np.hotel ? np.hotel + " · " + np.hab : "", ruta: np.ruta || "", cc: [], k: norm(np.nombre) }); });
+      return D;
+    })();
+    return loading;
+  }
+
+  /* ---------------- Schedule ---------------- */
+  const code = (p, f) => { const o = OV[p.n]; if (o && o[f] !== undefined) return o[f]; const i = D.sch.idx[f]; return i === undefined ? "" : (p.cc[i] || ""); };
+  const fechas = () => D.sch.fechas;
+  function nextWhere(p, from, test) { for (const f of fechas()) if (f >= from && test(code(p, f), f)) return f; return null; }
+  function bloque(p, f) {   // inicio y fin del bloque que contiene f con el mismo grupo (campo / fuera)
+    const enC = c => CAMPO.has(c) || c === "R"; const g = enC(code(p, f));
+    let a = f, b = f; while (fechas().includes(addD(a, -1)) && enC(code(p, addD(a, -1))) === g) a = addD(a, -1);
+    while (fechas().includes(addD(b, 1)) && enC(code(p, addD(b, 1))) === g) b = addD(b, 1); return [a, b];
+  }
+  function personaInfo(p) {
+    const hoy = code(p, HOY), enTrabajo = CAMPO.has(hoy) || hoy === "R";
+    const sal = nextWhere(p, HOY, c => SALE.has(c)) || (enTrabajo ? nextWhere(p, HOY, c => FUERA.has(c) && c !== "") : null);
+    const desdeDesc = !enTrabajo ? bloque(p, HOY)[0] : null;
+    const ing = nextWhere(p, addD(HOY, enTrabajo ? 1 : 0), (c, f) => c === "E" || (CAMPO.has(c) && !CAMPO.has(code(p, addD(f, -1))) && code(p, addD(f, -1)) !== "R"));
+    const ingFinal = enTrabajo && sal ? nextWhere(p, sal, (c, f) => c === "E" || ((CAMPO.has(c) || c === "R") && FUERA.has(code(p, addD(f, -1))))) : ing;
+    // días trabajados desde el primer registro
+    let primero = null, campo = 0, rem = 0, desc = 0, nov = 0;
+    for (const f of fechas()) { if (f > HOY) break; const c = code(p, f); if (!c) continue; if (!primero) primero = f;
+      if (CAMPO.has(c)) campo++; else if (c === "R") rem++; else if (c === "D" || SALE.has(c)) desc++; else nov++; }
+    return { hoy, enTrabajo, sal, desdeDesc, ing: ingFinal, primero, campo, rem, desc, nov };
+  }
+  function findPersonas(qn) {
+    const toks = qn.split(/[^A-Z0-9Ñ]+/).filter(t => t.length >= 3 && !STOP.has(t));
+    if (!toks.length) return [];
+    const sc = D.sch.personas.map(p => { const pt = p.k.split(" "); let s = 0; toks.forEach(t => { if (pt.includes(t)) s += 2; else if (pt.some(x => x.startsWith(t) && t.length >= 4)) s += 1; }); return { p, s }; })
+      .filter(x => x.s >= 2).sort((a, b) => b.s - a.s);
+    if (!sc.length) return [];
+    const top = sc[0].s; return sc.filter(x => x.s === top).map(x => x.p);
+  }
+  function respPersona(p, qn) {
+    const i = personaInfo(p), quiere = k => new RegExp(k).test(qn);
+    const estado = i.hoy ? (COD[i.hoy] || i.hoy) : "sin registro para hoy";
+    const L = [];
+    if (quiere("\\b(CUANTOS|TRABAJAD\\w*)\\b")) {
+      L.push(`<b>${i.campo + i.rem} días de trabajo</b> desde el ${fd(i.primero)}: ${i.campo} en campo y ${i.rem} remotos.`);
+      L.push(`Además: ${i.desc} días de descanso${i.nov ? ` y ${i.nov} de novedades (vacaciones, compensatorios, licencias…)` : ""}.`);
+      if (i.primero === fechas()[0]) L.push(`<span class="ask-mut">El Schedule empieza el ${fd(fechas()[0])}; antes de esa fecha no hay registro.</span>`);
+    } else if (quiere("\\b(DESCANS\\w*|SALE|SALIDA|BAJA|LIBRE)\\b")) {
+      L.push(i.enTrabajo ? (i.sal ? `<b>Sale a descanso el ${fd(i.sal)}</b> (${COD[code(p, i.sal)] || code(p, i.sal)}), en ${dif(HOY, i.sal)} día(s).` : "No tiene salida programada en el Schedule.")
+        : `Hoy está en <b>${esc(estado)}</b> (desde el ${fd(i.desdeDesc)}). ${i.ing ? `Regresa el <b>${fd(i.ing)}</b>.` : ""}`);
+      if (i.enTrabajo && i.ing) L.push(`Regresa al turno el ${fd(i.ing)}.`);
+    } else if (quiere("\\b(INGRESA|ENTRA|REGRESA|VUELVE|SUBE|INGRESO)\\b")) {
+      L.push(i.ing ? `<b>Ingresa el ${fd(i.ing)}</b>${i.ing > HOY ? `, en ${dif(HOY, i.ing)} día(s)` : ""}.` : "No tiene un ingreso programado en el Schedule.");
+      L.push(`Hoy: ${esc(estado)}.`);
+    } else if (quiere("\\bDIAS\\b")) {
+      L.push(`<b>${i.campo + i.rem} días de trabajo</b> desde el ${fd(i.primero)}: ${i.campo} en campo y ${i.rem} remotos.`);
+      L.push(`Además: ${i.desc} días de descanso${i.nov ? ` y ${i.nov} de novedades (vacaciones, compensatorios, licencias…)` : ""}.`);
+      if (i.primero === fechas()[0]) L.push(`<span class="ask-mut">El Schedule empieza el ${fd(fechas()[0])}; antes de esa fecha no hay registro.</span>`);
+    } else if (quiere("HABITACION|HOTEL|CUARTO|DUERME")) {
+      L.push(p.hab ? `Habitación: <b>${esc(p.hab)}</b>.` : "No tiene habitación asignada en el Schedule.");
+    }
+    const ficha = [["Hoy", esc(estado)], ["Próxima salida", i.enTrabajo ? (i.sal ? fd(i.sal) : "–") : `en descanso desde ${fd(i.desdeDesc)}`],
+      ["Próximo ingreso", i.ing ? fd(i.ing) : "–"], ["Días trabajados", `${i.campo + i.rem} (${i.campo} campo · ${i.rem} remoto) desde ${fd(i.primero)}`],
+      ["Cargo · área", esc([p.cargo, p.esp, p.area].filter(Boolean).join(" · "))], ["Turno · ruta", esc([p.turno && "Turno " + p.turno, p.ruta].filter(Boolean).join(" · "))],
+      ["Habitación", esc(p.hab || "–")]];
+    const prox = []; for (let k = 0; k < 21; k++) { const f = addD(HOY, k); if (!D.sch.idx.hasOwnProperty(f)) break; prox.push(`<span class="ask-d c-${esc(code(p, f) || "X")}" title="${fd(f)} · ${esc(COD[code(p, f)] || code(p, f) || "sin dato")}">${+f.slice(8)}<i>${esc(code(p, f) || "·")}</i></span>`); }
+    return card(esc(p.n), L.join("<br>"), kv(ficha) + `<div class="ask-h">Próximos 21 días</div><div class="ask-days">${prox.join("")}</div>`,
+      [["Abrir Schedule", LNK.sch]], `Schedule ${esc(D.sch.generado)} ${esc(live)}`);
+  }
+  function respLista(qn) {
+    let f = HOY; if (/PASADO MANANA/.test(qn)) f = addD(HOY, 2); else if (/MANANA/.test(qn)) f = addD(HOY, 1);
+    const fx = parseFecha(qn); if (fx) f = fx;
+    let tipo, test;
+    if (/INGRES|ENTRA|SUBE/.test(qn)) { tipo = "Ingresan"; test = c => c === "E"; }
+    else if (/SALE|SALEN|SALIDA|BAJA/.test(qn)) { tipo = "Salen"; test = c => SALE.has(c); }
+    else if (/REMOT|CASA/.test(qn)) { tipo = "En trabajo remoto"; test = c => c === "R" || c === "RS"; }
+    else if (/DESCANS/.test(qn)) { tipo = "En descanso"; test = c => c === "D" || c === "DS"; }
+    else if (/VACACION|NOVEDAD|INCAPACI|LICENCIA|COMPENSA/.test(qn)) { tipo = "Con novedad"; test = c => ["V", "C", "CD", "L", "I", "M", "NR", "DF"].includes(c); }
+    else { tipo = "En campo"; test = c => CAMPO.has(c); }
+    const ps = D.sch.personas.filter(p => test(code(p, f))).sort((a, b) => (a.area || "").localeCompare(b.area || "") || a.n.localeCompare(b.n));
+    const rows = ps.map(p => [esc(p.n), esc(p.cargo), esc(p.area), esc(COD[code(p, f)] || code(p, f)), esc(p.hab)]);
+    return card(`${tipo} · ${fd(f)}`, `<b>${ps.length} persona(s)</b>.`, tbl(["Nombre", "Cargo", "Área", "Código", "Habitación"], rows), [["Abrir Schedule", LNK.sch]], `Schedule ${esc(D.sch.generado)} ${esc(live)}`);
+  }
+  function parseFecha(qn) {
+    let m = qn.match(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\b/);
+    if (m) { const y = m[3] ? (m[3].length === 2 ? "20" + m[3] : m[3]) : HOY.slice(0, 4); return `${y}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+    m = qn.match(/\b(\d{1,2})\s*(?:DE\s*)?(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)[A-Z]*(?:\s*(?:DE\s*)?(\d{4}))?/);
+    if (m) { const mo = MESES.indexOf(m[2].toLowerCase()) + 1; let y = m[3] || HOY.slice(0, 4); const f = `${y}-${String(mo).padStart(2, "0")}-${m[1].padStart(2, "0")}`; return f; }
+    return null;
+  }
+
+  /* ---------------- Locaciones ---------------- */
+  function locKey(qn) {
+    let m = qn.match(/\b(CASE|CUMA|EMBR|WDCS|CMO)[\s\-_]*0*(\d{1,4})\b/);
+    if (m) return `${m[1]}-${String(+m[2]).padStart(m[1] === "CMO" ? 2 : 4, "0")}`;
+    if (/CENTAUROS|\bEP1\b/.test(qn)) return "ESTACIÓN CENTAUROS (EP1)";
+    if (/MITO\s*2/.test(qn)) return "PAD MITO 2";
+    if (/MITO\s*1|CAMPAMENTO/.test(qn)) return "MITO 1 · CAMPAMENTO";
+    if (/PAD\s*3|INYECCION/.test(qn)) return "PAD 3 · INYECCIÓN";
+    if (/PAD\s*2/.test(qn)) return "PAD 2";
+    if (/TRONCAL|REDES/.test(qn)) return "TRONCALES Y REDES";
+    m = qn.match(/\b0*(\d{2,4})\b/); if (m && /CLUSTER|LOCACION|POZO|STATUS|ESTADO/.test(qn)) { const k = "CASE-" + String(+m[1]).padStart(4, "0"); if (D.locs[k]) return k; }
+    return null;
+  }
+  const ST = { ok: ["ok", "Al día"], warn: ["warn", "Atención"], bad: ["bad", "Crítico"], info: ["info", "Info"], na: ["na", "No aplica"] };
+  const pill = st => { const s = ST[st] || ST.na; return `<span class="ask-st ${s[0]}">${s[1]}</span>`; };
+  function respLoc(k) {
+    const l = D.locs[k]; if (!l) return null;
+    const S = l.S || {}, sec = [];
+    const fila = (tit, st, txt) => sec.push(`<div class="ask-row">${pill(st)}<b>${tit}</b><span>${txt}</span></div>`);
+    // taladro
+    const tal = (l.tal || []).map(t => ({ ...t, i: t.ri || t.pi, f: t.rf || t.pf })).filter(t => t.i);
+    if (S.prog && S.prog.tipo && (S.prog.taladro || []).length) { const p = S.prog; fila("Taladro", p.st, `${esc((p.taladro || []).join(", ") || "–")} · ${p.pozos || "?"} pozo(s) · entra ${fd(p.ini)} · 1.er completamiento ${fd(p.comp1)} · sale ${fd(p.fin)}${p.vent && p.vent.dias != null ? ` · ventana de preparación ${p.vent.dias} días desde la entrega de construcción (${fd(p.vent.cons)})` : ""}`); }
+    else if (tal.length) { const a = tal.reduce((x, y) => x.i < y.i ? x : y), z = tal.reduce((x, y) => (x.f || x.i) > (y.f || y.i) ? x : y); fila("Taladro", "info", `${esc(a.tal)} · ${new Set(tal.map(t => t.pozo)).size} pozo(s) · ${fd(a.i)} → ${fd(z.f || z.i)}`); }
+    if (S.cons && S.cons.n) { const c = S.cons; fila("Construcción", c.st, `${esc((c.al || []).join(", "))} · ejecutado ${c.ejec} % vs programado ${c.prog} % · fin ${fd(c.fin)}${c.pron && c.pron !== c.fin ? ` (pronóstico ${fd(c.pron)})` : ""}${c.done ? " · terminada" : ""}`); }
+    if (S.trk && S.trk.n) { const t = S.trk; fila("Equipos (tracking)", t.st, `${t.n} equipo(s): ${t.ok} recibido(s), ${t.pend} pendiente(s)${t.sc ? ` (${t.sc} sin compra)` : ""}${t.late ? `, ${t.late} atrasado(s)` : ""}`); }
+    if (S.inv && S.inv.n) { const t = S.inv; fila("Inventario", t.st, `${t.n} ítem(s): ${t.bod} en bodega, ${t.trk} recibido(s) en sitio`); }
+    if (S.pre && S.pre.n) { const t = S.pre; fila("Preservación", t.st, `${t.n} equipo(s) · ${t.pend} actividad(es) pendiente(s)${t.venc ? ` · ${t.venc} vencida(s)` : ""} · ${t.hc1} con HC1`); }
+    if (S.ac1 && S.ac1.n) { const t = S.ac1; fila("AC1", t.st, `${t.ok} de ${t.n} certificados${t.venc ? ` · ${t.venc} vencido(s)` : ""}`); }
+    if (S.hc1 && S.hc1.n) { const t = S.hc1; fila("HC1", t.st, `${t.ok} de ${t.n} entregados${t.cert ? ` · ${t.cert} certificados pendientes` : ""}`); }
+    if (S.dos && S.dos.n) { const t = S.dos; fila("Dossier", t.st, `${t.ok} de ${t.n} aprobados${t.dev ? ` · ${t.dev} devuelto(s)` : ""}${t.crit ? ` · ${t.crit} crítico(s)` : ""}`); }
+    if (S.gar && S.gar.n) { const t = S.gar; fila("Garantías", t.st, `${t.n} garantía(s), ${t.ab} abierta(s)`); }
+    if (S.qa && S.qa.n) { const t = S.qa; fila("QA", t.st, `${t.n} registro(s), ${t.ab} abierto(s)${t.ncr ? ` · ${t.ncr} NCR` : ""}`); }
+    const ats = (D.at || []).filter(a => a.lk === k);
+    if (ats.length) fila("Asistencias técnicas", ats.some(a => a.prox && a.prox <= addD(HOY, 45) && !/ODS creada|Lista|ejecuci|Ejecutada|Cerrada/i.test(a.etapa || "")) ? "warn" : "info", ats.map(a => `${esc(a.id)} ${esc(a.ven)} · ${esc(a.eq)} · ${esc(a.etapa)}${a.prog.length ? ` · programada ${fd(a.prog[0])}` : ""}`).join("<br>"));
+    let det = "";
+    if ((l.al || []).length) det += `<div class="ask-h">Alertas</div><ul class="ask-ul">${l.al.map(a => `<li>${pill(a[0])} <b>${esc(a[1])}:</b> ${esc(a[2])}</li>`).join("")}</ul>`;
+    if ((l.trk || []).length) det += `<div class="ask-h">Equipos principales</div>` + tbl(["Equipo", "TAG", "Estado", "Proveedor", "ODB", "ETA"], l.trk.map(e => [esc(e.t), esc(e.tag), esc(e.lleg), esc(e.prov), esc(e.odb || ""), fd(e.eta)]));
+    if (tal.length) { const pz = {}; tal.forEach(t => { const o = pz[t.pozo] = pz[t.pozo] || { tal: t.tal, i: t.i, f: t.f || t.i, ev: [] }; o.i = o.i < t.i ? o.i : t.i; o.f = o.f > (t.f || t.i) ? o.f : (t.f || t.i); o.ev.push(t.ev); });
+      det += `<div class="ask-h">Pozos (RyC ${fd(D.tal_corte)})</div>` + tbl(["Pozo", "Taladro", "Inicio", "Fin", "Eventos"], Object.entries(pz).sort((a, b) => a[1].i.localeCompare(b[1].i)).map(([k2, o]) => [esc(k2), esc(o.tal), fd(o.i), fd(o.f), esc([...new Set(o.ev)].join(" · "))])); }
+    if ((l.gar || []).length) det += `<div class="ask-h">Garantías</div>` + tbl(Object.keys(l.gar[0]), l.gar.map(g => Object.values(g).map(esc)));
+    if ((l.qa || []).length) det += `<div class="ask-h">QA abiertos</div>` + tbl(["Código", "Estado", "Fecha", "Detalle"], l.qa.filter(q => q.st !== "CERRADA" && q.st !== "CERRADO").slice(0, 10).map(q => [esc(q.cod), esc(q.st), fd(q.f), esc(q.d)]));
+    return card(`${esc(l.loc || k)}${l.fr ? ` · ${esc(l.fr)}` : ""}`, sec.length ? "" : "Sin información en los dashboards para esta locación.", sec.join("") + det,
+      [["Ruta al Arranque", LNK.ruta], ["Timeline Taladro", LNK.tal], ["Asistencias técnicas", LNK.at]], `Ruta al Arranque ${fd(D.ruta_hoy)} · RyC ${fd(D.tal_corte)}`);
+  }
+
+  /* ---------------- Asistencias, ODB, inventario ---------------- */
+  function respAT(list, titulo) {
+    if (!list.length) return null;
+    if (list.length === 1) { const a = list[0];
+      const kvs = [["Vendor", esc(a.ven)], ["Equipo", esc(a.eq)], ["Ubicación", esc(a.ubic)], ["ODS", esc(a.ods)], ["Etapa", esc(a.etapa)], ["Falta", esc(a.falta || "–")],
+        ["Días", `${a.dias || 0} contratados · ${a.dejec || 0} ejecutados · ${a.dpend || 0} pendientes`], ["Programada", a.prog.length ? `${fd(a.prog[0])} → ${fd(a.prog[a.prog.length - 1])} (${a.prog.length} días)` : "–"], ["Última nota", esc(a.obs || "–")]];
+      return card(`${esc(a.id)} · ${esc(a.ven)}`, esc(a.mot || ""), kv(kvs), [["Asistencias técnicas", LNK.at]], "Control de asistencias técnicas"); }
+    return card(titulo, `<b>${list.length} asistencia(s)</b>.`, tbl(["ID", "Vendor", "Equipo", "Ubicación", "ODS", "Etapa", "Programada"], list.map(a => [esc(a.id), esc(a.ven), esc(a.eq), esc(a.ubic), esc(a.ods), esc(a.etapa), a.prog.length ? fd(a.prog[0]) : "–"])), [["Asistencias técnicas", LNK.at]], "Control de asistencias técnicas");
+  }
+  function respODB(n) {
+    const l = (D.odb || []).filter(o => String(o.odb) === n); if (!l.length) return null;
+    return card(`ODB ${esc(n)}`, "", tbl(["Módulo", "Tipo", "Proveedor", "Estado", "Avance", "F. requerida", "F. proyectada", "F. entrega"], l.map(o => [esc(o.mod), esc(o.tipo), esc(o.prov), esc(o.est), esc(o.avance), fd(o.f_req), fd(o.f_proy), fd(o.f_ent)])), [["Tracking", LNK.trk]], `Tracking ${fd(D.trk_corte)}`);
+  }
+  function respInv(qn) {
+    const toks = qn.replace(/\b(INVENTARIO|BODEGA|CUANT[OA]S?|HAY|TENEMOS|QUE|EN|DE|LA|EL|LOS|LAS|DEL|MATERIAL|MATERIALES)\b/g, " ").split(/[^A-Z0-9Ñ]+/).filter(t => t.length >= 3);
+    if (!toks.length) return null;
+    const alts = toks.map(t => [t, ...(SINON[t.replace(/ES$|S$/, "")] || SINON[t] || [])]);
+    const l = (D.inv || []).filter(r => { const t = norm(r[2] + " " + r[1] + " " + r[6]); return alts.every(a => a.some(x => t.includes(x))); });
+    if (!l.length) return null;
+    const v = l.reduce((s, r) => s + r[5], 0), g = {}; l.forEach(r => { const k = r[0] + "|" + r[2] + "|" + r[4]; const o = g[k] = g[k] || [r[0], r[2], 0, r[4], 0]; o[2] += r[3]; o[4] += r[5]; });
+    const rows = Object.values(g).sort((a, b) => b[4] - a[4]).slice(0, 15);
+    return card(`Inventario · "${esc(toks.join(" ").toLowerCase())}"`, `<b>${l.length} ítem(s)</b> en bodega por <b>${M(v)}</b>.`, tbl(["Módulo", "Material", "Cantidad", "UM", "Valor"], rows.map(r => [esc(r[0]), esc(r[1]), N(r[2]), esc(r[3]), M(r[4])])), [["Inventarios", LNK.inv]], `Inventario ${fd(D.inv_corte)}`);
+  }
+
+  /* ---------------- render ---------------- */
+  const kv = rows => `<div class="ask-kv">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
+  const tbl = (h, rows) => `<div class="ask-tw"><table class="ask-t"><thead><tr>${h.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const card = (t, lead, body, links, fuente) => `<div class="ask-card"><div class="ask-tt">${t}</div>${lead ? `<div class="ask-lead">${lead}</div>` : ""}${body || ""}<div class="ask-ft"><span>Fuente: ${fuente || ""}</span><span>${(links || []).map(([n, h]) => `<a href="${h}">${n} →</a>`).join("")}</span></div></div>`;
+  const sug = list => `<div class="ask-card"><div class="ask-lead">${list}</div></div>`;
+
+  function responder(q) {
+    const qn = norm(q); if (!qn) return "";
+    let m = qn.match(/\bAT[\s\-]?0*(\d{1,3})\b/);
+    if (m) { const id = "AT-" + String(+m[1]).padStart(3, "0"); return respAT((D.at || []).filter(a => a.id === id), id) || sug(`No encontré la asistencia ${id}.`); }
+    m = qn.match(/\b(\d{8,10})\b/); if (m) { const r = respODB(m[1]); if (r) return r; }
+    const lk = locKey(qn); if (lk) return respLoc(lk) || sug(`No encontré información de ${esc(lk)} en los dashboards.`);
+    const ps = findPersonas(qn);
+    if (ps.length === 1) return respPersona(ps[0], qn);
+    if (ps.length > 1) return sug(`Encontré ${ps.length} personas. ¿Cuál?<br>` + ps.slice(0, 12).map(p => `<button class="ask-chip" data-q="${esc(q + " · " + p.n)}">${esc(p.n)}</button>`).join(""));
+    if (/QUIEN|QUIENES|PERSONAL|GENTE/.test(qn)) return respLista(qn);
+    const vend = (D.at || []).filter(a => qn.split(" ").some(t => t.length >= 4 && norm(a.ven).split(/\W+/).includes(t)));
+    if (vend.length) return respAT(vend, `Asistencias técnicas · ${esc(vend[0].ven)}`);
+    return respInv(qn) || sug(`No entendí la pregunta. Prueba con una persona, una locación (CASE-0580, Centauros, PAD Mito 2), una asistencia (AT-031), un vendor (Schneider), una ODB o un material en bodega.`);
+  }
+
+  async function run(q) {
+    const out = $("ask-out"); if (!q.trim()) { out.innerHTML = ""; return; }
+    out.innerHTML = `<div class="ask-card ask-mut">Buscando…</div>`;
+    try { await load(); out.innerHTML = responder(q); } catch (e) { out.innerHTML = `<div class="ask-card">No se pudieron cargar los datos del buscador (${esc(e.message)}).</div>`; }
+    out.querySelectorAll(".ask-chip[data-q]").forEach(b => b.onclick = () => { $("ask-q").value = b.dataset.q; run(b.dataset.q); });
+  }
+  function init() {
+    const inp = $("ask-q"); if (!inp) return;
+    inp.addEventListener("focus", () => load().catch(() => {}), { once: true });
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") run(inp.value); if (e.key === "Escape") { inp.value = ""; $("ask-out").innerHTML = ""; } });
+    $("ask-go").onclick = () => run(inp.value);
+    document.querySelectorAll("#ask .ask-ex").forEach(b => b.onclick = () => { inp.value = b.textContent; run(b.textContent); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  window.ATIP_ASK = { responder: q => D ? responder(q) : null, load };
+})();
