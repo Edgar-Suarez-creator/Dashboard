@@ -149,6 +149,32 @@ table.eqt tr{cursor:default}.b-GAR{color:var(--yellow);background:rgba(255,230,0
 footer{margin-top:34px;color:var(--muted);font-size:12px;text-align:center}
 /*SUBTOTAL-INV*/table.t tfoot td{position:sticky;bottom:0;background:#0d1a3a;font-weight:800;color:var(--text);border-top:2px solid var(--cyan);z-index:2;white-space:nowrap}table.t tfoot td.lbl{color:var(--cyan);text-transform:uppercase;font-size:11.5px;letter-spacing:.5px}
 /*MV-RESET*/.mvk div.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 18px -6px var(--c);background:rgba(255,255,255,.05)}.mvbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}.mvbar span{font-size:12.5px;color:var(--text2)}
+
+/* evolución mensual */
+.evo-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.evo-leg{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--text2)}
+.evo-leg i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.evo-wrap{position:relative}
+#evo-svg{width:100%;height:380px;display:block}
+#evo-svg text{font:11.5px Inter,'Segoe UI',sans-serif;fill:var(--muted)}
+#evo-svg .lab{font:700 12px 'Space Grotesk',Inter,sans-serif}
+.evo-tip{position:absolute;pointer-events:none;background:rgba(12,18,38,.97);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12.5px;min-width:210px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:none;z-index:5}
+.evo-tip b{color:var(--text)} .evo-tip .r{display:flex;justify-content:space-between;gap:16px;color:var(--text2)} .evo-tip .r span:last-child{font-family:'Space Grotesk',Inter,sans-serif;color:var(--text)}
+.evo-tip .t{border-top:1px solid var(--line);margin-top:5px;padding-top:5px}
+.evo-k{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:4px 0 12px}
+.evo-k>div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.evo-k .l{font-size:11.5px;color:var(--text2);text-transform:uppercase;letter-spacing:.6px}
+.evo-k .v{font:700 19px 'Space Grotesk',Inter,sans-serif}
+.evo-k .d{font-size:12px}
+.up{color:var(--orange)} .dn{color:var(--lime)}
+.evo-t{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.evo-t th{color:var(--text2);font-weight:700;text-align:right;padding:7px 10px;border-bottom:1px solid var(--line);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.evo-t td{padding:6px 10px;border-bottom:1px solid rgba(140,170,255,.06);text-align:right;font-family:'Space Grotesk',Inter,sans-serif}
+.evo-t th:nth-child(-n+2),.evo-t td:nth-child(-n+2){text-align:left;font-family:Inter,sans-serif}
+.evo-t tr:hover td{background:rgba(0,229,255,.05)}
+.evo-src{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:6px}
+.evo-note{color:var(--muted);font-size:12px;margin-top:10px;line-height:1.55}
+@media(max-width:900px){.evo-k{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -160,6 +186,19 @@ footer{margin-top:34px;color:var(--muted);font-size:12px;text-align:center}
     <div class="sub">Módulos M3 · M4 · M5 &nbsp;|&nbsp; <b id="corte"></b> &nbsp;|&nbsp; <span id="fuente"></span></div>
   </div>
   <div class="hero-r"><div class="big" id="hero-val">$0</div><div class="lbl" id="hero-lbl">Valor en bodega (COP)</div></div>
+</div>
+
+<!-- 0. Evolución del inventario -->
+<div class="sec" style="margin-top:6px"><h2>Evolución del inventario por módulo</h2>
+  <div class="toggle" id="evo-tg"><button data-v="mensual" class="on">Cierre mensual</button><button data-v="cortes">Cortes semanales (buzón)</button></div>
+</div>
+<div class="card">
+  <div class="evo-top"><div><h3 id="evo-h">Valor en bodega al cierre de cada mes (COP)</h3><div class="hint" id="evo-hint" style="margin-bottom:0"></div></div>
+    <div class="evo-leg"><span><i style="background:var(--m3)"></i>Módulo 3</span><span><i style="background:var(--m4)"></i>Módulo 4</span><span><i style="background:var(--m5)"></i>Módulo 5</span></div></div>
+  <div class="evo-k" id="evo-k"></div>
+  <div class="evo-wrap"><svg id="evo-svg"></svg><div class="evo-tip" id="evo-tip"></div></div>
+  <div style="overflow-x:auto"><table class="evo-t" id="evo-t"></table></div>
+  <div class="evo-note" id="evo-note"></div>
 </div>
 
 <div class="filters">
@@ -483,5 +522,71 @@ cambios(); movsUI(); render();
 </script>
 <a id="home-float" href="../../index.html" title="Volver al tablero principal" style="position:fixed;right:22px;bottom:22px;z-index:9999;display:inline-flex;align-items:center;gap:8px;padding:11px 18px 11px 14px;border-radius:999px;border:1px solid rgba(0,229,255,.75);background:rgba(6,10,24,.92);color:#9ff6ff;font:700 13.5px/1 Inter,'Segoe UI',system-ui,sans-serif;text-decoration:none;white-space:nowrap;box-shadow:0 0 22px rgba(0,229,255,.45),0 10px 30px rgba(0,0,0,.55);backdrop-filter:blur(6px);opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .25s,transform .25s,box-shadow .15s" onmouseover="this.style.boxShadow='0 0 30px rgba(0,229,255,.75),0 10px 30px rgba(0,0,0,.55)'" onmouseout="this.style.boxShadow='0 0 22px rgba(0,229,255,.45),0 10px 30px rgba(0,0,0,.55)'"><span style="font-size:18px;line-height:1">&#8962;</span>Volver al tablero principal</a>
 <script>(function(){var f=document.getElementById('home-float'),t=document.querySelector('.home-link');if(!f)return;function show(v){f.style.opacity=v?1:0;f.style.transform=v?'none':'translateY(14px)';f.style.pointerEvents=v?'auto':'none'}if(t&&'IntersectionObserver' in window){new IntersectionObserver(function(e){show(!e[0].isIntersecting)}).observe(t)}else{window.addEventListener('scroll',function(){show(window.scrollY>220)});show(window.scrollY>220)}})();</script>
+
+
+<script>
+const EVOL = {"mensual": [{"f": "2025-12-28", "M3": 12983309188, "M4": 27047692562, "M5": 176145796, "src": "J", "lbl": "Dic-25", "dl": "28/12/2025"}, {"f": "2026-01-25", "M3": 11586508450, "M4": 25562900536, "M5": 176145796, "src": "J", "lbl": "Ene-26", "dl": "25/01/2026"}, {"f": "2026-02-23", "M3": 11652754375, "M4": 25604244373, "M5": 235159144, "src": "J", "lbl": "Feb-26", "dl": "23/02/2026"}, {"f": "2026-03-30", "M3": 9811443793, "M4": 22981009844, "M5": 2221902712, "src": "J", "lbl": "Mar-26", "dl": "30/03/2026"}, {"f": "2026-04-27", "M3": 9395409109, "M4": 23310567814, "M5": 1087778727, "src": "J", "lbl": "Abr-26", "dl": "27/04/2026"}, {"f": "2026-05-31", "M3": 7782072915, "M4": 25801576433, "M5": 1087784835, "src": "J", "lbl": "May-26", "dl": "31/05/2026"}, {"f": "2026-06-28", "M3": 7276760696, "M4": 27004886016, "M5": 1087788294, "src": "J", "lbl": "Jun-26", "dl": "28/06/2026"}, {"f": "2026-07-26", "M3": 7078850647, "M4": 29942508178, "M5": 1098945723, "src": "J", "lbl": "Jul-26", "dl": "26/07/2026"}, {"f": "2026-08-23", "M3": 6897331918, "M4": 31085033992, "M5": 1098812990, "src": "J", "lbl": "Ago-26", "dl": "23/08/2026"}, {"f": "2026-09-27", "M3": 7573364305, "M4": 35604353883, "M5": 854717318, "src": "J", "lbl": "Sep-26", "dl": "27/09/2026"}, {"f": "2026-10-25", "M3": 7282241343, "M4": 36768874215, "M5": 816112990, "M3s": 5947427357, "src": "B", "arch": "Informe Inventario  25 -OCTUBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Oct-26", "dl": "25/10/2026"}, {"f": "2026-11-29", "M3": 6526013023, "M4": 38143690490, "M5": 816112990, "M3s": 5223334748, "src": "B", "arch": "Informe Inventario 29 -NOVIEMBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Nov-26", "dl": "29/11/2026"}, {"f": "2026-12-13", "M3": 6259969799, "M4": 39526139243, "M5": 817403400, "M3s": 5192331441, "src": "B", "arch": "Informe Inventario 13 -DICIEMBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Dic-26", "dl": "13/12/2026"}], "cortes": [{"f": "2026-10-18", "M3": 7282241343, "M4": 37103473208, "M5": 816112990, "M3s": 5947427357, "src": "B", "arch": "Informe Inventario 18 -OCTUBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Oct-26", "dl": "18/10/2026"}, {"f": "2026-10-25", "M3": 7282241343, "M4": 36768874215, "M5": 816112990, "M3s": 5947427357, "src": "B", "arch": "Informe Inventario  25 -OCTUBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Oct-26", "dl": "25/10/2026"}, {"f": "2026-11-01", "M3": 7273637632, "M4": 36636382083, "M5": 816112990, "M3s": 5940207622, "src": "B", "arch": "Informe Inventario  01 -NOVIEMBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Nov-26", "dl": "01/11/2026"}, {"f": "2026-11-02", "M3": 7273637632, "M4": 36636382083, "M5": 816112990, "M3s": 5940207622, "src": "B", "arch": "Informe Inventario  02 -NOVIEMBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Nov-26", "dl": "02/11/2026"}, {"f": "2026-11-07", "M3": 7273637632, "M4": 36029158673, "M5": 816112990, "M3s": 5940207622, "src": "B", "arch": "Informe Inventario 07 -NOVIEMBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Nov-26", "dl": "07/11/2026"}, {"f": "2026-11-15", "M3": 7264155751, "M4": 38104909292, "M5": 816112990, "M3s": 5961477476, "src": "B", "arch": "Informe Inventario 15 -NOVIEMBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Nov-26", "dl": "15/11/2026"}, {"f": "2026-11-22", "M3": 7236261551, "M4": 37144782165, "M5": 816112990, "M3s": 5933583276, "src": "B", "arch": "Informe Inventario 22 -NOVIEMBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Nov-26", "dl": "22/11/2026"}, {"f": "2026-11-29", "M3": 6526013023, "M4": 38143690490, "M5": 816112990, "M3s": 5223334748, "src": "B", "arch": "Informe Inventario 29 -NOVIEMBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Nov-26", "dl": "29/11/2026"}, {"f": "2026-12-05", "M3": 6290973106, "M4": 39097138607, "M5": 817403400, "M3s": 5223334748, "src": "B", "arch": "Informe Inventario 05 -DICIEMBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Dic-26", "dl": "05/12/2026"}, {"f": "2026-12-13", "M3": 6259969799, "M4": 39526139243, "M5": 817403400, "M3s": 5192331441, "src": "B", "arch": "Informe Inventario 13 -DICIEMBRE-2026 - CONSOLIDADO.xlsx", "lbl": "Dic-26", "dl": "13/12/2026"}], "ultimo": "2026-12-13"};
+(function(){
+const MODS=['M3','M4','M5'], COL={M3:'#00e5ff',M4:'#ff2bd6',M5:'#a6ff00'}, NM={M3:'Módulo 3',M4:'Módulo 4',M5:'Módulo 5'};
+const fmt=n=>'$'+Number(n).toLocaleString('es-CO',{maximumFractionDigits:0});
+const sh=n=>{const a=Math.abs(n),g=n<0?'-':'';return a>=1e9?g+'$'+(a/1e9).toFixed(2).replace('.',',')+' mil M':g+'$'+(a/1e6).toFixed(0)+' M';};
+const pc=(a,b)=>b?((a-b)/b*100).toFixed(1).replace('.',',')+'%':'';
+let vista='mensual';
+function draw(){
+  const D=EVOL[vista], svg=document.getElementById('evo-svg'), W=svg.clientWidth||1200, H=380, L=92, R=118, T=18, B=34;
+  const max=Math.max(...D.flatMap(d=>MODS.map(m=>d[m])))*1.08, step=max>2e10?5e9:max>5e9?1e9:2e8;
+  const x=i=>L+(D.length<2?0:i*(W-L-R)/(D.length-1)), y=v=>T+(H-T-B)*(1-v/max);
+  let g='';
+  for(let v=0;v<=max;v+=step){g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(140,170,255,.09)"/><text x="${L-10}" y="${y(v)+4}" text-anchor="end">${v?sh(v):'$0'}</text>`;}
+  const every=Math.ceil(D.length/14);
+  D.forEach((d,i)=>{ if(i%every===0||i===D.length-1) g+=`<text x="${x(i)}" y="${H-10}" text-anchor="middle">${vista==='mensual'?d.lbl:d.dl.slice(0,5)}</text>`; if(d.src==='J'&&D[i+1]&&D[i+1].src==='B') g+=`<line x1="${(x(i)+x(i+1))/2}" x2="${(x(i)+x(i+1))/2}" y1="${T}" y2="${H-B}" stroke="rgba(255,230,0,.35)" stroke-dasharray="4 4"/><text x="${(x(i)+x(i+1))/2+6}" y="${T+10}" style="fill:#ffe600;font-size:11px">desde aquí: buzón</text>`; });
+  MODS.forEach(m=>{
+    g+=`<path d="${D.map((d,i)=>(i?'L':'M')+x(i)+','+y(d[m])).join('')}" fill="none" stroke="${COL[m]}" stroke-width="2.4" stroke-linejoin="round" style="filter:drop-shadow(0 0 4px ${COL[m]}66)"/>`;
+    D.forEach((d,i)=>g+=`<circle cx="${x(i)}" cy="${y(d[m])}" r="3.6" fill="#0c1226" stroke="${COL[m]}" stroke-width="2"/>`);
+  });
+  // etiquetas directas al final, sin chocar
+  let ends=MODS.map(m=>({m,yy:y(D[D.length-1][m])})).sort((a,b)=>a.yy-b.yy);
+  for(let i=1;i<ends.length;i++) if(ends[i].yy-ends[i-1].yy<30) ends[i].yy=ends[i-1].yy+30;
+  ends.forEach(e=>g+=`<text class="lab" x="${W-R+10}" y="${e.yy-2}" style="fill:${COL[e.m]}">${NM[e.m]}</text><text class="lab" x="${W-R+10}" y="${e.yy+13}" style="fill:var(--text)">${sh(D[D.length-1][e.m])}</text>`);
+  g+=`<line id="evo-x" y1="${T}" y2="${H-B}" stroke="rgba(255,255,255,.35)" style="display:none"/><rect x="${L-10}" y="${T}" width="${W-L-R+20}" height="${H-T-B}" fill="transparent" id="evo-hit"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.innerHTML=g;
+  const tip=document.getElementById('evo-tip'), cx=document.getElementById('evo-x');
+  document.getElementById('evo-hit').onmousemove=e=>{
+    const r=svg.getBoundingClientRect(), px=(e.clientX-r.left)*W/r.width;
+    let i=Math.round((px-L)/((W-L-R)/Math.max(1,D.length-1))); i=Math.max(0,Math.min(D.length-1,i)); const d=D[i], p=D[i-1];
+    cx.setAttribute('x1',x(i)); cx.setAttribute('x2',x(i)); cx.style.display='';
+    const tot=MODS.reduce((s,m)=>s+d[m],0);
+    tip.innerHTML=`<b>${vista==='mensual'?d.lbl+' · ':''}corte ${d.dl}</b><span class="evo-src">${d.src==='J'?'tabla J. Lozano':'buzón'}</span>`+MODS.map(m=>`<div class="r"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${COL[m]};margin-right:6px"></i>${NM[m]}</span><span>${fmt(d[m])}${p?` <small class="${d[m]>p[m]?'up':d[m]<p[m]?'dn':''}">${d[m]===p[m]?'':(d[m]>p[m]?'▲':'▼')+pc(d[m],p[m])}</small>`:''}</span></div>`).join('')+`<div class="r t"><span>Total</span><span>${fmt(tot)}</span></div>`;
+    tip.style.display='block'; const lx=x(i)*r.width/W; tip.style.left=Math.min(lx+14,r.width-tip.offsetWidth-4)+'px'; tip.style.top='20px';
+  };
+  document.getElementById('evo-hit').onmouseleave=()=>{tip.style.display='none';cx.style.display='none';};
+}
+function kpis(){
+  const D=EVOL[vista], a=D[D.length-1], b=D[D.length-2], f=D[0];
+  const box=(l,v,d0,d1)=>`<div><div class="l">${l}</div><div class="v">${sh(v)}</div><div class="d">${d0}</div><div class="d" style="color:var(--muted)">${d1}</div></div>`;
+  const dd=(m,ref)=>{const v=(m==='T'?MODS.reduce((s,k)=>s+a[k],0):a[m])-(m==='T'?MODS.reduce((s,k)=>s+ref[k],0):ref[m]);return `<span class="${v>0?'up':v<0?'dn':''}">${v>0?'▲ +':v<0?'▼ ':''}${sh(v)}</span>`;};
+  document.getElementById('evo-k').innerHTML=MODS.map(m=>box(NM[m],a[m],dd(m,b)+` vs ${vista==='mensual'?b.lbl:b.dl}`,dd(m,f)+` desde ${vista==='mensual'?f.lbl:f.dl}`)).join('')+box('Total CSE',MODS.reduce((s,k)=>s+a[k],0),dd('T',b)+` vs ${vista==='mensual'?b.lbl:b.dl}`,dd('T',f)+` desde ${vista==='mensual'?f.lbl:f.dl}`);
+}
+function tabla(){
+  const D=EVOL[vista];
+  let h='<thead><tr><th>Fecha corte</th><th>'+(vista==='mensual'?'Mes':'Archivo')+'</th>'+MODS.map(m=>'<th>'+NM[m]+'</th>').join('')+'<th>Total</th><th>Var. total</th></tr></thead><tbody>';
+  D.forEach((d,i)=>{const t=MODS.reduce((s,m)=>s+d[m],0), p=D[i-1]?MODS.reduce((s,m)=>s+D[i-1][m],0):null, v=p===null?null:t-p;
+    h+=`<tr><td>${d.dl}</td><td>${vista==='mensual'?d.lbl+'<span class="evo-src">'+(d.src==='J'?'J. Lozano':'buzón')+'</span>':'<span style="color:var(--muted);font-size:12px">'+d.arch+'</span>'}</td>`+MODS.map(m=>`<td style="color:${COL[m]}">${fmt(d[m])}</td>`).join('')+`<td>${fmt(t)}</td><td class="${v>0?'up':v<0?'dn':''}">${v===null?'–':(v>0?'+':'')+sh(v)}</td></tr>`;});
+  document.getElementById('evo-t').innerHTML=h+'</tbody>';
+}
+function textos(){
+  const u=EVOL.cortes[EVOL.cortes.length-1];
+  document.getElementById('evo-h').textContent=vista==='mensual'?'Valor en bodega al cierre de cada mes (COP)':'Valor en bodega en cada corte semanal (COP)';
+  document.getElementById('evo-hint').textContent=vista==='mensual'?'Cierre = último corte del mes. Diciembre va parcial al '+u.dl+'.':'Cada informe consolidado cargado en el buzón de Inventarios.';
+  document.getElementById('evo-note').innerHTML='Valor libre utilización por módulo, todos los almacenes (proyectos, sobrante y otros equipos/activos). '+
+   'Dic-2025 a sep-2026: tabla "Movimiento Inventario Caño Sur" de J. Lozano (esos informes no están en el buzón). Oct-2026 en adelante: informes del buzón, calculados por este tablero. '+
+   `<br><b style="color:var(--yellow)">Ojo:</b> en la tabla de J. Lozano, M3 de diciembre usa solo el sobrante (S002: ${fmt(u.M3s)} al ${u.dl}); con todos los almacenes, como en los meses anteriores, M3 es ${fmt(u.M3)}.`;
+}
+function render(){textos();kpis();draw();tabla();}
+document.querySelectorAll('#evo-tg button').forEach(b=>b.onclick=()=>{vista=b.dataset.v;document.querySelectorAll('#evo-tg button').forEach(x=>x.classList.toggle('on',x===b));render();});
+window.addEventListener('resize',draw);
+render();
+})();
+</script>
 </body>
 </html>
