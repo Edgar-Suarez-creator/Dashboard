@@ -132,7 +132,7 @@
   function parseFecha(qn) {
     let m = qn.match(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\b/);
     if (m) { const y = m[3] ? (m[3].length === 2 ? "20" + m[3] : m[3]) : HOY.slice(0, 4); return `${y}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
-    m = qn.match(/\b(\d{1,2})\s*(?:DE\s*)?(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)[A-Z]*(?:\s*(?:DE\s*)?(\d{4}))?/);
+    m = qn.match(/\b(\d{1,2})[\s\-\/]*(?:DE\s*)?(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)[A-Z]*(?:[\s\-\/]*(?:DE\s*)?(\d{4}))?/);
     if (m) { const mo = MESES.indexOf(m[2].toLowerCase()) + 1; let y = m[3] || HOY.slice(0, 4); const f = `${y}-${String(mo).padStart(2, "0")}-${m[1].padStart(2, "0")}`; return f; }
     return null;
   }
@@ -243,6 +243,48 @@
     return card(`Evolución del inventario · ${nom}`, lead, kvs + `<div class="ask-h">Cierre de cada mes</div>` + serie, [["Ver gráfica en Inventarios", LNK.inv]], pie);
   }
 
+
+  /* ---------------- Taladros: dónde está cada uno (RyC) ---------------- */
+  const RIGQ = /\b(TALADRO|TALADROS|RIG|RIGS|EQUIPO DE PERFORACION|IESCO|T645|PETROWORKS|PW\s*1[45]7)\b/;
+  function eventosTal() {
+    const L = []; Object.entries(D.locs).forEach(([k, l]) => (l.tal || []).forEach(t => { const i = t.ri || t.pi; if (!i) return; L.push({ k, loc: l.loc || k, tal: t.tal, pozo: t.pozo, ev: t.ev, i, f: t.rf || t.pf || i, real: !!t.ri }); }));
+    return L.sort((a, b) => a.i.localeCompare(b.i) || a.f.localeCompare(b.f));
+  }
+  function respTaladros(qn) {
+    let f = HOY, cuando = "hoy";
+    if (/PASADO MANANA/.test(qn)) { f = addD(HOY, 2); cuando = "pasado mañana"; } else if (/MANANA/.test(qn)) { f = addD(HOY, 1); cuando = "mañana"; }
+    const fx = parseFecha(qn); if (fx) { f = fx; cuando = "el " + fd(f); }
+    else { const md = mesDe(qn); if (md) { let y = md.y || HOY.slice(0, 4); f = `${y}-${String(md.mo).padStart(2, "0")}-15`; if (!md.y && f < HOY.slice(0, 8) + "01") f = `${+y + 1}${f.slice(4)}`; cuando = `a mediados de ${MESL[md.mo - 1].toLowerCase()} ${f.slice(0, 4)}`; } }
+    const E = eventosTal(), rigs = [...new Set(E.map(e => e.tal))].sort();
+    let sel = rigs;
+    if (/IESCO|T645/.test(qn)) sel = rigs.filter(r => /IESCO|T645/i.test(r));
+    else if (/\b147\b|PW\s*147/.test(qn)) sel = rigs.filter(r => /147/.test(r));
+    else if (/\b157\b|PW\s*157/.test(qn)) sel = rigs.filter(r => /157/.test(r));
+    else if (/PETROWORKS/.test(qn)) sel = rigs.filter(r => /PETROWORKS/i.test(r));
+    const cards = sel.map(r => {
+      const ev = E.filter(e => e.tal === r);
+      let cur = ev.filter(e => e.i <= f && f <= e.f), estado;
+      const prev = ev.filter(e => e.f < f).pop(), next = ev.find(e => e.i > f);
+      if (cur.length) { cur = cur[cur.length - 1]; estado = `<b>${esc(cur.loc)}</b> · pozo ${esc(cur.pozo)} · ${esc(cur.ev.toLowerCase())} (${fd(cur.i)} → ${fd(cur.f)})`; }
+      else if (prev && next) { cur = prev; estado = `Entre locaciones: terminó en <b>${esc(prev.loc)}</b> el ${fd(prev.f)} y llega a <b>${esc(next.loc)}</b> el ${fd(next.i)}`; }
+      else if (next) { cur = null; estado = `Aún no ha iniciado: llega a <b>${esc(next.loc)}</b> el ${fd(next.i)}`; }
+      else { cur = prev; estado = prev ? `Sin programación después del ${fd(prev.f)} (último: ${esc(prev.loc)})` : "Sin programación"; }
+      let extra = "";
+      if (cur) {
+        const enLoc = ev.filter(e => e.k === cur.k); const pozos = [...new Set(enLoc.map(e => e.pozo))];
+        const hechos = [...new Set(enLoc.filter(e => e.f < f).map(e => e.pozo))].filter(pz => !enLoc.some(e => e.pozo === pz && e.f >= f));
+        const sale = enLoc.reduce((m, e) => e.f > m ? e.f : m, enLoc[0].f), sig = ev.find(e => e.i >= sale && e.k !== cur.k);
+        extra = kv([["Llegó a la locación", fd(enLoc[0].i)], ["Pozos en la locación", `${pozos.length} · ${hechos.length} terminado(s)`], ["Sale de la locación", fd(sale)],
+          ["Siguiente locación", sig ? `${esc(sig.loc)} · desde ${fd(sig.i)}` : "–"]]);
+        const prox = ev.filter(e => e.f >= f).slice(0, 6);
+        extra += `<div class="ask-h">Próximos eventos</div>` + tbl(["Locación", "Pozo", "Evento", "Inicio", "Fin"], prox.map(e => [esc(e.loc), esc(e.pozo), esc(e.ev), fd(e.i), fd(e.f)]));
+      }
+      return `<div class="ask-tt" style="margin-top:12px">${esc(r)}</div><div class="ask-lead">${estado}</div>${extra}`;
+    });
+    if (!cards.length) return sug("No encontré ese taladro. Los taladros del RyC son: " + rigs.map(esc).join(", ") + ".");
+    return card(`Dónde están los taladros · ${cuando}`, "", cards.join(""), [["Timeline Taladro", LNK.tal]], `RyC del taladro ${fd(D.tal_corte)} (fechas reales cuando existen; si no, programadas)`);
+  }
+
   /* ---------------- render ---------------- */
   const kv = rows => `<div class="ask-kv">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
   const tbl = (h, rows) => `<div class="ask-tw"><table class="ask-t"><thead><tr>${h.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -255,6 +297,7 @@
     if (m) { const id = "AT-" + String(+m[1]).padStart(3, "0"); return respAT((D.at || []).filter(a => a.id === id), id) || sug(`No encontré la asistencia ${id}.`); }
     m = qn.match(/\b(\d{8,10})\b/); if (m) { const r = respODB(m[1]); if (r) return r; }
     if (esEvol(qn)) return respEvol(qn);
+    if (RIGQ.test(qn) && !/\b(CASE|CUMA|EMBR|WDCS|CMO)\b/.test(qn)) return respTaladros(qn);
     const lk = locKey(qn); if (lk) return respLoc(lk) || sug(`No encontré información de ${esc(lk)} en los dashboards.`);
     const ps = findPersonas(qn);
     if (ps.length === 1) return respPersona(ps[0], qn);
