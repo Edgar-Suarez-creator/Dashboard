@@ -130,7 +130,7 @@
     else { tipo = "En campo"; test = c => CAMPO.has(c); }
     const ps = D.sch.personas.filter(p => test(code(p, f))).sort((a, b) => (a.area || "").localeCompare(b.area || "") || a.n.localeCompare(b.n));
     const rows = ps.map(p => [esc(p.n), esc(p.cargo), esc(p.area), esc(COD[code(p, f)] || code(p, f)), esc(p.hab)]);
-    return card(`${tipo} · ${fd(f)}`, `<b>${ps.length} persona(s)</b>.`, tbl(["Nombre", "Cargo", "Área", "Código", "Habitación"], rows), [["Abrir Schedule", LNK.sch]], `Schedule ${esc(D.sch.generado)} ${esc(live)}`);
+    return card(`${tipo} · ${fd(f)}`, `<b>${ps.length} persona(s)</b>.`, tbl(["Nombre", "Cargo", "Área", "Código", "Habitación"], rows, ps.map(p => "Q:" + p.n)), [["Abrir Schedule", LNK.sch]], `Schedule ${esc(D.sch.generado)} ${esc(live)}`);
   }
   function parseFecha(qn) {
     let m = qn.match(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\b/);
@@ -183,7 +183,8 @@
   function respLoc(k) {
     const l = D.locs[k]; if (!l) return null;
     const S = l.S || {}, sec = [];
-    const fila = (tit, st, txt) => sec.push(`<div class="ask-row">${pill(st)}<b>${tit}</b><span>${txt}</span></div>`);
+    const FK = { "Construcción": "cons", "Equipos (tracking)": "trk", "Preservación": "pre", "AC1": "ac1", "HC1": "hc1", "Dossier": "hc1", "Garantías": "gar", "QA": "qa" };
+    const fila = (tit, st, txt) => sec.push(`<div class="ask-row${FK[tit] ? " ask-pop" : ""}"${FK[tit] ? ` data-pop="F:${FK[tit]}:${esc(k)}" title="Clic para ver el detalle"` : ""}>${pill(st)}<b>${tit}</b><span>${txt}</span></div>`);
     // taladro
     const tal = (l.tal || []).map(t => ({ ...t, i: t.ri || t.pi, f: t.rf || t.pf })).filter(t => t.i);
     if (S.prog && S.prog.tipo && (S.prog.taladro || []).length) { const p = S.prog; fila("Taladro", p.st, `${esc((p.taladro || []).join(", ") || "–")} · ${p.pozos || "?"} pozo(s) · entra ${fd(p.ini)} · 1.er completamiento ${fd(p.comp1)} · sale ${fd(p.fin)}${p.vent && p.vent.dias != null ? ` · ventana de preparación ${p.vent.dias} días desde la entrega de construcción (${fd(p.vent.cons)})` : ""}`); }
@@ -217,7 +218,7 @@
       const kvs = [["Vendor", esc(a.ven)], ["Equipo", esc(a.eq)], ["Ubicación", esc(a.ubic)], ["ODS", esc(a.ods)], ["Etapa", esc(a.etapa)], ["Falta", esc(a.falta || "–")],
         ["Días", `${a.dias || 0} contratados · ${a.dejec || 0} ejecutados · ${a.dpend || 0} pendientes`], ["Programada", a.prog.length ? `${fd(a.prog[0])} → ${fd(a.prog[a.prog.length - 1])} (${a.prog.length} días)` : "–"], ["Última nota", esc(a.obs || "–")]];
       return card(`${esc(a.id)} · ${esc(a.ven)}`, esc(a.mot || ""), kv(kvs), [["Asistencias técnicas", LNK.at]], "Control de asistencias técnicas"); }
-    return card(titulo, `<b>${list.length} asistencia(s)</b>.`, tbl(["ID", "Vendor", "Equipo", "Ubicación", "ODS", "Etapa", "Programada"], list.map(a => [esc(a.id), esc(a.ven), esc(a.eq), esc(a.ubic), esc(a.ods), esc(a.etapa), a.prog.length ? fd(a.prog[0]) : "–"])), [["Asistencias técnicas", LNK.at]], "Control de asistencias técnicas");
+    return card(titulo, `<b>${list.length} asistencia(s)</b>.`, tbl(["ID", "Vendor", "Equipo", "Ubicación", "ODS", "Etapa", "Programada"], list.map(a => [esc(a.id), esc(a.ven), esc(a.eq), esc(a.ubic), esc(a.ods), esc(a.etapa), a.prog.length ? fd(a.prog[0]) : "–"]), list.map(a => "Q:" + a.id)), [["Asistencias técnicas", LNK.at]], "Control de asistencias técnicas");
   }
   function respODB(n) {
     const l = (D.odb || []).filter(o => String(o.odb) === n); if (!l.length) return null;
@@ -305,7 +306,7 @@
         extra = kv([["Llegó a la locación", fd(enLoc[0].i)], ["Pozos en la locación", `${pozos.length} · ${hechos.length} terminado(s)`], ["Sale de la locación", fd(sale)],
           ["Siguiente locación", sig ? `${esc(sig.loc)} · desde ${fd(sig.i)}` : "–"]]);
         const prox = ev.filter(e => e.f >= f).slice(0, 6);
-        extra += `<div class="ask-h">Próximos eventos</div>` + tbl(["Locación", "Pozo", "Evento", "Inicio", "Fin"], prox.map(e => [esc(e.loc), esc(e.pozo), esc(e.ev), fd(e.i), fd(e.f)]));
+        extra += `<div class="ask-h">Próximos eventos</div>` + tbl(["Locación", "Pozo", "Evento", "Inicio", "Fin"], prox.map(e => [esc(e.loc), esc(e.pozo), esc(e.ev), fd(e.i), fd(e.f)]), prox.map(e => "Q:status " + e.k));
       }
       return `<div class="ask-tt" style="margin-top:12px">${esc(r)}</div><div class="ask-lead">${estado}</div>${extra}`;
     });
@@ -334,7 +335,7 @@
       body = kv([["Estado", `${esc(g.st)}${g.st === "ABIERTA" ? ` · ${g.dias} días abierta` : ` · cerrada ${fd(g.fc)}`}`], ["Proveedor", esc(g.prov)], ["Equipo", esc(g.tipo)], ["Módulo · grupo", esc([g.mod, g.grupo, g.disc].filter(Boolean).join(" · "))],
         ["ODB · reporte", esc([g.odb, g.rep].filter(Boolean).join(" · "))], ["Nivel", esc(g.nivel || "–")], ["Apertura", fd(g.fa)], ["Último seguimiento", esc(g.ult || "–")]]) + (g.desc ? `<div class="ask-h">Descripción</div><div class="ask-lead">${esc(g.desc)}</div>` : ""); }
     else body = `<div class="ask-lead ask-mut">Por proveedor: ${top}</div>` + tbl(["Estado", "Proveedor", "Equipo", "Mód.", "Nivel", "Días", "Reporte", "Último seguimiento"],
-      L.slice(0, 40).map(g => [esc(g.st), esc(g.prov), esc(g.tipo), esc(g.mod), esc(g.nivel), g.st === "ABIERTA" ? esc(g.dias) : "–", esc(g.rep), esc(g.ult)])) + (L.length > 40 ? `<div class="ask-mut">… y ${L.length - 40} más.</div>` : "");
+      L.slice(0, 40).map(g => [esc(g.st), esc(g.prov), esc(g.tipo), esc(g.mod), esc(g.nivel), g.st === "ABIERTA" ? esc(g.dias) : "–", esc(g.rep), esc(g.ult)]), L.slice(0, 40).map(g => "G:" + D.gar.indexOf(g))) + (L.length > 40 ? `<div class="ask-mut">… y ${L.length - 40} más.</div>` : "");
     return card(`Garantías${f.length ? " · " + f.join(" · ") : ""}`, `<b>${L.length} garantía(s)</b>${est ? "" : ` · ${L.filter(g => g.st === "ABIERTA").length} abiertas`} (de ${tot} en total, ${ab} abiertas).`, body,
       [["Dashboard de Garantías", "Garantias/Ejecutable/Dashboard_Garantias.html"]], `Seguimiento de garantías al ${fd(D.gar_corte)}`);
   }
@@ -355,7 +356,7 @@
     L.sort((a, b) => ({ bad: 0, warn: 1 }[a.x.st] ?? 2) - ({ bad: 0, warn: 1 }[b.x.st] ?? 2) || F.v(b.x) - F.v(a.x));
     if (!L.length) return sug(`No hay locaciones con pendientes de ${F.t.toLowerCase()}.`);
     return card(`${F.t} · por locación`, `<b>${L.length} locación(es)</b> con pendientes · ${L.filter(o => o.x.st === "bad").length} en crítico.`,
-      L.slice(0, 40).map(o => `<div class="ask-row">${pill(o.x.st)}<b>${esc(o.l.loc || o.k)}</b><span>${F.txt(o.x)}</span></div>`).join(""),
+      L.slice(0, 40).map(o => `<div class="ask-row ask-pop" data-pop="F:${F.k}:${esc(o.k)}" title="Clic para ver el detalle">${pill(o.x.st)}<b>${esc(o.l.loc || o.k)}</b><span>${F.txt(o.x)}</span></div>`).join("") + `<div class="ask-mut" style="margin-top:8px">Haz clic en una locación para ver el detalle.</div>`,
       [["Ruta al Arranque", LNK.ruta]], `Ruta al Arranque ${fd(D.ruta_hoy)} · pregunta por una locación para ver el detalle`);
   }
 
@@ -390,9 +391,60 @@
       G.map(([t, l]) => `<div class="ask-h">${t}</div>` + l.map(q => `<button class="ask-chip" data-q="${esc(q)}">${esc(q)}</button>`).join("")).join(""), [], "buscador del tablero");
   }
 
+
+  /* ---------------- Ventanas emergentes (detalle) ---------------- */
+  const FT = { pre: "Preservación", qa: "QA", ac1: "AC1 pendientes", hc1: "HC1 / dossier", cons: "Construcción", trk: "Equipos (tracking)", gar: "Garantías", dos: "Dossier", inv: "Inventario" };
+  function detFrente(f, k) {
+    const l = D.locs[k]; if (!l) return sug("No encontré la locación.");
+    const x = (l.S || {})[f] || {}; let body = "";
+    if (f === "pre") body = tbl(["Equipo", "TAG", "Ubicación", "Vencidas", "Pendientes", "Ejecutadas", "Última", "HC1"], (l.pre || []).sort((a, b) => (b.venc || 0) - (a.venc || 0) || (b.pend || 0) - (a.pend || 0)).map(e => [esc(e.t), esc(e.tag), esc(e.ubic), e.venc ? `<b style="color:var(--red)">${e.venc}</b>` : "0", esc(e.pend), esc(e.ejec), fd(e.ult), e.hc1 ? "Sí" : "No"]));
+    else if (f === "qa") body = tbl(["Código", "Tipo", "Estado", "Fecha", "Detalle"], (l.qa || []).map(q => [esc(q.cod), esc(q.sec), esc(q.st), fd(q.f), esc(q.d)]));
+    else if (f === "ac1") body = tbl(["Certificado", "Subsistema", "Estado", "Fecha plan", "Arranque"], (l.ac1 || []).map(e => [esc(e.id), esc(e.ss), esc(e.st), fd(e.fp), esc(e.arr)]));
+    else if (f === "hc1" || f === "dos") body = tbl(["Certificado", "Sistema", "Entrega", "Fecha plan", "Cert. pend.", "Dossier"], (l.hc1 || []).map(e => [esc(e.id), esc(e.s), esc(e.ent), fd(e.fp), esc(e.cert), esc(e.dos)]));
+    else if (f === "cons") body = tbl(["Aliado", "Frente", "Inicio", "Fin", "Pronóstico", "Programado", "Ejecutado"], (l.cons || []).map(e => [esc(e.al), esc(e.d), fd(e.ini), fd(e.fin), fd(e.pron), Math.round((e.prog || 0) * 100) + " %", Math.round((e.ejec || 0) * 100) + " %"]));
+    else if (f === "trk") body = tbl(["Equipo", "TAG", "Estado", "Proveedor", "ODB", "ETA"], (l.trk || []).map(e => [esc(e.t), esc(e.tag), esc(e.lleg), esc(e.prov), esc(e.odb || ""), fd(e.eta)]), (l.trk || []).map(e => e.odb ? "Q:odb " + e.odb : ""));
+    else if (f === "gar") { const G = (D.gar || []).filter(g => (l.gar || []).some(h => h.prov === g.prov && norm(h.t).slice(0, 25) === norm(g.tipo).slice(0, 25)));
+      body = G.length ? tbl(["Estado", "Proveedor", "Equipo", "Días", "Último seguimiento"], G.map(g => [esc(g.st), esc(g.prov), esc(g.tipo), g.st === "ABIERTA" ? esc(g.dias) : "–", esc(g.ult)]), G.map(g => "G:" + D.gar.indexOf(g)))
+        : tbl(["Estado", "Proveedor", "Equipo", "Apertura", "Días"], (l.gar || []).map(g => [esc(g.st), esc(g.prov), esc(g.t), fd(g.ap), esc(g.dias)])); }
+    if (!body || !/<td>/.test(body)) body = `<div class="ask-mut">Sin detalle disponible para este frente en la Ruta al Arranque.</div>`;
+    return card(`${esc(l.loc || k)} · ${FT[f] || f}`, x.st ? pill(x.st) : "", body, [["Ver status completo de la locación", "#Q:status " + k], ["Ruta al Arranque", LNK.ruta]], `Ruta al Arranque ${fd(D.ruta_hoy)}`);
+  }
+  function detGar(i) { const g = (D.gar || [])[i]; if (!g) return sug("No encontré la garantía.");
+    return card(`Garantía · ${esc(g.prov)}`, `${esc(g.tipo)}`, kv([["Estado", `${esc(g.st)}${g.st === "ABIERTA" ? ` · ${g.dias} días abierta` : ` · cerrada ${fd(g.fc)}`}`], ["Módulo · grupo", esc([g.mod, g.grupo, g.disc].filter(Boolean).join(" · "))],
+      ["ODB · reporte", esc([g.odb, g.rep].filter(Boolean).join(" · "))], ["TAG", esc(g.tag || "–")], ["Nivel", esc(g.nivel || "–")], ["Apertura", fd(g.fa)], ["Último seguimiento", `${esc(g.ult || "–")}`]]) +
+      (g.desc ? `<div class="ask-h">Descripción</div><div class="ask-lead">${esc(g.desc)}</div>` : ""), [["Dashboard de Garantías", "Garantias/Ejecutable/Dashboard_Garantias.html"]], `Seguimiento de garantías al ${fd(D.gar_corte)}`); }
+  function popHTML(v) {
+    if (v.startsWith("F:")) { const [, f, ...k] = v.split(":"); return detFrente(f, k.join(":")); }
+    if (v.startsWith("G:")) return detGar(+v.slice(2));
+    if (v.startsWith("Q:")) return responder(v.slice(2));
+    return "";
+  }
+  function popup(v) {
+    let m = $("ask-modal");
+    if (!m) {
+      const st = document.createElement("style");
+      st.textContent = `#ask-modal{position:fixed;inset:0;z-index:9999;background:rgba(3,6,16,.72);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:5vh 16px}
+#ask-modal.on{display:flex}#ask-modal .box{width:min(1100px,100%);max-height:90vh;overflow:auto;background:var(--panel,#0d1430);border:1px solid var(--line,#26305a);border-radius:20px;padding:8px 20px 18px;box-shadow:0 30px 80px rgba(0,0,0,.6);position:relative}
+#ask-modal .x{position:sticky;top:0;float:right;margin:6px -8px 0 0;border:1px solid var(--line,#26305a);background:var(--panel2,#141c3d);color:var(--text,#fff);border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer;z-index:2}
+#ask-modal .ask-card{border:0;background:transparent;padding:6px 0 0;margin-top:0}
+.ask-pop{cursor:pointer}.ask-pop:hover{background:rgba(0,229,255,.07)}#ask-out .ask-row.ask-pop:hover b,#ask-modal .ask-row.ask-pop:hover b{color:var(--cyan,#00e5ff)}`;
+      document.head.appendChild(st);
+      m = document.createElement("div"); m.id = "ask-modal"; m.className = "ask-modal"; m.innerHTML = `<div class="box"><button class="x" title="Cerrar (Esc)">×</button><div id="ask-modal-c"></div></div>`;
+      document.body.appendChild(m);
+      m.addEventListener("click", e => { if (e.target === m || e.target.classList.contains("x")) m.classList.remove("on"); });
+      document.addEventListener("keydown", e => { if (e.key === "Escape") m.classList.remove("on"); });
+    }
+    const c = $("ask-modal-c"); c.innerHTML = popHTML(v) || sug("Sin detalle."); bindPops(c); m.classList.add("on"); m.querySelector(".box").scrollTop = 0;
+  }
+  function bindPops(root) {
+    root.querySelectorAll("[data-pop]").forEach(el => { if (el.dataset.pop) el.onclick = e => { e.preventDefault(); popup(el.dataset.pop); }; });
+    root.querySelectorAll('a[href^="#Q:"]').forEach(a => a.onclick = e => { e.preventDefault(); popup(decodeURIComponent(a.getAttribute("href").slice(1))); });
+    root.querySelectorAll(".ask-chip[data-q]").forEach(b => b.onclick = () => popup("Q:" + b.dataset.q));
+  }
+
   /* ---------------- render ---------------- */
   const kv = rows => `<div class="ask-kv">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
-  const tbl = (h, rows) => `<div class="ask-tw"><table class="ask-t"><thead><tr>${h.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const tbl = (h, rows, at) => `<div class="ask-tw"><table class="ask-t"><thead><tr>${h.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map((r, i) => `<tr${at && at[i] ? ` class="ask-pop" data-pop="${esc(at[i])}" title="Clic para ver el detalle"` : ""}>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   const card = (t, lead, body, links, fuente) => `<div class="ask-card"><div class="ask-tt">${t}</div>${lead ? `<div class="ask-lead">${lead}</div>` : ""}${body || ""}<div class="ask-ft"><span>Fuente: ${fuente || ""}</span><span>${(links || []).map(([n, h]) => `<a href="${h}">${n} →</a>`).join("")}</span></div></div>`;
   const sug = list => `<div class="ask-card"><div class="ask-lead">${list}</div></div>`;
 
@@ -420,6 +472,7 @@
     const out = $("ask-out"); if (!q.trim()) { out.innerHTML = ""; return; }
     out.innerHTML = `<div class="ask-card ask-mut">Buscando…</div>`;
     try { await load(); out.innerHTML = responder(q); } catch (e) { out.innerHTML = `<div class="ask-card">No se pudieron cargar los datos del buscador (${esc(e.message)}).</div>`; }
+    bindPops(out);
     out.querySelectorAll(".ask-chip[data-q]").forEach(b => b.onclick = () => { $("ask-q").value = b.dataset.q; run(b.dataset.q); });
   }
   function init() {
@@ -430,5 +483,5 @@
     document.querySelectorAll("#ask .ask-ex").forEach(b => b.onclick = () => { inp.value = b.textContent; run(b.textContent); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
-  window.ATIP_ASK = { responder: q => D ? responder(q) : null, load };
+  window.ATIP_ASK = { responder: q => D ? responder(q) : null, load, popup: v => D && popup(v) };
 })();
