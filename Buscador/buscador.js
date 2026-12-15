@@ -145,7 +145,7 @@
   function rmState() { if (RMS) return RMS; const S = { al: {}, hal: {} };
     RM.forEach(d => { if (d.op === "ren") { S.al[d.de] = d.a; delete S.al[d.a]; } else if (d.op === "renh") { S.hal[d.de] = d.a; delete S.hal[d.a]; } }); return RMS = S; }
   function canon(k) { if (!k) return ""; const S = rmState(); for (let i = 0; i < 8; i++) { let n = S.al[k] || k; const j = n.indexOf("|"), h = n.slice(0, j); if (S.hal[h]) n = S.hal[h] + n.slice(j); if (n === k) break; k = n; } return k; }
-  function filasHab() { const F = (D.sch.hab || []).map(o => ({ hotel: o.h, hab: o.r, terna: o.t, nombre: o.n, alt: o.a }));
+  function filasHab() { const F = (D.sch.hab || []).map(o => ({ hotel: o.h, hab: o.r, terna: o.t, nombre: o.n, alt: o.a, rubFuera: o.rf }));
     RM.forEach(d => { if (d.op === "asg" && d.nombre && !F.some(o => norm(o.nombre) === norm(d.nombre))) { const j = d.key.indexOf("|"); F.push({ hotel: d.key.slice(0, j), hab: d.key.slice(j + 1), terna: d.t || "", nombre: d.nombre }); } });
     NP.forEach(np => { if (np.hotel && !F.some(o => norm(o.nombre) === norm(np.nombre))) F.push({ hotel: np.hotel, hab: np.hab, terna: "", nombre: np.nombre }); });
     return F; }
@@ -154,19 +154,19 @@
     mv.sort((a, b) => a.desde.localeCompare(b.desde) || String(a.ts).localeCompare(String(b.ts))).forEach(m => k = m.a); return canon(k); }
   function altAt(o, f) {   // habitación alterna: si la suya ya tiene 2 personas en campo esa noche y la otra tiene cama, duerme en la otra
     const a = canon(o.hotel + "|" + o.hab), b = canon(o.alt), per = n => D.sch.personas.find(x => x.k === norm(n)), en = n => { const p = per(n); return !!p && CAMPO.has(code(p, f)); };
-    if (!en(o.nombre)) return a; const c = { [a]: 0, [b]: 0 };
+    if (!en(o.nombre) || (o.rubFuera && code(per(o.nombre), f) === "RUB")) return a; const c = { [a]: 0, [b]: 0 };
     filasHab().forEach(x => { if (!x.nombre || x.alt || !en(x.nombre)) return; const k = keyAt(x, f); if (k in c) c[k]++; }); return c[a] >= 2 && c[b] < 2 ? b : a; }
   function cuarto(p, f) {   // {key, nombre del cuarto, ocupantes:[{p, nombre, terna}]}
     const F = filasHab(), yo = F.find(o => norm(o.nombre) === p.k); if (!yo) return null;
     const key = keyAt(yo, f), occ = F.filter(o => keyAt(o, f) === key).sort((a, b) => String(a.terna).localeCompare(String(b.terna)));
-    return { key, nom: key.replace("|", " · "), occ: occ.map(o => ({ nombre: o.nombre, terna: o.terna, p: D.sch.personas.find(x => x.k === norm(o.nombre)) })) };
+    return { key, nom: key.replace("|", " · "), occ: occ.map(o => ({ rubFuera: o.rubFuera, nombre: o.nombre, terna: o.terna, p: D.sch.personas.find(x => x.k === norm(o.nombre)) })) };
   }
   function bloqueCuarto(p) {
     const c = cuarto(p, HOY); if (!c) return "";
     const fila = o => { if (!o.p) return [esc(o.nombre), esc(o.terna), "–", "–", "–"];
       const i = personaInfo(o.p); const est = COD[i.hoy] || i.hoy || "sin dato";
       return [(o.p === p ? "<b>" : "") + esc(o.nombre) + (o.p === p ? "</b>" : ""), esc(o.terna), esc(est), i.enTrabajo ? (i.sal ? fd(i.sal) : "–") : "en descanso", i.ing ? fd(i.ing) : "–"]; };
-    const dentro = c.occ.filter(o => o.p && CAMPO.has(code(o.p, HOY))).length;
+    const dentro = c.occ.filter(o => o.p && CAMPO.has(code(o.p, HOY)) && !(o.rubFuera && code(o.p, HOY) === "RUB")).length;
     return `<div class="ask-h">🏨 ${esc(c.nom)} · ${c.occ.length} asignado(s), ${dentro} hoy en campo</div>` + tbl(["Nombre", "Terna", "Hoy", "Sale", "Ingresa"], c.occ.map(fila));
   }
 
