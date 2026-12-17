@@ -114,7 +114,7 @@
     "html[data-tema=dia]{color-scheme:light}html[data-tema=dia] .cse-tema{background:#fff;border-color:#ccd32a}html[data-tema=dia] .cse-tema::before{left:3px;background:#ffd400}html[data-tema=dia] .cse-tema .so{color:#5a3d00}html[data-tema=dia] .cse-tema .lu{color:#5d6b88}" +
     "html[data-tema=dia] .home-link{background:#fff!important;color:#014f41!important;-webkit-text-fill-color:#014f41!important;border-color:#014f41!important;box-shadow:none!important}" +
     "html[data-tema=dia] body{background:#f4f6f1!important;display:flow-root}" +
-    "html[data-tema=dia] :is(.tcnt,.ebar.ejecutado .lb){color:#fff!important}" +
+    "html[data-tema=dia] :is(.tcnt,.ebar:not(.proyectado) .lb){color:#fff!important}" +
     "html[data-tema=dia] :is(.bg-aurora,.glow,.bg-grid,.gridbg){display:none!important}" +
     "html[data-tema=dia] .eco-cab{background:none!important;box-shadow:none!important;border-color:transparent!important;border-image:linear-gradient(#014f41 0,#014f41 calc(100% - 5px),#ccd32a calc(100% - 5px)) fill 0/0/240px 100vw 9px 100vw!important}" +
     "html[data-tema=dia] .eco-cab::after,html[data-tema=dia] .eco-cab::before{display:none!important}" +
