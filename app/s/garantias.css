@@ -1,0 +1,19 @@
+/* Garantías: lo que solo usa este tablero. Todo va bajo .s-garantias o dentro de la ficha. */
+.s-garantias .tira { padding: 8px 0 0; }
+.s-garantias .tira-a { position: relative; height: 96px; border-radius: 12px; background: var(--sub); }
+.s-garantias .tira-a u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line2); }
+.s-garantias .tira-a i { position: absolute; top: 50%; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--sub); cursor: pointer; transition: transform .15s; }
+.s-garantias .tira-a i.acento { background: var(--acc); }
+.s-garantias .tira-a i:hover { transform: scale(1.5); z-index: 1; }
+.s-garantias .tira .gb-eje { grid-column: auto; }
+.s-garantias .rangos { margin-top: 12px; }
+.s-garantias .comp th { font-weight: 500; color: var(--ink2); padding-left: 18px; }
+.s-garantias .comp thead th { padding-left: 10px; }
+.s-garantias .comp tr.pri th { font-weight: 600; color: var(--ink); padding-left: 0; }
+.s-garantias .comp tr.pri td { font-weight: 600; }
+.bit { display: grid; gap: 2px; }
+.bit li { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 12px; padding: 10px 14px; border-radius: 12px; }
+.bit li:first-child { background: var(--sub); }
+.bit li + li { border-top: 1px solid var(--line); border-radius: 0; }
+.bit b { font-size: var(--f1); font-weight: 600; color: var(--ink3); white-space: nowrap; }
+.bit p { white-space: pre-wrap; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
