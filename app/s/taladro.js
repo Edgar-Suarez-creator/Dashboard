@@ -11,19 +11,19 @@ const eti = () => document.getElementById('vista').clientWidth <= 672 ? 132 : 22
 
 // El color es solo estado: negro = ejecutado o listo · naranja = en curso o atrasado · rayado = proyectado · gris = otra parte.
 // Los taladros y los tipos de evento se distinguen por posición, rótulo y alto de la barra.
-const EV = { MOV: ['Movilización', '', 'ruta'], PERF: ['Perforación', 'Perf', 'llave'], COMP: ['Completamiento', '', 'visto'], CONX: ['Conexionado', 'Conex', 'rayo'], OTRO: ['Otro', '', 'info'] };
-const EST = { ejecutado: ['Ejecutado', '', 'e-ELEGIBLE', 'ok', 'Real'], curso: ['En curso', 'acento', 'e-INDETERMINADA', 'reloj', 'Real, en curso'], proyectado: ['Proyectado', 'pend', 'e-DUPLICADA', 'calendario', 'Proyectado'] };
-const ESTC = { done: ['Terminado', '', 'e-ELEGIBLE', 'ok'], live: ['En ejecución', 'acento', 'e-INDETERMINADA', 'reloj'], next: ['Próximo', 'pend', 'e-DUPLICADA', 'calendario'] };
+export const EV = { MOV: ['Movilización', '', 'ruta'], PERF: ['Perforación', 'Perf', 'llave'], COMP: ['Completamiento', '', 'visto'], CONX: ['Conexionado', 'Conex', 'rayo'], OTRO: ['Otro', '', 'info'] };
+export const EST = { ejecutado: ['Ejecutado', '', 'e-ELEGIBLE', 'ok', 'Real'], curso: ['En curso', 'acento', 'e-INDETERMINADA', 'reloj', 'Real, en curso'], proyectado: ['Proyectado', 'pend', 'e-DUPLICADA', 'calendario', 'Proyectado'] };
+export const ESTC = { done: ['Terminado', '', 'e-ELEGIBLE', 'ok'], live: ['En ejecución', 'acento', 'e-INDETERMINADA', 'reloj'], next: ['Próximo', 'pend', 'e-DUPLICADA', 'calendario'] };
 // Estado del equipo en la ruta de Construcción: nombre, tipo de barra, muestra e icono.
-const ST = { entregado: ['Entregado al contratista', '', 'on', 'visto'], bodega: ['En bodega Caño Sur', 'gris', 'gris', 'caja'], odb: ['Con ODB sin llegar a campo', 'acento', 'acento', 'reloj'], comprar: ['Pendiente comprar', 'pend', 'pend', 'moneda'], sd: ['Sin estado', 'suave', 'resto', 'info'] };
+export const ST = { entregado: ['Entregado al contratista', '', 'on', 'visto'], bodega: ['En bodega Caño Sur', 'gris', 'gris', 'caja'], odb: ['Con ODB sin llegar a campo', 'acento', 'acento', 'reloj'], comprar: ['Pendiente comprar', 'pend', 'pend', 'moneda'], sd: ['Sin estado', 'suave', 'resto', 'info'] };
 // Resultado de comparar un pozo entre las dos rutas.
-const CS = { ok: ['Coincide', '', 'on', 'Coincide'], tarde: ['Construcción más tarde', 'acento', 'acento', 'Más tarde'], temprano: ['Construcción más temprano', 'pend', 'pend', 'Más temprano'], tal: ['Taladro distinto', 'suave', 'resto', 'Taladro distinto'], soloR: ['Solo en RyC', 'gris', 'gris', 'Solo en RyC'], soloC: ['Solo en Construcción', 'suave', 'resto', 'Solo en Construcción'] };
+export const CS = { ok: ['Coincide', '', 'on', 'Coincide'], tarde: ['Construcción más tarde', 'acento', 'acento', 'Más tarde'], temprano: ['Construcción más temprano', 'pend', 'pend', 'Más temprano'], tal: ['Taladro distinto', 'suave', 'resto', 'Taladro distinto'], soloR: ['Solo en RyC', 'gris', 'gris', 'Solo en RyC'], soloC: ['Solo en Construcción', 'suave', 'resto', 'Solo en Construcción'] };
 // Entrada de vendors: días antes de la primera perforación del clúster.
-const VEND = [['Hitachi · transformador SDT', 14], ['Schneider · control CCP', 10], ['Schneider · control SCC', 7], ['Slacol · variador SUT/VDF', 4]];
+export const VEND = [['Hitachi · transformador SDT', 14], ['Schneider · control CCP', 10], ['Schneider · control SCC', 7], ['Slacol · variador SUT/VDF', 4]];
 const MODS = [['ECU17049', 'M3'], ['ECU21212', 'M4'], ['ECU24091', 'M5']];
 const ORD = ['PW147', 'PW157', 'T645'];
 const ZY = [['5', 'Mes'], ['9', 'Quincena'], ['16', 'Semana']], ZR = [['3', 'Mes'], ['6', 'Quincena'], ['12', 'Semana']];
-const TOL = [['0', '0 días'], ['2', '± 2 días'], ['5', '± 5 días'], ['7', '± 7 días']];
+export const TOL = [['0', '0 días'], ['2', '± 2 días'], ['5', '± 5 días'], ['7', '± 7 días']];
 
 // --- Texto, fechas y llaves ------------------------------------------------------
 const frase = s => { s = String(s || '').trim(); return s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : ''; };
@@ -39,17 +39,17 @@ const porTal = (a, b) => ordenTal(a) - ordenTal(b) || String(a).localeCompare(St
 // La búsqueda de la barra parte la consulta por espacios: el texto se ofrece también sin espacios ni guiones, para que «CASE 384» encuentre «CASE-384».
 const amplio = s => { s = String(s || ''); return `${s} ${s.replace(/[\s-]+/g, '')} ${s.replace(/\s+/g, '-')} ${s.replace(/-+/g, ' ')}`; };
 const tipoEv = e => { const s = String(e || '').toUpperCase(); return s.startsWith('MOVIL') ? 'MOV' : s.startsWith('PERFOR') ? 'PERF' : s.startsWith('COMPLET') ? 'COMP' : s.startsWith('CONEX') ? 'CONX' : 'OTRO'; };
-const nomEv = r => r.ek === 'OTRO' ? frase(r.evento) || 'Otro' : EV[r.ek][0];
+export const nomEv = r => r.ek === 'OTRO' ? frase(r.evento) || 'Otro' : EV[r.ek][0];
 const est = e => EST[e] || [frase(e) || 'Sin estado', 'suave', '', 'info', 'Fechas'];
 const insEst = e => { const x = est(e); return `<span class="ins ${x[2]}">${ico(x[3])}${h(x[0])}</span>`; };
 const modulo = cod => (MODS.find(m => new RegExp(m[0], 'i').test(cod || '')) || [0, ''])[1];
 // El mismo taladro se llama distinto en cada fuente: «Petroworks 147 - 1500 HP» en el RyC y «TALADRO 1 PW 147» en Construcción.
 const claveTal = s => { s = String(s || '').toUpperCase(); return /147/.test(s) ? 'PW147' : /157/.test(s) ? 'PW157' : /645/.test(s) ? 'T645' : s.replace(/\s+-\s+.*$/, '').trim() || 'SIN TALADRO'; };
 const cortoPozo = p => String(p || '').replace(/CA[ÑN]O\s+SUR\s+ESTE\s*-?\s*/gi, '').replace(/CUMANDAY\s*-?\s*/gi, '').replace(/^[-·\s]+|[-·\s]+$/g, '').trim() || String(p || '');
-const cortoClu = s => String(s || '').split(' - ')[0].trim();
+export const cortoClu = s => String(s || '').split(' - ')[0].trim();
 // Llave de un pozo para cruzar las dos rutas: «CAÑO SUR ESTE 0623H» y «CASE-623H-M4» son CASE-0623.
-const llave = s => { s = String(s || '').toUpperCase(); const pre = /CUMA/.test(s) ? 'CUMA' : /WDCS/.test(s) ? 'WDCS' : 'CASE', m = s.replace(/CAÑO SUR ESTE|CANO SUR ESTE|CUMANDAY|CUMA|CASE|WDCS/g, '').match(/(\d{2,4})/); return m ? `${pre}-${String(+m[1]).padStart(4, '0')}` : null; };
-const nomTal = (D, k) => D.tal[k] ? D.tal[k].n : frase(k);
+export const llave = s => { s = String(s || '').toUpperCase(); const pre = /CUMA/.test(s) ? 'CUMA' : /WDCS/.test(s) ? 'WDCS' : 'CASE', m = s.replace(/CAÑO SUR ESTE|CANO SUR ESTE|CUMANDAY|CUMA|CASE|WDCS/g, '').match(/(\d{2,4})/); return m ? `${pre}-${String(+m[1]).padStart(4, '0')}` : null; };
+export const nomTal = (D, k) => D.tal[k] ? D.tal[k].n : frase(k);
 
 export async function cargar({ texto: leer, constante, tablero }) {
   const html = await leer(tablero.href), D = constante(html, 'DATA'), R = constante(html, 'RUTA');
@@ -145,7 +145,7 @@ const defRyc = c => {
     busca: r => `${r.pozo} ${r.sp} ${r.uwi}` };
 };
 // Clústeres por taladro: del primer al último evento, con su avance y su estado.
-function grupos(rows) {
+export function grupos(rows) {
   const m = new Map();
   rows.forEach(r => {
     const k = `${r.tal}|${r.cluster}`, g = m.get(k) || m.set(k, { key: k, tal: r.tal, cluster: r.cluster, rows: [], ini: r.ini, fin: r.fin, pozos: new Set(), mods: new Set() }).get(k);
@@ -359,7 +359,7 @@ function vRuta(c) {
 
 // --- Comparación -------------------------------------------------------------------
 // Δ = Construcción − RyC, en días. La clasificación depende de la tolerancia; se guarda una por tolerancia.
-function cruzar(D, tol) {
+export function cruzar(D, tol) {
   if (D.cmp[tol]) return D.cmp[tol];
   const [W0, W1] = D.ventana, out = [];
   Object.values(D.RY).forEach(r => {
@@ -378,7 +378,7 @@ const abreRyc = o => o.r && o.r.id != null ? abre(o.r.id) : '', abreCon = o => o
 const delta = (v, tol) => v == null ? '—' : `<span class="ins${Math.abs(v) > tol ? ' e-INDETERMINADA' : ''}">${signo(v)} d</span>`;
 
 // Por clúster del RyC; los pozos que solo tiene Construcción se suman al clúster que comparte su nombre o forman fila aparte.
-function filasClu(L) {
+export function filasClu(L) {
   const g = new Map(), une = (x, k) => { x.pzC++; if (!x.cI || k.ini < x.cI) x.cI = k.ini; if (!x.cF || k.fin > x.cF) x.cF = k.fin; };
   L.filter(o => o.r).forEach(o => {
     const k = `${o.tal}|${o.r.cluster}`, x = g.get(k) || g.set(k, { tal: o.tal, cl: o.r.cluster, rI: o.r.ini, rF: o.r.fin, cI: null, cF: null, pzR: 0, pzC: 0, clC: new Set() }).get(k);

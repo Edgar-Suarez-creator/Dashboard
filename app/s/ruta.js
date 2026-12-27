@@ -10,7 +10,7 @@ import { porHref } from '../secciones.js';
 export const estilos = true;
 const T = 'ruta';
 // Las 11 etapas: clave, número, nombre largo, nombre de columna y página del tablero de origen.
-const ETAPAS = [
+export const ETAPAS = [
   { k: 'trk', n: '01', t: 'Compra y llegada', c: 'Compra', href: 'Tracking_Equipos/Ejecutable/Dashboard_Tracking_Equipos.html' },
   { k: 'inv', n: '02', t: 'En campo · equipos', c: 'En campo', href: 'Inventarios/Ejecutable/Dashboard_Inventarios.html' },
   { k: 'pre', n: '03', t: 'Preservación', c: 'Preservación', href: 'Dashboard_Preservaci%C3%B3n/Ejecutable/Dashboard_Preservacion.html' },
@@ -24,12 +24,12 @@ const ETAPAS = [
   { k: 'qa', n: '11', t: 'NCR y paquete QA', c: 'QA', href: 'Consolidado_QA/Ejecutable/Dashboard_QA_CSE.html' },
 ];
 // Semáforo que trae cada etapa: ok negro · bad naranja · warn borde rayado · info gris · na sin datos.
-const EST = { ok: 'Listo', warn: 'En curso', bad: 'Bloquea', info: 'Informativo', na: 'Sin datos' };
+export const EST = { ok: 'Listo', warn: 'En curso', bad: 'Bloquea', info: 'Informativo', na: 'Sin datos' };
 const RANGO = { bad: 1, warn: 2, info: 3, ok: 4 };
-const CATS = ['Construcción', 'Preparación', 'Compras', 'Preservación', 'Certificación', 'HC1 / Dossier', 'Dossier', 'Garantías', 'QA'];
+export const CATS = ['Construcción', 'Preparación', 'Compras', 'Preservación', 'Certificación', 'HC1 / Dossier', 'Dossier', 'Garantías', 'QA'];
 // Etapa cuyo detalle abre cada categoría de alerta.
-const CAT_ETAPA = { 'Construcción': 'cons', 'Preparación': 'prog', Compras: 'trk', 'Preservación': 'pre', 'Certificación': 'ac1', 'HC1 / Dossier': 'hc1', Dossier: 'dos', 'Garantías': 'gar', QA: 'qa' };
-const FUENTES = [['tracking', 'Tracking', 'trk'], ['inventarios', 'Inventarios', 'inv'], ['preservacion', 'Preservación', 'pre'], ['dossier', 'Dossieres', 'dos'], ['facilidades', 'Dossieres Facilidades', 'Control_Dossiers_AC1-HC1/Facilidades/Ejecutable/Dashboard_Control_Dossiers_Facilidades.html'],
+export const CAT_ETAPA = { 'Construcción': 'cons', 'Preparación': 'prog', Compras: 'trk', 'Preservación': 'pre', 'Certificación': 'ac1', 'HC1 / Dossier': 'hc1', Dossier: 'dos', 'Garantías': 'gar', QA: 'qa' };
+export const FUENTES = [['tracking', 'Tracking', 'trk'], ['inventarios', 'Inventarios', 'inv'], ['preservacion', 'Preservación', 'pre'], ['dossier', 'Dossieres', 'dos'], ['facilidades', 'Dossieres Facilidades', 'Control_Dossiers_AC1-HC1/Facilidades/Ejecutable/Dashboard_Control_Dossiers_Facilidades.html'],
   ['garantias', 'Garantías', 'gar'], ['qa', 'QA', 'qa'], ['taladro', 'RyC taladro', 'prog'], ['estaciones', 'Estaciones', 'cons']];
 const MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
@@ -51,7 +51,7 @@ function conFechas(t) {
 const etapaDe = k => ETAPAS.find(s => s.k === k);
 const finDeMes = iso => { const d = new Date(`${iso.slice(0, 7)}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1, 0); return d.toISOString().slice(0, 10); };
 // La fecha de cada fuente llega escrita de varias maneras: todas se muestran igual.
-function fechaFuente(x) {
+export function fechaFuente(x) {
   const s = String(x || '').trim();
   let m = s.match(/^(\d{4}-\d\d-\d\d)(?:[ T](\d\d:\d\d))?/);
   if (m) return fechaCorta(m[1]) + (m[2] ? ` · ${m[2]}` : '');
@@ -296,7 +296,7 @@ const fecha = (t, k) => ({ t, val: e => e[k], html: e => fc(e[k]) });
 const numero = (t, k) => ({ t, n: 1, val: e => e[k], html: e => e[k] == null ? '—' : num(e[k]) });
 const pct100 = (t, k, al) => ({ t, n: 1, val: e => e[k], html: e => e[k] == null ? '—' : al ? `<b class="${e[k] >= .999 ? '' : 'mal'}">${num(Math.floor(e[k] * 100))} %</b>` : `${num(Math.round(e[k] * 100))} %` });
 const dossier = x => !x ? '—' : estado(x === 'ENTREGADO' ? 'ok' : x === 'DEVUELTO' ? 'bad' : 'warn', frase(x));
-const DET = {
+export const DET = {
   trk: r => ({ filas: r.det.trk, cols: [
     { t: 'Llegada', val: e => e.eta || e.lleg, html: e => e.rec ? `${estado('ok', 'Recibido')}${e.eta ? `<small class="bl">${fc(e.eta)}</small>` : ''}` : `${estado(e.lleg === 'ETA vencida' || e.lleg === 'Sin compra' ? 'bad' : 'warn', e.eta ? fechaCorta(e.eta) : e.lleg)}${e.eta ? `<small class="bl">${h(e.lleg)}</small>` : ''}` },
     texto('Equipo', 't', 'ancha'), texto('TAG', 'tag'), texto('Proveedor', 'prov', 'ancha'), texto('ODB', 'odb'), { t: 'Alertas', clase: 'ancha', val: e => e.al.join(' · '), html: e => e.al.length ? `<b class="mal">${h(e.al.join(' · '))}</b>` : '—' }] }),

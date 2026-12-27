@@ -6,10 +6,11 @@ import { portada, texto, constante, json } from './datos.js';
 import { SECCIONES, tableroDe, porHref } from './secciones.js';
 import { fechaCorta } from './comun.js';
 import { apilar, vigilarAncho } from './apilar.js';
+import { usuario, puede, permisos, rolTexto, iniciales, ingresar, salir, revalidar, alCambiar } from './sesion.js';
 
 function guardado(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
-const SALUDO = { de: 'bot', t: 'Pregunte por una persona, una locación, un taladro, una garantía, una ODB o un material.' };
+const SALUDO = { de: 'bot', t: 'Pregunte por una persona, una locación, un taladro, una garantía, una ODB o un material. También lo llevo a cualquier pantalla: «lléveme a las rutinas vencidas».' };
 // S.ver.t: estado de cada tabla · S.ver.s[tablero]: estado propio de cada tablero (pestaña interna, modo, zoom…)
 const S = { sec: 'inicio', tab: 'inicio', ultimo: {}, ver: { t: {}, s: {} }, M: {}, D: {}, error: {}, P: null, chat: [SALUDO], panel: false, mini: guardado('cse-lado') === '1' };
 
@@ -29,8 +30,26 @@ async function preparar(clave) {
 // Lo que recibe cada módulo: sus datos, su estado propio y lo que puede pedirle al armazón.
 function ctx(clave = S.tab) {
   const e = S.ver.s[clave] || (S.ver.s[clave] = {});
-  return { S, clave, D: S.D[clave], P: S.P, v: S.ver, e, tabla, pintar: pintarVista, dialogo, cerrar: () => $('#dlg').close(), aviso, ir: mover, preguntar };
+  return { S, clave, D: S.D[clave], P: S.P, v: S.ver, e, tabla, pintar: pintarVista, dialogo, cerrar: () => $('#dlg').close(), aviso, ir: mover, preguntar, preparar };
 }
+
+// --- Sesión: botón «Ingresar» o, con alguien dentro, su nombre y su menú ------------
+// Carga de datos por pestaña (cargas.js). Si el archivo falta o falla, la app sigue igual y solo no aparece el botón.
+let CG = {};
+import('./cargas.js').then(m => { CG = m; if (S.P) pintarVista(); }).catch(e => console.warn('Carga de datos no disponible:', e.message));
+const botonCarga = c => { try { return CG.botonCarga ? CG.botonCarga(c) || '' : ''; } catch (e) { console.error(e); return ''; } };
+function pintarSesion() {
+  const el = $('#ses'), u = usuario();
+  if (!el) return;
+  el.innerHTML = !u ? `<button class="btn ses-b" data-a="ses-entrar">${ico('usuario')}<span>Ingresar</span></button>`
+    : `<button class="btn ses-b dentro" id="bses" data-a="ses-menu" aria-haspopup="true" aria-expanded="false" aria-controls="ses-m" aria-label="${h(`Sesión de ${u.nombre}, ${rolTexto(u.rol)}`)}"><span class="avatar ses-av">${h(iniciales(u.nombre))}</span><span class="ses-t"><b>${h(u.nombre)}</b><small>${h(rolTexto(u.rol))}</small></span>${ico('abajo')}</button>
+      <div class="ses-m" id="ses-m" hidden><header><b>${h(u.nombre)}</b><small>${h(u.usuario === u.nombre ? '' : u.usuario + ' · ')}${h(rolTexto(u.rol))}</small></header>
+        <ul class="ses-p" aria-label="Permisos">${permisos(u).map(([si, t]) => `<li class="${si ? 'si' : 'no'}">${ico(si ? 'ok' : 'x')}<span>${h(t)}</span></li>`).join('')}</ul>
+        <div class="ses-a">${puede('usuarios') ? `<button data-a="ses-usuarios">${ico('equipo')}Usuarios</button>` : ''}<button data-a="ses-salir">${ico('salir')}Salir</button></div></div>`;
+}
+const verMenu = abierto => { const m = $('#ses-m'); if (!m || m.hidden === !abierto) return; m.hidden = !abierto; $('#bses').setAttribute('aria-expanded', abierto); };
+// Al entrar o salir se repinta después de que todos los que escuchan hayan terminado (Schedule limpia antes sus datos protegidos).
+alCambiar(() => { pintarSesion(); queueMicrotask(pintarVista); });
 
 // --- Estado de la vista --------------------------------------------------------
 function mover(sec, tab) {
@@ -78,7 +97,7 @@ function pintarApp() {
     </aside>
     <div class="centro">
       <header class="tope"><p class="miga"><span class="solo-m"><b>ATIP CSE</b></span><b id="miga"></b></p>
-        <div class="tope-a"><button class="icb" id="btema" data-a="tema"></button><button class="btn asis-b" data-a="panel">${ico('chat')}<span>Asistente</span></button></div></header>
+        <div class="tope-a"><span class="ses" id="ses"></span><button class="icb" id="btema" data-a="tema"></button><button class="btn asis-b" data-a="panel">${ico('chat')}<span>Asistente</span></button></div></header>
       <main id="vista" tabindex="-1"></main>
     </div>
     <section class="asis" aria-label="Asistente">
@@ -88,7 +107,7 @@ function pintarApp() {
       <form id="fchat"><button type="button" class="icb" id="bsug" data-a="versug" aria-expanded="false" aria-controls="sug" aria-label="Preguntas de ejemplo" data-tip="Preguntas de ejemplo">${ico('foco')}</button><input id="q" placeholder="Pregunte algo" autocomplete="off" maxlength="200" aria-label="Pregunta"><button class="btn pri" aria-label="Enviar">${ico('flecha')}</button></form>
     </section></div>`;
   verTema(document.documentElement.dataset.theme || 'light');
-  ponerLado();
+  ponerLado(); pintarSesion();
   pintarVista(); pintarChat();
 }
 
@@ -102,7 +121,8 @@ function pintarVista() {
   document.querySelectorAll('.lado nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.s === S.sec));
   el.className = 's-' + S.tab + (S.tab === pintada ? ' quieto' : '');   // al filtrar no se repiten las animaciones
   const subs = sec.tableros.length > 1 ? `<div class="tabs sub" role="tablist">${sec.tableros.map(t => `<button role="tab" aria-selected="${t.clave === S.tab}" data-a="ir" data-s="${sec.clave}" data-t="${t.clave}">${h(t.nombre)}</button>`).join('')}</div>` : '';
-  const cab = `<header class="cab"><h1>${h(sec.nombre)}</h1>${subs}${listo && M.cabecera ? `<span class="cab-d">${M.cabecera(c)}</span>` : ''}</header>`;
+  const dcha = (listo && M.cabecera ? M.cabecera(c) : '') + botonCarga(c);
+  const cab = `<header class="cab"><h1>${h(sec.nombre)}</h1>${subs}${dcha ? `<span class="cab-d">${dcha}</span>` : ''}</header>`;
   let cuerpo;
   if (S.error[S.tab]) cuerpo = `<p class="cargando">No se pudieron leer los datos · ${h(S.error[S.tab])}</p>`;
   else if (!listo) { cuerpo = '<p class="cargando">Cargando…</p>'; preparar(S.tab); }
@@ -122,7 +142,13 @@ function pintarVista() {
   if (listo && M.despues) M.despues(c, el);   // para lo que necesita el DOM ya pintado (posición de un desplazamiento, por ejemplo)
 }
 
-// --- Asistente: el mismo buscador de la portada (Buscador/buscador.js), dentro del panel ----
+// --- Asistente: el motor de `asis/` (motor.js y sus áreas), dentro del panel -----------------
+// Si el motor falta o falla, responde el buscador de la portada (Buscador/buscador.js), como antes.
+const ASIS = import('./asis/motor.js').catch(e => { console.warn('Asistente completo no disponible:', e.message); return null; });
+async function sugerir() {
+  const m = await ASIS, sug = $('#sug');
+  if (m && sug) { const qs = m.sugerencias(ctx()); if (qs.length) sug.innerHTML = qs.map(q => `<button data-a="sug" data-q="${h(q)}">${h(q)}</button>`).join(''); }
+}
 // En una respuesta del buscador, un dato de texto largo (un seguimiento, una nota) ocupa todo el ancho en vez de una columna estrecha.
 function anchar(r) {
   const marca = () => (r || document).querySelectorAll('#ask-modal .ask-kv > div, #msgs .ask-kv > div').forEach(d => d.classList.toggle('largo', (d.querySelector('b') || d).textContent.length > 60));
@@ -141,11 +167,14 @@ async function preguntar(q) {
   if (!q) return;
   if (!S.panel) A.panel();
   verSug(false);
-  S.chat.push({ de: 'yo', t: q }, { de: 'bot', t: 'Buscando…' });
+  const espera = { de: 'bot', t: 'Buscando…' };
+  S.chat.push({ de: 'yo', t: q }, espera);
   pintarChat();
   let r;
-  try { await window.ATIP_ASK.load(); r = { de: 'bot', html: window.ATIP_ASK.responder(q) }; } catch (e) { r = { de: 'bot', t: `No se pudieron cargar los datos del buscador (${e.message}).` }; }
-  S.chat[S.chat.length - 1] = r;
+  try { const m = await ASIS; if (m) r = { de: 'bot', html: (await m.responder(q, ctx())).html }; } catch (e) { console.warn('El asistente falló:', e.message); }
+  if (!r) try { await window.ATIP_ASK.load(); r = { de: 'bot', html: window.ATIP_ASK.responder(q) }; } catch (e) { r = { de: 'bot', t: `No se pudieron cargar los datos del buscador (${e.message}).` }; }
+  const i = S.chat.indexOf(espera);
+  if (i >= 0) S.chat[i] = r;
   pintarChat();
 }
 
@@ -166,9 +195,13 @@ const A = {
   tema: () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; guardar('cse-tema2', t); verTema(t); },
   lado: () => { S.mini = !S.mini; guardar('cse-lado', S.mini ? '1' : '0'); ponerLado(); },
   plegar: () => { ui.plegada = !ui.plegada; guardar('cse-filtros', ui.plegada ? '1' : '0'); pintarVista(); },
-  panel: () => { S.panel = !S.panel; $('.app').classList.toggle('con-panel', S.panel); if (S.panel) { pintarChat(); $('#q').focus(); } },
-  versug: () => verSug($('#sug').hidden),
+  panel: () => { S.panel = !S.panel; $('.app').classList.toggle('con-panel', S.panel); if (S.panel) { pintarChat(); $('#q').focus(); ASIS.then(m => m && m.calentar(ctx()).then(sugerir)); } },
+  versug: () => { const abre = $('#sug').hidden; verSug(abre); if (abre) sugerir(); },
   sug: d => preguntar(d.q),
+  'ses-entrar': () => ingresar(ctx()),
+  'ses-menu': () => verMenu($('#ses-m').hidden),
+  'ses-usuarios': () => { verMenu(false); import('./usuarios.js').then(m => m.abrirUsuarios(ctx())).catch(e => aviso(`No se pudo abrir la ventana de usuarios (${e.message}).`, true)); },
+  'ses-salir': () => { salir(); aviso('Sesión cerrada.'); },
 };
 function dialogo(html, clase = '') {
   const d = $('#dlg');
@@ -177,11 +210,12 @@ function dialogo(html, clase = '') {
   if (!d.open) d.showModal();
   d.scrollTop = 0;
   apilar(d);
+  if (CG.despuesCarga) try { CG.despuesCarga(ctx(), d); } catch (e) { console.error(e); }
 }
-// Una acción es del armazón o, si no, del tablero que está en pantalla (`acciones` del módulo).
+// Una acción es del armazón, de la carga de datos (`cg-…`) o del tablero que está en pantalla (`acciones` del módulo).
 function accion(nombre, d, el) {
   if (A[nombre]) return A[nombre](d, el);
-  const M = S.M[S.tab], f = M && M.acciones && M.acciones[nombre];
+  const M = S.M[S.tab], f = (CG.acciones && CG.acciones[nombre]) || (M && M.acciones && M.acciones[nombre]);
   if (f) return f(d, ctx(), el);
 }
 
@@ -194,12 +228,14 @@ document.addEventListener('click', e => {
     if (a) { e.preventDefault(); window.ATIP_ASK.popup(decodeURIComponent(a.getAttribute('href').slice(1))); anchar(); return; }
     if (pop && pop.dataset.pop) { e.preventDefault(); window.ATIP_ASK.popup(pop.dataset.pop); anchar(); return; }
   }
+  if (!e.target.closest('#ses')) verMenu(false);   // clic fuera del menú de la sesión
   if (e.target === $('#dlg')) { $('#dlg').close(); return; }   // clic fuera de la ficha
   const el = e.target.closest('[data-a]');
   if (!el || el.disabled || el.matches('select, input, textarea')) return;
   accion(el.dataset.a, el.dataset, el);
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#ses-m') && !$('#ses-m').hidden) { verMenu(false); $('#bses').focus(); return; }
   const el = e.target;
   if ((e.key === 'Enter' || e.key === ' ') && el.matches && el.matches('[role=button][data-a]')) { e.preventDefault(); el.click(); }
 });
@@ -226,6 +262,7 @@ pintarApp();
 activarTips();
 vigilarAncho();
 mover(...deHash());
+revalidar();   // con una sesión guardada, comprueba en segundo plano que la clave siga sirviendo
 // Enlace directo a una pestaña interna: nuevo.html?e=tab:cierre,hor:12#garantias fija el estado propio del tablero al abrir.
 const inicial = new URLSearchParams(location.search).get('e');
 if (inicial) { Object.assign(ctx().e, Object.fromEntries(inicial.split(',').map(p => { const i = p.indexOf(':'); return [p.slice(0, i), p.slice(i + 1)]; }).filter(p => p[0]))); pintarVista(); }

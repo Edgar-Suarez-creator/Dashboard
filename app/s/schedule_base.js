@@ -4,14 +4,17 @@
 // SEGURIDAD
 //  · La dirección y la clave publicable de la base NO están en este archivo: `cargar` las lee de la página publicada
 //    y viven solo en memoria (R.base).
+//  · La sesión es la de toda la app (../sesion.js): quien ya ingresó arriba no vuelve a escribir la clave, y al salir en
+//    cualquiera de los dos lados se cierra la edición y se borran de la memoria las cédulas y los correos.
 //  · Solo hay dos funciones que hablan con la base: `leer` (GET, solo lectura) y `rpc` (funciones del servidor).
 //    Ninguna hace nada con `?sinbase=1` o `?sim=1` en la dirección.
 //  · La ÚNICA escritura de datos es `enviar` → registrar_movimiento. `borrarMovimientos` → borrar_movimientos (solo administrador).
-//    `login` → quien_soy y `cargarCC` → ver_directorio / ver_cedulas solo leen.
-//  · Con `?sim=1` ninguna de esas cuatro llama al servidor: el cambio se aplica en memoria con el mismo `datos`.
+//    `cargarCC` → ver_directorio / ver_cedulas solo lee.
+//  · Encargado y consulta no editan ni ven cédulas o correos: ni siquiera se le pregunta a la base.
+//  · Con `?sim=1` ninguna de esas tres llama al servidor: el cambio se aplica en memoria con el mismo `datos`.
 //  · El almacenamiento del navegador usa solo claves con prefijo `cse-sch.` (nunca las `schedATIP.*` de la página anterior).
 //  · Cédulas y correos quedan en memoria; en el navegador solo se guardan los correos escritos a mano o leídos de una solicitud anterior.
-import { h } from '../util.js';
+import { usuario, puede, claveActual, ingresar, salir, revalidar, alCambiar, cabeceras as cabecerasBase, rolTexto } from '../sesion.js';
 import { norm, vFind, hoyIso, addDays, pad, iso, VCFG0 } from './schedule_modelo.js';
 
 // --- Preferencias de este navegador -------------------------------------------------
@@ -38,7 +41,7 @@ export const R = {
   VDOC: {},           // cédulas leídas de una solicitud anterior: solo mientras la página esté abierta
   VS: null,           // preferencias de vuelos guardadas en este navegador
   flash: null,        // aviso que espera «Entendido»
-  espera: null,       // quien espera la clave que se está pidiendo
+  ccPide: null,       // petición de cédulas y correos en curso
   arrastre: false,    // se está arrastrando una selección en el calendario: no se repinta en mitad
   nSim: 0,
 };
@@ -46,32 +49,27 @@ export const enPantalla = () => !!R.c && !!R.c.S && R.c.S.tab === 'schedule';
 export function repintar() { if (!enPantalla()) return; if (R.arrastre) { R.pendiente = true; return; } R.c.pintar(); }
 
 // --- Sesión (724-731) -----------------------------------------------------------------
-export const sesion = () => R.sim ? { clave: '', nombre: 'Simulación', admin: true } : { clave: lee('clave') || '', nombre: lee('editor') || '', admin: lee('admin') === '1' };
+// En simulación, mientras nadie haya elegido un usuario ficticio, se edita como «Simulación».
+const deSim = () => R.sim && !usuario();
+export const sesion = () => { const u = usuario(); return u ? { nombre: u.nombre, admin: u.rol === 'administrador' } : deSim() ? { nombre: 'Simulación', admin: true } : { nombre: '', admin: false }; };
 export const editor = () => sesion().nombre;
 export const esAdmin = () => sesion().admin;
-export function logout() { ['clave', 'editor', 'admin'].forEach(quita); }
-
-// Pide una clave en una ventana de la página. Devuelve lo escrito, o '' si se cancela. No la valida ni la guarda.
-export function pedirClave(c, titulo) {
-  return new Promise(resuelve => {
-    if (R.espera) { const r = R.espera; R.espera = null; r(''); }
-    c.e.dlg = null;
-    c.dialogo(`<header class="fd-c"><div><h2>${h(titulo)}</h2></div><button class="icb" data-a="cerrar" aria-label="Cerrar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-      <div class="fd-b"><form data-sch="clave"><div class="cam"><label for="sch-clave">Clave</label><input id="sch-clave" name="k" type="password" autocomplete="off" required></div>
-      <div class="acc"><button type="button" class="btn" data-a="cerrar">Cancelar</button><button class="btn pri">Entrar</button></div></form></div>`, 'sch-corta');
-    R.espera = resuelve;
-    // El formulario no lleva data-a: el armazón lanzaría la acción con cualquier clic dentro (también al pulsar en el campo).
-    const campo = document.getElementById('sch-clave'), form = campo && campo.form;
-    if (form) form.addEventListener('submit', ev => { ev.preventDefault(); const v = campo.value; c.cerrar(); entregarClave(v); });
-    if (campo) campo.focus();
-  });
-}
-// La entrega de la clave escrita (acción `clave` del formulario) y el cierre de la ventana sin escribirla.
-export function entregarClave(valor) { const r = R.espera; R.espera = null; if (r) r(String(valor || '').trim()); }
+export const puedeEditar = () => deSim() || puede('schedule');
+// Alguien ingresó, pero su rol no edita: el motivo, para mostrarlo. '' si no hay nada que explicar.
+export const sinPermiso = () => usuario() && !puede('schedule') ? `Su rol (${rolTexto(usuario().rol).toLowerCase()}) no edita el Schedule ni ve cédulas o correos.` : '';
+export const logout = salir;
+// Entró, salió o cambió de rol alguien, aquí o en la barra de arriba.
+alCambiar(u => {
+  if (!u || !puedeEditar()) R.editando = false;
+  if (!puede('schedule')) {   // las cédulas y correos cargados, escritos a mano o leídos de un Excel con esa clave salen de la memoria
+    R.ccOK = false; R.ccPide = null; R.ccAsk = false; R.docMano = {}; R.VDOC = {};
+    if (R.m) R.m.DATA.personas.forEach(p => { p.cc = ''; delete p.mail; });
+  } else if (R.c) cargarCC(R.c, false);
+});
 
 // --- La base: lectura por REST y funciones del servidor ----------------------------------
 const hayBase = () => !!R.base && !R.sim && !R.sinbase;
-const cabeceras = extra => ({ apikey: R.base.key, Authorization: 'Bearer ' + R.base.key, ...extra });
+const cabeceras = extra => cabecerasBase(R.base, extra);
 async function mensaje(r) { try { const j = await r.json(); return j.message || j.error || j.msg || `HTTP ${r.status}`; } catch (e) { return `HTTP ${r.status}`; } }
 // Lectura de la tabla de movimientos. Solo GET: no escribe nada.
 async function leer(consulta) {
@@ -131,14 +129,14 @@ async function iniciarBase() {
   catch (e) { R.online = false; R.estado = 'sin'; R.error = e.message || String(e); repintar(); }
 }
 
-// (726) Valida la clave personal con quien_soy y deja la sesión en este navegador.
+// (726) Comprueba que hay alguien con permiso de editar; si nadie ha ingresado, abre la ventana de ingreso de la app.
 export async function login(c) {
-  if (R.sim) return true;   // simulación: usuario ficticio, sin servidor
-  if (!R.online) { c.aviso('Para editar se necesita conexión con la base en línea.', true); return false; }
-  let k = lee('clave'); if (!k) { k = await pedirClave(c, 'Clave personal de edición del schedule'); if (!k) return false; }
-  const { data, error } = await rpc('quien_soy', { p_clave: k });
-  if (error || !data || !data.length) { logout(); c.aviso(error && /function|schema cache|not find/i.test(error.message) ? 'Los usuarios aún no están activados en Supabase (falta correr el código SQL de usuarios).' : 'Clave incorrecta.', true); return false; }
-  pone('clave', k); pone('editor', data[0].nombre); pone('admin', data[0].admin ? '1' : '0'); return true;
+  if (deSim()) return true;   // simulación: usuario ficticio, sin servidor
+  if (!R.sim && !R.online) { c.aviso('Para editar se necesita conexión con la base en línea.', true); return false; }
+  if (!usuario()) { if (!(await ingresar(c))) return false; }
+  else if ((await revalidar()) === 'cerrada') { c.aviso('Su clave ya no sirve: ingrese otra vez.', true); return false; }
+  if (!puede('schedule')) { c.aviso(sinPermiso() || 'Ingrese para editar.', true); return false; }
+  return true;
 }
 
 // ============================================================================================
@@ -146,6 +144,7 @@ export async function login(c) {
 // que llama a registrar_movimiento. `datos` es el objeto del cambio; se le añade `cid`.
 // ============================================================================================
 export async function enviar(c, tipo, txt, datos) {
+  if (sinPermiso()) { c.aviso(sinPermiso(), true); return false; }
   datos.cid = R.cid;
   if (R.sim) {   // simulación: mismo `datos`, aplicado solo en memoria y marcado en el registro
     R.m.onRow({ id: -(++R.nSim), ts: new Date().toISOString(), por: editor(), tipo, txt, datos: JSON.parse(JSON.stringify(datos)), sim: true });
@@ -154,31 +153,31 @@ export async function enviar(c, tipo, txt, datos) {
     return true;
   }
   if (!R.online) { c.aviso('Para editar se necesita conexión con la base en línea.', true); return false; }   // sin conexión no se edita
-  if (!lee('clave') && !(await login(c))) return false;
-  const k = lee('clave');
+  if (!claveActual() && !(await login(c))) return false;
+  const k = claveActual();
   const { error } = await rpc('registrar_movimiento', { p_clave: k, p_por: editor() || 'sin nombre', p_tipo: tipo, p_txt: txt, p_datos: datos });
   if (error) { if (/clave/i.test(error.message)) { logout(); R.editando = false; } c.aviso('No se guardó el cambio: ' + error.message, true); repintar(); return false; }
-  pone('clave', k); await sincronizar(true); cargarCC(c, false); return true;
+  await sincronizar(true); cargarCC(c, false); return true;
 }
 
 // (452) Borrado de movimientos: solo el administrador. Es la única función que llama a borrar_movimientos.
 // Quien la llama ya pidió la confirmación.
 export async function borrarMovimientos(c, ids) {
+  if (R.sim && !esAdmin()) { c.aviso('Solo el administrador puede borrar movimientos.', true); return; }
   if (R.sim) {   // simulación: se quitan del registro en memoria y se reconstruye con los que quedan
     const quedan = R.m.ED.log.filter(l => l.sim && !ids.includes(l.id)).sort((a, b) => a.ts.localeCompare(b.ts));
     R.m.rebuild(quedan.map(l => ({ ...l })));
     c.aviso(`Simulado · ${ids.length} movimiento(s) borrados`); repintar(); return;
   }
   if (!R.online) { c.aviso('Para borrar movimientos se necesita conexión con la base en línea.', true); return; }
-  if (!lee('clave') && !(await login(c))) return;
+  if (!claveActual() && !(await login(c))) return;
   if (!esAdmin()) { c.aviso('Solo el administrador puede borrar movimientos.', true); return; }
-  const k = lee('clave');
+  const k = claveActual();
   const { data, error } = await rpc('borrar_movimientos', { p_clave: k, p_ids: ids });
   if (error) {
     if (/Clave de edici/i.test(error.message)) logout();
     c.aviso(/function|schema cache|not find/i.test(error.message) ? 'Falta activar el borrado en Supabase (ejecutar el código SQL de borrado).' : 'No se borró: ' + error.message, true); repintar(); return;
   }
-  pone('clave', k);
   try { await recargarTodo(false); } catch (e) { /* la relectura periódica lo reintenta */ }
   c.aviso(`${data ?? ids.length} movimiento(s) borrados. El schedule volvió a como estaba antes de esos cambios.`);
 }
@@ -186,19 +185,25 @@ export async function borrarMovimientos(c, ids) {
 // (464) Cédulas y correos: guardados en la base, solo se leen con la clave y quedan en memoria.
 export async function cargarCC(c, ask) {
   if (!hayBase() || !R.online || R.ccOK) return;
-  let k = lee('clave');
-  if (!k) { if (!ask) return; k = await pedirClave(c, 'Clave de edición (para ver cédulas y correos)'); if (!k) return; }
-  const m = R.m;
+  if (!usuario() && (!ask || !(await ingresar(c)))) return;
+  if (!puede('schedule')) { if (ask) c.aviso(sinPermiso(), true); return; }
+  if (R.ccOK) return;
+  if (!R.ccPide) { const p = R.ccPide = pedirCC(c, ask).finally(() => { if (R.ccPide === p) R.ccPide = null; }); }   // una sola petición a la vez
+  return R.ccPide;
+}
+async function pedirCC(c, ask) {
+  const m = R.m, k = claveActual();
   // directorio = cédula + correo; si esa función no existe, solo cédulas
   let { data, error } = await rpc('ver_directorio', { p_clave: k });
   if (error && /function|schema cache|not find/i.test(error.message)) ({ data, error } = await rpc('ver_cedulas', { p_clave: k }));
+  if (k !== claveActual() || !puede('schedule')) return;   // salió mientras llegaban: no se ponen en memoria
   if (!error) (data || []).forEach(r => { const p = m.PN[norm(r.nombre)] || m.DATA.personas.find(x => vFind({ [norm(r.nombre)]: 1 }, x.nombre)); if (p && r.correo) p.mail = String(r.correo).trim(); });
   if (error) {
-    if (/Clave de edici/i.test(error.message)) { quita('clave'); if (ask) c.aviso('Clave incorrecta: no se cargaron las cédulas.', true); }
+    if (/Clave de edici/i.test(error.message)) { logout(); if (ask) c.aviso('Clave incorrecta: no se cargaron las cédulas.', true); }
     else if (ask && /function|schema cache/i.test(error.message)) c.aviso('Las cédulas aún no están activadas en Supabase (falta correr el código SQL de cédulas).', true);
     return;
   }
-  pone('clave', k); const mapa = {}; (data || []).forEach(r => { mapa[norm(r.nombre)] = r.cc; });
+  const mapa = {}; (data || []).forEach(r => { mapa[norm(r.nombre)] = r.cc; });
   m.DATA.personas.forEach(p => { const v = mapa[norm(p.nombre)]; if (v) p.cc = v; }); R.ccOK = true; repintar();
 }
 
@@ -276,7 +281,6 @@ export function arrancar(c) {
   R.c = c;
   if (tAvisos) return;
   try { const hoy = 'log.' + hoyIso(); Object.keys(localStorage).filter(k => k.startsWith(P + 'log.') && k !== P + hoy).forEach(k => localStorage.removeItem(k)); } catch (e) { /* sin almacenamiento */ }   // avisos de días anteriores
-  if (!R.sim && lee('admin') === null) logout();   // (1188) sesiones sin permiso guardado: entrar de nuevo con la clave personal
   tAvisos = setInterval(() => {
     tick();   // el aviso se da aunque el tablero no esté en pantalla
     const t = hoyIso();

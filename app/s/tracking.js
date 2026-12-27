@@ -12,20 +12,20 @@ const num = (n, d = 0) => n == null ? '—' : NF[d].format(n);
 const plural = (n, uno, varios) => `${num(n)} ${n === 1 ? uno : varios}`;
 const porc = (a, b, d = 0) => b ? `${num(100 * a / b, d)} %` : '—';
 const T = 'trk', TA = 'trk-a', TC = 'trk-c', TO = 'trk-odb';
-const ETAPAS = ['Planeación PY', 'Planeación PC', 'Planeación ABA', 'En fabricación', 'En tránsito', 'Recibido'];
-const SGF = 'Suma global fija aliado construcción', SAL = 'Suministro aliado de construcción', ETG = [...ETAPAS, SGF, SAL];
+export const ETAPAS = ['Planeación PY', 'Planeación PC', 'Planeación ABA', 'En fabricación', 'En tránsito', 'Recibido'];
+export const SGF = 'Suma global fija aliado construcción', SAL = 'Suministro aliado de construcción', ETG = [...ETAPAS, SGF, SAL];
 // Etapa → nombre corto, qué significa y estado: naranja sin comprar · rayado por llegar · negro recibido · gris aliado.
-const ET = {
+export const ET = {
   'Planeación PY': ['Planeación PY', 'Sin solped / sin compra', 'acento'], 'Planeación PC': ['Planeación PC', 'En proceso de contratación', 'acento'], 'Planeación ABA': ['Planeación ABA', 'En abastecimiento', 'acento'],
   'En fabricación': ['En fabricación', 'ODB emitida', 'suave'], 'En tránsito': ['En tránsito', 'Despachado', 'suave'], Recibido: ['Recibido', 'En sitio / bodega', ''],
   [SGF]: ['Suma global fija', 'Aliado · ODS', 'gris'], [SAL]: ['Suministro aliado', 'Aliado · contratista', 'gris'],
 };
 const ETN = { 'Planeación PY': 'Planeación proyecto', 'Planeación PC': 'Planeación precontractual', 'Planeación ABA': 'Planeación de abastecimiento' };
 const GRUPOS = [['Ecopetrol · sin comprar', ETAPAS.slice(0, 3)], ['Ecopetrol · comprado', ETAPAS.slice(3)], ['Aliado de construcción', [SGF, SAL]]];
-const LL = ['ETA vencida', '≤30 días', '31–90 días', '>90 días', 'Sin fecha', 'Sin compra', 'Recibido'];
-const OBE = [['VIGENTE', 'Vigente', 'pend'], ['VENCIDA', 'Vencida', 'acento'], ['RECIBIDA PEND. CARGUE SAP', 'Pendiente cargue', 'gris'], ['CERRADA', 'Cerrada', 'on'], ['CANCELADA', 'Cancelada', 'resto']];
-const CRIT = [['alta', 'Alta', 'Fecha requerida vencida'], ['media', 'Media', 'Faltan 90 días o menos'], ['baja', 'Baja', 'Faltan más de 90 días'], ['sin', 'Sin fecha', 'Sin fecha requerida']];
-const FTE = { sin: 'Sin ODB', con: 'Con ODB o en tránsito', ali: 'Aliado de construcción', cob: 'Comprado (con ODB o aliado)' };
+export const LL = ['ETA vencida', '≤30 días', '31–90 días', '>90 días', 'Sin fecha', 'Sin compra', 'Recibido'];
+export const OBE = [['VIGENTE', 'Vigente', 'pend'], ['VENCIDA', 'Vencida', 'acento'], ['RECIBIDA PEND. CARGUE SAP', 'Pendiente cargue', 'gris'], ['CERRADA', 'Cerrada', 'on'], ['CANCELADA', 'Cancelada', 'resto']];
+export const CRIT = [['alta', 'Alta', 'Fecha requerida vencida'], ['media', 'Media', 'Faltan 90 días o menos'], ['baja', 'Baja', 'Faltan más de 90 días'], ['sin', 'Sin fecha', 'Sin fecha requerida']];
+export const FTE = { sin: 'Sin ODB', con: 'Con ODB o en tránsito', ali: 'Aliado de construcción', cob: 'Comprado (con ODB o aliado)' };
 const HOJAS = ['Pad Tillavá', 'Troncales Eléctricas', 'Troncales Mecánicas'];
 const TIP_REP = 'Mismo ítem de MR (MR, versión, ítem, TAG, área, descripción y cantidad) registrado con otra OC o ítem de OC en el mismo archivo';
 const plano = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -45,14 +45,14 @@ function porColumnas(C, n) {
 // ID de compra: «ID-1492», «ID1492», «ID 1492» y «1492» son el mismo.
 const idDe = x => { const v = String(x.exp || '').trim(), m = /^(?:ID\s*-?\s*(?=\d{3,5}$)|(?=\d{4}$))(\d+)$/i.exec(v); return !v ? 'Sin ID' : m ? 'ID ' + m[1] : v; };
 // Último seguimiento: desde la última fecha del texto seguida de «:» o «.»; si no hay, desde la última fecha.
-function ultimo(av) {
+export function ultimo(av) {
   const s = String(av || ''), busca = re => { let m, i = -1; while ((m = re.exec(s))) i = m.index; return i; };
   let i = busca(/\d{1,2}\s*[\/\-]\s*(?:\d{1,2}|[A-Za-zé]{3,4})\.?\s*[\/\-]?\s*\d{2,4}\s*[:.]/g);
   if (i < 0) i = busca(/\d{1,2}\s*[\/\-]\s*(?:\d{1,2}|[A-Za-zé]{3,4})\.?\s*[\/\-]?\s*\d{2,4}/g);
   return (i >= 0 ? s.slice(i) : s).trim();
 }
 // Anotaciones: un renglón que empieza por día y «/» o «-» abre una nueva; los demás siguen a la anterior.
-const notas = av => { const out = []; String(av || '').split('\n').forEach(l => { if (!l.trim()) return; if (!out.length || /^\W*\d{1,2}\s*[\/\-]/.test(l)) out.push(l); else out[out.length - 1] += '\n' + l; }); return out; };
+export const notas = av => { const out = []; String(av || '').split('\n').forEach(l => { if (!l.trim()) return; if (!out.length || /^\W*\d{1,2}\s*[\/\-]/.test(l)) out.push(l); else out[out.length - 1] += '\n' + l; }); return out; };
 // Posición de cada valor en orden alfabético: así las tablas ordenan números y no comparan 15.000 textos.
 function rango(filas, de, k) {
   const m = new Map([...new Set(filas.map(de).filter(v => v != null && v !== ''))].sort(COL.compare).map((v, i) => [v, i + 1]));
@@ -250,7 +250,7 @@ const COLS_C = [
 // --- Agrupaciones --------------------------------------------------------------------
 const esSbt = r => r.adq === 'TRANSFERENCIA' && r.et !== 'Recibido';
 // A. Materiales sin comprar: líneas en planeación (no del aliado) por etapa, subproyecto, MR y material.
-function sinComprar(x, hoy) {
+export function sinComprar(x, hoy) {
   const m = new Map();
   for (const r of x) if (r.fte === 'sin') {
     const id = `${r.eti}-${r.g}`; let g = m.get(id);
@@ -264,7 +264,7 @@ function sinComprar(x, hoy) {
   return gs.sort((a, b) => a.eti - b.eti || (a.d ?? 9e9) - (b.d ?? 9e9) || (a.mr < b.mr ? -1 : a.mr > b.mr ? 1 : 0));
 }
 // C. Transferencias (SBT) sin recibir, por subproyecto, MR y material.
-function transferencias(x) {
+export function transferencias(x) {
   const m = new Map();
   for (const r of x) if (esSbt(r)) {
     let g = m.get(r.g);

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Prueba del asistente</title>
+<link rel="stylesheet" href="../estilo.css">
+<link rel="stylesheet" href="asis.css">
+<style>body { overflow: auto; height: auto; padding: 24px; } #msgs { max-width: 420px; } pre { white-space: pre-wrap; font: 12px/1.5 Consolas, monospace; }</style>
+</head>
+<body>
+<!-- Corre las pruebas de las áreas contra el motor, con los datos reales y sin la base:
+       http://127.0.0.1:PUERTO/app/asis/prueba_asis.html?sinbase=1&areas=garantias,qa      (sin `areas`, todas)
+       …&desde=inicio     hace las preguntas con otro tablero abierto (por defecto, el de cada área)
+       …&reglas=1         pasa todas las preguntas por todas las reglas de todas las áreas y cuenta las que lanzan una excepción
+       …&q=pregunta       responde una sola pregunta y la muestra; varias, separadas por | (una conversación)
+     Deja el resultado en window.RESULTADO = { total, bien, fallos: [{ area, q, espera, dio }], ms: { primera, media, peor } } y el título en «FIN bien/total».
+     Cada prueba: { q, antes?: [preguntas previas], espera: { valor?, contiene?: [], destino?: { sec, tab, … }, filas?, ficha?, sinDatos?, no?: [texto o expresión que nunca debe salir] } }. -->
+<div id="msgs"></div><pre id="sale"></pre>
+<script src="../../Buscador/buscador.js"></script>
+<script type="module">
+// Las rutas de los datos son relativas a la raíz del repositorio, no a esta carpeta.
+const base = document.createElement('base'); base.href = new URL('../../', location.href).href; document.head.appendChild(base);
+const { responder, olvidar, _prueba } = await import('./motor.js');
+const { TABLEROS } = await import('../secciones.js');
+const { plano } = await import('./lenguaje.js');
+const { num } = await import('../util.js');
+const P = new URLSearchParams(location.search), sale = document.getElementById('sale'), di = t => { sale.textContent += t + '\n'; };
+const todas = ['general', ...TABLEROS.map(t => t.clave).filter(k => k !== 'inicio')], areas = P.get('areas') ? P.get('areas').split(',') : todas, desde = P.get('desde');
+const errores = []; for (const k of ['error', 'warn']) { const f = console[k]; console[k] = (...a) => { errores.push(a.map(String).join(' ')); f.apply(console, a); }; }
+window.addEventListener('error', e => errores.push(e.message)); window.addEventListener('unhandledrejection', e => errores.push(String(e.reason)));
+const ctx = k => ({ clave: k === 'general' ? 'inicio' : k });
+
+// ¿La respuesta trae lo que se esperaba? Devuelve lo que no se cumple.
+function revisar(r, e) {
+  const mal = [], t = plano(r.texto + ' ' + r.html.replace(/<[^>]+>/g, ' '));
+  if (e.valor !== undefined) {
+    const v = e.valor, n = typeof v === 'number', igual = n && typeof r.valor === 'number' ? Math.abs(r.valor - v) <= Math.max(.051, Math.abs(v) * (e.aprox ? .1 : 1e-6)) : r.valor !== undefined && plano(r.valor) === plano(v);
+    if (!igual && !(n ? new RegExp(`(^|[^\\d.,])${num(v, Number.isInteger(v) ? 0 : 1).replace(/\./g, '\\.')}(?![\\d]|[.,]\\d)`).test(t) && r.valor === undefined : t.includes(plano(v)))) mal.push(`valor ${r.valor}`);
+  }
+  for (const x of e.contiene || []) if (!t.includes(plano(x))) mal.push(`falta «${x}»`);
+  for (const x of e.noContiene || []) if (t.includes(plano(x))) mal.push(`sobra «${x}»`);
+  // `no`: textos o expresiones que nunca deben salir (cédulas, correos).
+  for (const x of [e.no || []].flat()) if (x instanceof RegExp ? new RegExp(x.source, x.flags.replace('g', '')).test(r.texto + ' ' + r.html) : t.includes(plano(x))) mal.push(`salió lo que no debe: ${x}`);
+  if (e.destino) { const d = r.destino || {}, dentro = (a, b) => Object.entries(a).every(([k, v]) => v && typeof v === 'object' ? b && b[k] != null && dentro(v, b[k]) : String((b || {})[k] ?? '') === String(v ?? '')); if (!dentro(e.destino, d)) mal.push(`destino ${JSON.stringify(d)}`); }
+  if (e.filas !== undefined && (Array.isArray(r.filas) ? r.filas.length : r.filas) !== e.filas) mal.push(`filas ${r.filas}`);
+  if (e.ficha && !(r.ficha || (r.destino && r.destino.ficha))) mal.push('sin ficha');
+  if (e.sinDatos && !r.sinDatos && !/no tengo|no hay|ningun|no encontre|no esta en|no trae|no lo muestro|no tiene/.test(t)) mal.push('debía decir que no tiene el dato');
+  if (e.accion && r.accion !== e.accion) mal.push(`acción ${r.accion}`);
+  if (/undefined|\bnan\b|\[object/.test(t)) mal.push('texto roto');
+  return mal;
+}
+const RES = { total: 0, bien: 0, fallos: [], porArea: {}, ms: {} };
+if (P.get('q')) {
+  for (const q of P.get('q').split('|')) { const r = await responder(q, ctx(desde || areas[0] === 'general' ? desde || 'inicio' : areas[0])); const a = document.createElement('p'); a.className = 'yo'; a.textContent = q; const b = document.createElement('div'); b.className = 'bot resp'; b.innerHTML = r.html; document.getElementById('msgs').append(a, b); di(`${r.ms} ms · valor ${r.valor} · filas ${r.filas} · destino ${JSON.stringify(r.destino)}\n${r.texto}\n${_prueba.traza.join(' | ')}\n`); }
+} else if (P.get('reglas')) {
+  let n = 0; const vistas = new Set(); for (const k of todas) { const a = await _prueba.area(k, ctx(k)), ps = a && a.m.pruebas ? await a.m.pruebas(a.D, a.P) : []; for (const q of ps.flatMap(p => [...(p.antes || []), p.q])) { if (vistas.has(q)) continue; vistas.add(q); n++; RES.fallos.push(...await _prueba.reglas(q, ctx(k))); document.title = String(n); } }
+  RES.total = n; RES.bien = n - new Set(RES.fallos).size; di(`${n} preguntas por todas las reglas · ${RES.fallos.length} excepciones\n${[...new Set(RES.fallos)].slice(0, 40).join('\n')}`);
+} else {
+  const tiempos = []; let primera = 0;
+  for (const k of areas) {
+    const t0 = performance.now(), a = await _prueba.area(k, ctx(k)); if (!a) { di(`${k}: sin módulo`); RES.porArea[k] = { total: 0, bien: 0, falta: true }; continue; }
+    let ps = []; try { ps = a.m.pruebas ? await a.m.pruebas(a.D, a.P) : []; } catch (e) { di(`${k}: pruebas() falló · ${e.message}`); RES.fallos.push({ area: k, q: 'pruebas()', dio: e.message }); }
+    const o = RES.porArea[k] = { total: 0, bien: 0, carga: Math.round(performance.now() - t0) };
+    for (const p of ps) {
+      olvidar(); let r, mal;
+      try { for (const q of p.antes || []) await responder(q, ctx(desde || k)); const t1 = performance.now(); r = await responder(p.q, ctx(desde || k)); const d = performance.now() - t1; if (!primera) primera = d; else tiempos.push(d); mal = revisar(r, p.espera || {}); } catch (e) { mal = [`error: ${e.message}`]; }
+      RES.total++; o.total++; if (!mal.length) { RES.bien++; o.bien++; } else RES.fallos.push({ area: k, q: (p.antes ? p.antes.join(' → ') + ' → ' : '') + p.q, espera: JSON.stringify(p.espera, (k, v) => v instanceof RegExp ? String(v) : v).slice(0, 300), dio: `${mal.join(' · ')} | ${r ? r.texto.slice(0, 260) + '\n   ' + _prueba.traza.join(' | ') : ''}` });
+      document.title = `${RES.bien}/${RES.total}`;
+    }
+    di(`${k}: ${o.bien} de ${o.total} · carga ${o.carga} ms`);
+  }
+  RES.ms = { primera: Math.round(primera), media: Math.round(tiempos.reduce((a, b) => a + b, 0) / (tiempos.length || 1)), peor: Math.round(Math.max(0, ...tiempos)) };
+  for (const f of RES.fallos) di(`\n✗ [${f.area}] ${f.q}\n   esperaba ${f.espera}\n   dio ${f.dio}`);
+}
+RES.errores = errores; window.RESULTADO = RES; window.responder = responder; window.olvidar = olvidar;
+di(`\nms ${JSON.stringify(RES.ms)}\n${RES.bien} de ${RES.total} · ${errores.length} avisos de consola${errores.length ? '\n' + errores.slice(0, 30).join('\n') : ''}`);
+document.title = `FIN ${RES.bien}/${RES.total}`;
+</script>
+</body>
+</html>

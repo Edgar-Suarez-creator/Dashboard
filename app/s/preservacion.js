@@ -7,22 +7,22 @@ import { cifra, tarjeta, nada, pestanas, selector, datos, texto, ficha as ventan
 
 export const estilos = true;
 const T = 'pre', TE = 'pre-eq', SIN = '(sin dato)';
-const EST = { ejecutada: 'Ejecutada', vencida: 'Vencida', pendiente: 'Proyectada' }, ESTS = { ejecutada: 'Ejecutadas', vencida: 'Vencidas', pendiente: 'Proyectadas' }, EST_ORD = Object.keys(EST);
+export const EST = { ejecutada: 'Ejecutada', vencida: 'Vencida', pendiente: 'Proyectada' }, ESTS = { ejecutada: 'Ejecutadas', vencida: 'Vencidas', pendiente: 'Proyectadas' }, EST_ORD = Object.keys(EST);
 const MU_E = { ejecutada: 'on', vencida: 'acento', pendiente: 'pend' };            // muestra de color de cada estado
-const RIESGO = ['Alto', 'Medio', 'Bajo', 'Sin dato'], RIESGO_D = { Alto: 'más de 180 días', Medio: '90 a 180 días', Bajo: 'menos de 90 días' };
-const ESP = { Electrica: 'Eléctrica', Rotativa: 'Rotativa', 'Instrumentacion y Control': 'Instrumentación y control' };
-const RET = ['A tiempo', '1 a 7 días', '8 a 30 días', 'Más de 30 días'];
+export const RIESGO = ['Alto', 'Medio', 'Bajo', 'Sin dato'], RIESGO_D = { Alto: 'más de 180 días', Medio: '90 a 180 días', Bajo: 'menos de 90 días' };
+export const ESP = { Electrica: 'Eléctrica', Rotativa: 'Rotativa', 'Instrumentacion y Control': 'Instrumentación y control' };
+export const RET = ['A tiempo', '1 a 7 días', '8 a 30 días', 'Más de 30 días'];
 const MESL = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const mesLargo = ym => `${MESL[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
-const masMes = (ym, k) => { const n = +ym.slice(0, 4) * 12 + +ym.slice(5, 7) - 1 + k; return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`; };
+export const mesLargo = ym => `${MESL[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
+export const masMes = (ym, k) => { const n = +ym.slice(0, 4) * 12 + +ym.slice(5, 7) - 1 + k; return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`; };
 const plano = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const esOps = u => String(u || '').startsWith('Entregado');
-const esp = e => ESP[e] || e;
+export const esOps = u => String(u || '').startsWith('Entregado');
+export const esp = e => ESP[e] || e;
 // Un tipo escrito todo en mayúsculas se muestra en frase normal; las siglas entre paréntesis se conservan.
-const nomTipo = t => { const s = String(t || ''); return s && s === s.toUpperCase() ? (s[0] + s.slice(1).toLowerCase()).replace(/\(([^)]*)\)/g, m => m.toUpperCase()) : s; };
+export const nomTipo = t => { const s = String(t || ''); return s && s === s.toUpperCase() ? (s[0] + s.slice(1).toLowerCase()).replace(/\(([^)]*)\)/g, m => m.toUpperCase()) : s; };
 const cop = n => `$ ${num(n)}`;                                                      // pesos completos, para data-tip y fichas
 const corto = n => `<span data-tip="${cop(n)} COP">${millones(n)}</span>`;           // pesos en corto, con el valor completo al pasar
-const distintos = rs => new Set(rs.map(a => a.ek)).size;                            // equipos distintos de un grupo de rutinas
+export const distintos = rs => new Set(rs.map(a => a.ek)).size;                            // equipos distintos de un grupo de rutinas
 const de = (rs, estado) => rs.filter(a => a.estado === estado);
 const enOrden = orden => (a, b) => (orden.indexOf(a) - orden.indexOf(b)) || String(a).localeCompare(String(b), 'es', { numeric: true });
 const alfa = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true });
@@ -181,7 +181,7 @@ function apiladas(items, { fmt = num, marca, clase = '' } = {}) {
     </div></div>`;
 }
 // Rutinas por mes y estado. Un equipo cuenta una vez por mes, con el estado que prima: vencida, luego proyectada, luego ejecutada.
-function porMes(base, meses, EQ) {
+export function porMes(base, meses, EQ) {
   const PR = { vencida: 3, pendiente: 2, ejecutada: 1 }, cero = () => ({ ejecutada: 0, vencida: 0, pendiente: 0 });
   const g = new Map(meses.map(m => [m, { n: cero(), e: cero(), v: cero(), esp: {}, pesp: {}, eq: new Map() }]));
   base.forEach(a => {
@@ -377,7 +377,7 @@ function riesgo(c, X) {
 }
 
 // Lo que cambió entre cortes: no depende de los filtros.
-const COMP = [['Equipos bajo control', 'n', 'n', 1], ['Módulo 3', 'n_M3', 'n'], ['Módulo 4', 'n_M4', 'n'], ['Módulo 5', 'n_M5', 'n'], ['En bodega ECP', 'bodega', 'n'], ['En sitio (construcción o comisionamiento)', 'sitio', 'n'], ['Entregados a operaciones (HC-1)', 'ops', 'n'],
+export const COMP = [['Equipos bajo control', 'n', 'n', 1], ['Módulo 3', 'n_M3', 'n'], ['Módulo 4', 'n_M4', 'n'], ['Módulo 5', 'n_M5', 'n'], ['En bodega ECP', 'bodega', 'n'], ['En sitio (construcción o comisionamiento)', 'sitio', 'n'], ['Entregados a operaciones (HC-1)', 'ops', 'n'],
   ['Valor bajo preservación (COP)', 'valor', 'm', 1], ['Valor del módulo 3', 'valor_M3', 'm'], ['Valor del módulo 4', 'valor_M4', 'm'], ['Valor del módulo 5', 'valor_M5', 'm'],
   ['Rutinas registradas', 'act', 'n', 1], ['Ejecutadas', 'ejec', 'n'], ['Vencidas sin ejecutar', 'venc', 'n', 0, 1], ['Proyectadas', 'pend', 'n'],
   ['Cumplimiento a la fecha del corte', 'cumpl', 'p', 1], ['Equipos en riesgo alto (más de 180 días sin rutina)', 'riesgo_alto', 'n', 1, 1]];

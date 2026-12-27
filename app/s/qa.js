@@ -7,12 +7,12 @@ import { cifra, tarjeta, nada, pestanas, selector, datos, texto, ficha as ventan
 
 export const estilos = true;
 const CLAVES = ['as', 'nc', 'do', 'st'], SIN = '(sin dato)';
-const TRAMOS = ['0 a 30 días', '31 a 60 días', '61 a 90 días', '91 a 180 días', 'Más de 180 días'];
+export const TRAMOS = ['0 a 30 días', '31 a 60 días', '61 a 90 días', '91 a 180 días', 'Más de 180 días'];
 const EST_DO = ['AVALADO', 'FINALIZADO', 'EN TIEMPO', 'MODERADO', 'CRITICO'];
-const ROT_DO = { AVALADO: 'Avalado', FINALIZADO: 'Finalizado', 'EN TIEMPO': 'En tiempo', MODERADO: 'Moderado', CRITICO: 'Crítico' };
+export const ROT_DO = { AVALADO: 'Avalado', FINALIZADO: 'Finalizado', 'EN TIEMPO': 'En tiempo', MODERADO: 'Moderado', CRITICO: 'Crítico' };
 const TIPOS = { nc: ['NCR', 'OBS', 'PNC'], st: ['TQ', 'CR', 'DDR', 'MoC'] };
-const NOM_TIPO = { NCR: 'No conformidades', OBS: 'Observaciones', PNC: 'Producto no conforme', TQ: 'Consultas técnicas', CR: 'Cambios', DDR: 'Desviaciones', MoC: 'Gestión del cambio' };
-const ETAPAS = [['durAT', 'Autorización técnica'], ['durResp', 'Respuesta'], ['durAprob', 'Aprobación']];
+export const NOM_TIPO = { NCR: 'No conformidades', OBS: 'Observaciones', PNC: 'Producto no conforme', TQ: 'Consultas técnicas', CR: 'Cambios', DDR: 'Desviaciones', MoC: 'Gestión del cambio' };
+export const ETAPAS = [['durAT', 'Autorización técnica'], ['durResp', 'Respuesta'], ['durAprob', 'Aprobación']];
 const TONOS = [['', 'on'], ['g2', 'g2'], ['gris', 'gris'], ['claro', 'resto']];   // categorías sin estado: negro, gris y gris claro
 
 const orden = new Intl.Collator('es', { numeric: true });

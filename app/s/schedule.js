@@ -2,14 +2,16 @@
 // Lee EMBED de la página publicada y, ya en el navegador, los movimientos de la base en línea.
 // Inventario de funciones que cumple: inventario/16_schedule.md
 //   schedule_modelo.js  reglas de cálculo (portadas del original, con sus mismos nombres)
-//   schedule_base.js    conexión, sesión, ÚNICO punto de escritura (`enviar`), preferencias y avisos
+//   schedule_base.js    conexión, sesión (la de ../sesion.js), ÚNICO punto de escritura (`enviar`), preferencias y avisos
 //   schedule_excel.js   los dos Excel
-// Direcciones de prueba: ?sinbase=1 no hace ninguna petición a la base · ?sim=1 simula las escrituras en memoria (usuario «Simulación»).
-import { h, ico, num, mu } from '../util.js';
+// Direcciones de prueba: ?sinbase=1 no hace ninguna petición a la base · ?sim=1 simula las escrituras en memoria (usuario «Simulación»,
+//   o el ficticio que se elija en «Ingresar»).
+import { h, ico, num, mu, bloq } from '../util.js';
+import { baseDe, usarBase, usuario } from '../sesion.js';
 import { tabla as tablaHtml, opciones } from '../tabla.js';
 import { cifra, nada, pestanas, selector, datos, ficha as ventana, descargarCSV, fechaCorta, plural, pon, alterna, abre, boton } from '../comun.js';
 import { CODES, GROUPS, ESTADOS, GNAME, VAC, CAP, VHOJAS, VAREAS, MES, DIA, fmt, norm, addDays, parseIso, hoyIso, grp, kL, normHab, ccMatch, vHoja, vDir, vTierra, vId, vRt, crearModelo } from './schedule_modelo.js';
-import { R, lee, pone, quita, leeJ, sesion, editor, esAdmin, logout, login, enviar, borrarMovimientos, cargarCC, entregarClave, VS, vSave, vDoc, vMail, AV, times, soundOn, proximoAviso, chime, fire, avisosHoy, arrancar, repintar } from './schedule_base.js';
+import { R, lee, pone, quita, leeJ, sesion, editor, esAdmin, puedeEditar, sinPermiso, logout, login, enviar, borrarMovimientos, cargarCC, VS, vSave, vDoc, vMail, AV, times, soundOn, proximoAviso, chime, fire, avisosHoy, arrancar, repintar } from './schedule_base.js';
 import { exportXlsx, vExport, leerSolicitud, habActual } from './schedule_excel.js';
 
 export const estilos = true;
@@ -23,9 +25,7 @@ const MU = { campo: 'on', ingresa: 'acento', sale: 'pend', remoto: 'gris', desca
 export async function cargar({ texto: leer, constante, tablero }) {
   const html = await leer(tablero.href), EMBED = constante(html, 'EMBED');
   // La dirección y la clave publicable de la base se leen de la página publicada y quedan solo en memoria.
-  const dato = k => (html.match(new RegExp('\\b' + k + '\\s*=\\s*"([^"]+)"')) || [])[1] || '';
-  const url = dato('SB_URL'), key = dato('SB_KEY'), tbl = dato('TBL');
-  R.base = /^https:\/\/[\w.-]+$/.test(url) && key && /^\w+$/.test(tbl) ? { url, key, tbl } : null;
+  R.base = baseDe(html); usarBase(R.base);
   R.m = crearModelo(EMBED);
   return { m: R.m };
 }
@@ -47,7 +47,7 @@ const cuenta = (n, uno, varios) => `${num(n)} ${n === 1 ? uno : varios}`;
 // --- Estado -------------------------------------------------------------------------
 const M = c => c.D.m;
 const selDe = c => /^\d{4}-\d\d-\d\d$/.test(c.e.fecha || '') ? c.e.fecha : hoyIso();   // la fecha seleccionada; sin elegir, hoy
-const editando = c => R.editando && (R.sim || R.online);
+const editando = c => R.editando && (R.sim || R.online) && puedeEditar();
 const selC = c => c.e.sel instanceof Set ? c.e.sel : (c.e.sel = new Set());              // casillas seleccionadas: «nombre|fecha»
 const pers = c => Array.isArray(c.e.pers) ? c.e.pers : (c.e.pers ? String(c.e.pers).split('|') : []);   // personas fijadas
 const seenTs = () => lee('seen') || '';
@@ -94,14 +94,14 @@ function barra(c) {
 
 // --- Cabecera: estado de la conexión, edición, sonido y exportaciones --------------------------
 export const cabecera = c => {
-  const m = M(c), D = m.DATA, s = sesion(), ed = editando(c), g = String(D.generado || '').match(/^(\d\d)-(\d\d)-(\d{4})(.*)$/);
+  const m = M(c), D = m.DATA, s = sesion(), ed = editando(c), no = sinPermiso(), g = String(D.generado || '').match(/^(\d\d)-(\d\d)-(\d{4})(.*)$/);
   const est = R.estado === 'sim' ? `<span class="ins e-INDETERMINADA" data-tip="Las escrituras no llegan a la base: se aplican solo en esta pestaña">${ico('info')}Simulación</span>`
     : R.estado === 'sinbase' ? `<span class="ins" data-tip="Solo lo incluido en la página: sin movimientos de la base en línea">${ico('info')}Sin base</span>`
     : R.estado === 'conectando' ? `<span class="ins">${ico('reloj')}Conectando</span>`
     : R.estado === 'sin' ? `<span class="ins e-INDETERMINADA" data-tip="${h(`Sin conexión con la base en línea · ${R.error}`)}">${ico('alerta')}Sin conexión</span>` : '';
   return `${est}<span class="eti" data-tip="${h(`${D.fuente} · hoja ${D.hoja}`)}">${ico('reloj')}${cuenta(D.personas.length, 'persona', 'personas')} · generado ${h(g ? `${fechaCorta(`${g[3]}-${g[2]}-${g[1]}`)}${g[4]}` : D.generado)}</span>
-    <button class="btn${ed ? ' pri' : ''}" data-a="edita" aria-pressed="${ed}" data-tip="${ed ? 'En Calendario, clic en una casilla la cambia y arrastrar selecciona varias (Ctrl+clic agrega o quita, Mayús+clic extiende); en Habitaciones, la flecha traslada a una persona. Cada cambio queda en Movimientos.' : 'Pide la clave personal'}">${ico('llave')}${ed ? `Edición · ${h(s.nombre.split(' ')[0])}${s.admin ? ' · administrador' : ''}` : 'Modo edición'}</button>
-    ${s.nombre && !R.sim ? `<button class="icb" data-a="salir" aria-label="Cambiar usuario" data-tip="${h(`Cerrar la sesión de ${s.nombre} en este computador`)}">${ico('salir')}</button>` : ''}
+    ${no ? bloq('Edición', 'no incluida en su rol', no) : `<button class="btn${ed ? ' pri' : ''}" data-a="edita" aria-pressed="${ed}" data-tip="${ed ? 'En Calendario, clic en una casilla la cambia y arrastrar selecciona varias (Ctrl+clic agrega o quita, Mayús+clic extiende); en Habitaciones, la flecha traslada a una persona. Cada cambio queda en Movimientos.' : usuario() ? 'Cambiar turnos, habitaciones y personas' : R.sim ? 'Las escrituras se simulan en esta pestaña' : 'Pide la clave personal'}">${ico('llave')}${ed ? `Edición · ${h(s.nombre.split(' ')[0])}${s.admin ? ' · administrador' : ''}` : 'Modo edición'}</button>`}
+    ${usuario() ? `<button class="icb" data-a="salir" aria-label="Cambiar usuario" data-tip="${h(`Cerrar la sesión de ${s.nombre} en este computador`)}">${ico('salir')}</button>` : ''}
     <button class="btn" data-a="sonido" aria-pressed="${soundOn()}" data-tip="Avisos con sonido">${ico(soundOn() ? 'ok' : 'no')}Sonido</button>
     <button class="btn" data-a="xls" data-tip="Calendario y hoteles, con todos los cambios y todas las personas">${ico('bajar')}Excel</button><button class="btn" data-a="csv" data-tip="Calendario, con todos los cambios y todas las personas">${ico('bajar')}CSV</button>`;
 };
@@ -308,14 +308,14 @@ function vVue(c) {
   const m = M(c), vs = VS(), { out, sin, d1, d2 } = vCalc(c), on = out.filter(x => !vs.off[x.key]), pax = new Set(on.map(x => x.p.nombre)), nIn = on.filter(x => x.t === 'in').length, VF = c.e.vf === 'in' || c.e.vf === 'out' ? c.e.vf : '';
   const nCC = m.DATA.personas.filter(p => vDoc(p)).length, nM = m.DATA.personas.filter(p => vMail(p)).length, dias = Math.round((parseIso(d2) - parseIso(d1)) / 864e5) + 1;
   const k = (titulo, icono, n, uno, varios, pie, f) => cifra({ titulo, icono, valor: num(n), sufijo: n === 1 ? uno : varios, pie: `<span>${pie}</span>`, attr: `data-a="vdir" data-v="${f}"`, sel: !!f && VF === f });
-  const clave = `<button class="btn mini" data-a="vclave">${ico('llave')}Ver con mi clave</button>`;
+  const no = sinPermiso(), clave = no ? '' : `<button class="btn mini" data-a="vclave">${ico('llave')}Ver con mi clave</button>`;
   const bar = `<section class="card barra-f sch-bar" aria-label="Filtros"><div class="filtros">
     <label class="sch-lab" for="sch-vd">Desde</label><input type="date" class="loc" data-k="vd" id="sch-vd" value="${d1}">
     <label class="sch-lab" for="sch-vh">Hasta</label><input type="date" class="loc" data-k="vh" id="sch-vh" value="${d2}">
     <span class="sel-c">${[1, 2, 3].map(n => `<button class="chip" data-a="vsem" data-n="${n}" aria-pressed="${dias === n * 7}">${n === 1 ? '1 semana' : `${n} semanas`}</button>`).join('')}</span>
     <button class="chip" aria-pressed="${!c.e.vnoin}" ${alterna('vnoin')} data-tip="E · hacia campo">${c.e.vnoin ? '' : ico('ok')}Ingresos</button><button class="chip" aria-pressed="${!c.e.vnoout}" ${alterna('vnoout')} data-tip="DS y RS · desde campo">${c.e.vnoout ? '' : ico('ok')}Salidas</button>
     <label class="buscar">${ico('buscar')}<input class="loc" data-k="vq" id="sch-vq" value="${h(c.e.vq || '')}" placeholder="Pasajero o cédula" aria-label="Buscar pasajero" autocomplete="off" maxlength="60"></label>
-    <span class="der"><button class="btn" data-a="vform" data-id="">${ico('llave')}Movimiento de viaje</button><button class="btn pri" data-a="vxls">${ico('bajar')}Excel de solicitud</button></span></div>
+    <span class="der">${no ? bloq('Movimiento de viaje', 'no incluido en su rol', no) : `<button class="btn" data-a="vform" data-id="">${ico('llave')}Movimiento de viaje</button>`}<button class="btn pri" data-a="vxls">${ico('bajar')}Excel de solicitud</button></span></div>
     <div class="filtros sch-f2"><span class="eti">${ico(nCC ? 'ok' : 'candado')}${nCC ? `Cédulas: ${num(nCC)} disponibles` : 'Cédulas no cargadas'}</span>${nCC ? '' : clave}
       <span class="eti">${ico(nM ? 'ok' : 'candado')}${nM ? `Correos: ${num(nM)} disponibles` : 'Correos no cargados'}</span>
       <span class="der"><button class="chip" aria-pressed="${!!c.e.vcfg}" ${alterna('vcfg')}>${ico('lista')}Datos fijos</button>
@@ -324,7 +324,7 @@ function vVue(c) {
   // Cédula y correo son obligatorios: los que falten se completan aquí.
   const FL = [...new Map(on.filter(vFaltan).map(x => [norm(x.p.nombre), x.p])).values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
   const faltan = !FL.length ? '' : !R.ccOK && !nM && !R.sim
-    ? `<section class="card c12 sch-lock"><p>${ico('candado')}<b>Cédulas y correos protegidos</b><span class="eti">faltan los de ${cuenta(FL.length, 'pasajero', 'pasajeros')}</span></p><button class="btn pri" data-a="vclave">${ico('llave')}Cargar con mi clave</button></section>`
+    ? `<section class="card c12 sch-lock"><p>${ico('candado')}<b>Cédulas y correos protegidos</b><span class="eti">faltan los de ${cuenta(FL.length, 'pasajero', 'pasajeros')}</span></p>${no ? `<span class="eti">${h(no)}</span>` : `<button class="btn pri" data-a="vclave">${ico('llave')}Cargar con mi clave</button>`}</section>`
     : `<section class="card c12"><header class="cab-c"><h2 data-tip="Sin cédula (y correo, para quien va en avión) no se descarga la solicitud">${ico('alerta')}Faltan datos obligatorios</h2><span class="eti">${cuenta(FL.length, 'pasajero', 'pasajeros')}</span></header>
         <div class="sch-falta">${FL.map(p => `<div><b>${h(nombreP(p.nombre))}</b>${vDoc(p) ? `<span class="ins">${ico('ok')}Cédula</span>` : `<input data-vfd="${h(p.nombre)}" inputmode="numeric" placeholder="Cédula" aria-label="Cédula de ${h(nombreP(p.nombre))}" autocomplete="off">`}${vMail(p) ? `<span class="ins">${ico('ok')}Correo</span>` : `<input data-vfm="${h(p.nombre)}" type="email" placeholder="Correo" aria-label="Correo de ${h(nombreP(p.nombre))}" autocomplete="off">`}</div>`).join('')}</div></section>`;
   const G = new Map(); out.forEach(x => { const g = G.get(x.h) || G.set(x.h, new Map()).get(x.h); (g.get(x.f) || g.set(x.f, []).get(x.f)).push(x); });
@@ -335,12 +335,12 @@ function vVue(c) {
     return `<section class="card c12 sch-ruta"><header class="cab-c"><h2>${ico(tierra ? 'ruta' : 'flecha')}${h(rutaTxt(hj))}</h2><span class="ins">${tot[0].t === 'in' ? 'Ingreso a campo' : 'Salida de campo'}</span>${tierra ? '<span class="ins e-DUPLICADA">Por tierra</span>' : ''}<span class="eti">${cuenta(n, 'pasajero', 'pasajeros')}</span></header>
       <div class="sch-vdias">${[...G.get(hj).keys()].sort().map(f => {
         const L = G.get(hj).get(f).sort((x, y) => x.p.nombre.localeCompare(y.p.nombre)), np = L.filter(x => !vs.off[x.key]).length;
-        return `<div class="sch-vdia"><header><b>${h(fdia(f))}</b><small>${cuenta(np, 'pasajero', 'pasajeros')}</small></header>${L.map(x => `<div class="sch-px${vs.off[x.key] ? ' off' : ''}"${x.ed ? ` data-tip="${h(`Cambiado en el formulario. Antes: ${m.vuTxt(x.ed)[0]}`)}"` : ''}><input type="checkbox" data-vk="${h(x.key)}"${vs.off[x.key] ? '' : ' checked'} aria-label="Incluir en la solicitud">${pp(x.p.nombre)}${vDoc(x.p) ? '' : '<span class="ins e-INDETERMINADA" data-tip="Sin cédula">CC</span>'}${vMail(x.p) || tierra ? '' : '<span class="ins e-INDETERMINADA" data-tip="Sin correo">@</span>'}<small>${x.ed ? 'Editado' : h(tit(x.p.area))}</small><button class="icb mini" data-a="vform" data-id="${h(x.ed ? x.ed.id : vId(x.p.nombre, x.t, x.f))}" aria-label="Cambiar este viaje" data-tip="Cambiar este viaje">${ico('llave')}</button></div>`).join('')}</div>`;
+        return `<div class="sch-vdia"><header><b>${h(fdia(f))}</b><small>${cuenta(np, 'pasajero', 'pasajeros')}</small></header>${L.map(x => `<div class="sch-px${vs.off[x.key] ? ' off' : ''}"${x.ed ? ` data-tip="${h(`Cambiado en el formulario. Antes: ${m.vuTxt(x.ed)[0]}`)}"` : ''}><input type="checkbox" data-vk="${h(x.key)}"${vs.off[x.key] ? '' : ' checked'} aria-label="Incluir en la solicitud">${pp(x.p.nombre)}${vDoc(x.p) ? '' : '<span class="ins e-INDETERMINADA" data-tip="Sin cédula">CC</span>'}${vMail(x.p) || tierra ? '' : '<span class="ins e-INDETERMINADA" data-tip="Sin correo">@</span>'}<small>${x.ed ? 'Editado' : h(tit(x.p.area))}</small>${no ? '' : `<button class="icb mini" data-a="vform" data-id="${h(x.ed ? x.ed.id : vId(x.p.nombre, x.t, x.f))}" aria-label="Cambiar este viaje" data-tip="Cambiar este viaje">${ico('llave')}</button>`}</div>`).join('')}</div>`;
       }).join('')}</div></section>`;
   }).join('') || `<section class="card c12">${nada('No hay ingresos ni salidas en ese rango')}</section>`;
   const S = [...new Map(sin.map(x => [x.p.nombre + x.f, x])).values()];
   const sinRuta = S.length ? `<section class="card c12"><header class="cab-c"><h2 data-tip="Tienen ingreso o salida en el rango, pero la ruta de su ficha no es de vuelo. No entran al Excel.">${ico('alerta')}Sin ruta de vuelo</h2><span class="eti">${cuenta(S.length, 'viaje', 'viajes')}</span></header>
-    <div class="sch-lista">${S.map(x => `<div class="sch-p">${pp(x.p.nombre)}<button class="icb mini" data-a="vform" data-id="${h(vId(x.p.nombre, x.t, x.f))}" aria-label="Asignar una ruta" data-tip="Asignar una ruta">${ico('llave')}</button><small class="bl">${h(x.p.ruta || 'Sin ruta')} · ${x.t === 'in' ? 'ingreso' : 'salida'} ${h(fdia(x.f))}</small></div>`).join('')}</div></section>` : '';
+    <div class="sch-lista">${S.map(x => `<div class="sch-p">${pp(x.p.nombre)}${no ? '' : `<button class="icb mini" data-a="vform" data-id="${h(vId(x.p.nombre, x.t, x.f))}" aria-label="Asignar una ruta" data-tip="Asignar una ruta">${ico('llave')}</button>`}<small class="bl">${h(x.p.ruta || 'Sin ruta')} · ${x.t === 'in' ? 'ingreso' : 'salida'} ${h(fdia(x.f))}</small></div>`).join('')}</div></section>` : '';
   return `${bar}<div class="bento"><div class="c12 mosaico cuatro sch-kp">
       ${k('Vuelos', 'flecha', on.length, 'viaje', 'viajes', 'En la solicitud', '')}${k('Ingresos', 'flecha', nIn, 'viaje', 'viajes', 'E · hacia campo', 'in')}
       ${k('Salidas', 'atras', on.length - nIn, 'viaje', 'viajes', 'DS y RS · desde campo', 'out')}${k('Pasajeros', 'equipo', pax.size, 'persona', 'personas', 'Personas distintas', '')}</div>
@@ -361,7 +361,7 @@ function vAvi(c) {
       ${k('Cambios de habitación', 'caja', LH.length, 'movimiento', 'movimientos', 'Traslados y asignaciones')}${k('Viajes editados', 'flecha', VL.length, 'viaje', 'viajes', 'Movimientos de viaje vigentes')}</div>
     <p class="c12 fichas sch-acc"><button class="btn" data-a="vistos"${nw ? '' : ' disabled'}>${ico('visto')}Marcar como vistos</button>${adm ? `<button class="btn" data-a="borraSel">${ico('x')}Borrar seleccionados</button>` : ''}<button class="btn" data-a="json" data-tip="Copia de los cambios hechos en la plataforma">${ico('bajar')}Descargar cambios (.json)</button></p>
     ${VL.length ? `<section class="card c12"><header class="cab-c"><h2>${ico('flecha')}Movimientos de viaje editados</h2><span class="eti">${cuenta(VL.length, 'viaje', 'viajes')}</span></header>
-      <div class="rollo"><table class="tabla tg"><thead><tr><th>Persona</th><th>Según el schedule</th><th>Cómo viaja</th><th>Observación</th><th></th></tr></thead><tbody>${VL.map(o => { const [a, b] = m.vuTxt(o); return `<tr><td>${pp(o.nombre)}</td><td>${h(a)}</td><td><b>${h(b)}</b>${m.vuOK(o) ? '' : '<small class="bl sch-mal">Sin efecto: el schedule de esa persona cambió</small>'}</td><td class="ancha">${h(o.nota || '')}</td><td class="acc-f"><button class="btn mini" data-a="vform" data-id="${h(o.id)}">${ico('llave')}Editar</button></td></tr>`; }).join('')}</tbody></table></div></section>` : ''}
+      <div class="rollo"><table class="tabla tg"><thead><tr><th>Persona</th><th>Según el schedule</th><th>Cómo viaja</th><th>Observación</th><th></th></tr></thead><tbody>${VL.map(o => { const [a, b] = m.vuTxt(o); return `<tr><td>${pp(o.nombre)}</td><td>${h(a)}</td><td><b>${h(b)}</b>${m.vuOK(o) ? '' : '<small class="bl sch-mal">Sin efecto: el schedule de esa persona cambió</small>'}</td><td class="ancha">${h(o.nota || '')}</td><td class="acc-f">${sinPermiso() ? '' : `<button class="btn mini" data-a="vform" data-id="${h(o.id)}">${ico('llave')}Editar</button>`}</td></tr>`; }).join('')}</tbody></table></div></section>` : ''}
     ${col('Cambios de schedule (turnos)', 'calendario', LT, 'Sin cambios de turnos todavía', 'borraT', 'Borrar todos')}${col('Cambios de hoteles (habitaciones)', 'caja', LH, 'Sin traslados de habitación todavía', 'borraH', 'Borrar todos')}
     <section class="card c6"><header class="cab-c"><h2>${ico('reloj')}Horarios de los avisos</h2></header>
       <div class="sch-av">${times().map(a => `<label class="check"><input type="checkbox" data-avon="${a.id}"${a.on ? ' checked' : ''}>Activo</label><input type="time" data-avt="${a.id}" value="${h(a.t)}" aria-label="Hora de ${h(a.n)}"><span>${h(a.n)}</span>`).join('')}</div>
@@ -578,9 +578,7 @@ export const acciones = {
     if (!(await login(c))) return;
     R.editando = true; c.pintar(); cargarCC(c, true);
   },
-  salir: (d, c) => confirmar(c, 'Cambiar usuario', `¿Cerrar la sesión de ${editor()} en este computador?`, () => {
-    logout(); R.editando = false; R.ccOK = false; M(c).DATA.personas.forEach(p => { p.cc = ''; delete p.mail; }); c.pintar();   // las cédulas y correos cargados con esa clave salen de la memoria
-  }, 'Cerrar sesión'),
+  salir: (d, c) => confirmar(c, 'Cambiar usuario', `¿Cerrar la sesión de ${editor()} en este computador?`, () => logout(), 'Cerrar sesión'),   // la edición y las cédulas las limpia schedule_base.js al salir, venga de donde venga
   sonido: (d, c) => { pone('sound', soundOn() ? '0' : '1'); if (soundOn()) chime(); c.pintar(); },   // (978)
   // Exportaciones
   xls: async (d, c) => { try { const n = await exportXlsx(M(c)); c.aviso(`Excel generado · ${cuenta(n, 'persona', 'personas')}`); } catch (e) { c.aviso(e.message || 'No se pudo generar el Excel', true); } },
@@ -719,7 +717,7 @@ export const acciones = {
   vsem: (d, c) => { c.e.vh = addDays(vDesde(c), +d.n * 7 - 1); c.pintar(); },   // (1135)
   vdir: (d, c) => { c.e.vf = d.v && c.e.vf !== d.v ? d.v : ''; c.pintar(); },   // (1141)
   vclave: async (d, c) => { if (!R.online) { c.aviso('Para ver cédulas y correos se necesita conexión con la base en línea.', true); return; } await cargarCC(c, true); c.pintar(); },
-  vform: (d, c) => abrirVuelo(c, d.id || ''),
+  vform: (d, c) => { if (sinPermiso()) c.aviso(sinPermiso(), true); else abrirVuelo(c, d.id || ''); },
   // (1164) Guardar un movimiento de viaje.
   fvuelo: (d, c, form) => {
     const m = M(c), E = form.elements, V = abierto.vuelo, L = V.L, p = m.PN[norm(E.p.value)]; if (!p) return err(form, 'Elija una persona de la lista.');
@@ -870,7 +868,7 @@ export function despues(c, raizVista) {
     unaVez = true;
     document.addEventListener('mouseup', () => { if (!arrastre) return; const d = arrastre; arrastre = null; R.arrastre = false; d.fin(); if (R.pendiente) { R.pendiente = false; repintar(); } });
     const d = el('dlg');
-    if (d) d.addEventListener('close', () => { if (d.open) return; if (R.espera) entregarClave(''); R.confirma = null; if (R.c) R.c.e.dlg = null; });
+    if (d) d.addEventListener('close', () => { if (d.open) return; R.confirma = null; if (R.c) R.c.e.dlg = null; });
   }
   const raiz = raizVista.querySelector('.sch'); if (!raiz) return;
   raiz.addEventListener('change', ev => cambio(ev, c));

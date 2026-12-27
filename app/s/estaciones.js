@@ -7,14 +7,14 @@ import { MESES, cifra, tarjeta, nada, pestanas, selector, datos, ficha as ventan
 
 export const estilos = true;
 const T = 'est';
-const DESDE = '2026-07-01', HASTA = '2027-03-31', PARADA = '2026-10-10';   // ventana de la línea de tiempo y parada de planta
-const EST = { atr: 'Con atraso', prog: 'En progreso', pend: 'Pendiente', comp: 'Completa' };
+export const DESDE = '2026-07-01', HASTA = '2027-03-31', PARADA = '2026-10-10';   // ventana de la línea de tiempo y parada de planta
+export const EST = { atr: 'Con atraso', prog: 'En progreso', pend: 'Pendiente', comp: 'Completa' };
 const MUESTRA = { comp: 'on', prog: 'gris', atr: 'acento', pend: 'pend' };
 const NIVELES = [['0', 'Aliados'], ['1', 'Madres'], ['2', 'Nivel 2'], ['3', 'Todo']], ZOOM = [['4', 'Mes'], ['7', 'Quincena'], ['13', 'Semana']];
 
 // Más de 5 puntos por debajo de lo programado es atraso.
 const estadoDe = (e, p) => e >= .995 ? 'comp' : e < p - .05 ? 'atr' : e > .005 ? 'prog' : 'pend';
-const media = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+export const media = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
 const pc = v => num(Math.round((v || 0) * 100)), pc1 = v => num((v || 0) * 100, 1);
 const pp = d => `${d > 0 ? '+' : d < 0 ? '−' : ''}${num(Math.abs(d), 1)} pp`;
 const diaMes = iso => `${+iso.slice(8, 10)} ${MESES[+iso.slice(5, 7) - 1]}`;

@@ -7,14 +7,14 @@ import { MESES, cifra, tarjeta, nada, pestanas, datos, ficha as ventana, fechaCo
 
 export const estilos = true;
 const T = 'pan', TA = 'pan-at', TL = 'pan-lleg';
-const NIVEL = ['Listo', 'Con pendientes', 'En riesgo'], BARRA = ['', 'pend', 'acento'];
-const REGLA = [
+export const NIVEL = ['Listo', 'Con pendientes', 'En riesgo'], BARRA = ['', 'pend', 'acento'];
+export const REGLA = [
   'Sin pendientes',
   'Equipo en bodega por entregar, ODB sin llegar con más margen, ETA vencida en tracking, asistencia sin ODS, certificados o pendientes (punch) abiertos, HC1 próximo a vencer sin entregar, AC1 pendiente, garantía abierta o no conformidad abierta',
   'Equipo pendiente de comprar, sin estado o con ODB sin llegar cuando el taladro ya está o entra en 30 días o menos; asistencia en 30 días o menos sin ODS; AC1 vencido, o garantía abierta de nivel alto',
 ];
 // Los nueve detalles de un clúster: clave, nombre corto (columna), título y nombre del botón.
-const SEC = [
+export const SEC = [
   ['req', 'Equipos', 'Equipos que requiere · ruta de construcción', 'Equipos (ruta)'],
   ['at', 'Asistencias', 'Asistencias técnicas · control de asistencias', 'Asistencias técnicas'],
   ['trk', 'Tracking', 'Tracking de materiales y equipos', 'Tracking'],
@@ -25,7 +25,7 @@ const SEC = [
   ['gar', 'Garantías', 'Garantías · seguimiento de garantías', 'Garantías'],
   ['ncr', 'NCR / QA', 'No conformidades, aspectos de calidad y solicitudes técnicas', 'No conformidades / QA'],
 ];
-const PLAZO = ['Próximos 30 días', '31 a 60 días', '61 a 90 días'], LLEGA = ['ETA vencida', 'Llega en 30 días o menos', 'Llega en 31 a 90 días', 'Sin fecha de llegada'];
+export const PLAZO = ['Próximos 30 días', '31 a 60 días', '61 a 90 días'], LLEGA = ['ETA vencida', 'Llega en 30 días o menos', 'Llega en 31 a 90 días', 'Sin fecha de llegada'];
 
 const diaMes = iso => `${+iso.slice(8, 10)} ${MESES[+iso.slice(5, 7) - 1]}`;
 const fechaHora = t => t ? `${fechaCorta(t)}${String(t).length > 10 ? ` · ${String(t).slice(11, 16)}` : ''}` : '';
@@ -38,8 +38,8 @@ const plano = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u03
 const v = x => x == null || x === '' ? '—' : h(x);
 const junta = (...xs) => xs.map(x => String(x ?? '').trim()).filter(Boolean).join(' · ');
 const bl = (t, clase = '') => t ? `<small class="bl${clase ? ' ' + clase : ''}">${t}</small>` : '';
-const abierto = e => String(e || '').toUpperCase().startsWith('ABIERT');
-const cumple = x => /^(s[ií]|n\.?\s?a\.?)$/i.test(String(x ?? '').trim());   // un punto del checklist cumplido o que no aplica
+export const abierto = e => String(e || '').toUpperCase().startsWith('ABIERT');
+export const cumple = x => /^(s[ií]|n\.?\s?a\.?)$/i.test(String(x ?? '').trim());   // un punto del checklist cumplido o que no aplica
 
 // Lo que cuenta cada detalle de un clúster y si pide atención: 'r' en riesgo · 'y' con pendientes · 'g' listo.
 function contadores(k) {

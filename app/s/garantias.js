@@ -8,8 +8,8 @@ import { cifra, tarjeta, nada, pestanas, selector, datos, texto, ficha as ventan
 export const estilos = true;
 const T = 'gar';
 const NIV = ['CRÍTICO', 'ALTO', 'NORMAL', 'BAJO', 'Pendiente', 'Por confirmar', 'No disponible', 'Sin definir'];
-const AG = ['0–90 días', '91–180 días', '181–365 días', 'Más de 365 días'];
-const DUR = ['0–30 días', '31–90 días', '91–180 días', '181–365 días', 'Más de 365 días'];
+export const AG = ['0–90 días', '91–180 días', '181–365 días', 'Más de 365 días'];
+export const DUR = ['0–30 días', '31–90 días', '91–180 días', '181–365 días', 'Más de 365 días'];
 const DISC = ['Eléctrica', 'I&C', 'Mecánica', 'Civil', '(sin dato)'];
 const VIG = ['VIGENTE', 'EXPIRADA', 'Sin registro'];
 const EST = { ABIERTA: 'Abierta', CERRADA: 'Cerrada', 'SIN CLASIFICAR': 'Sin clasificar' };
@@ -194,14 +194,14 @@ function cierre(c, d, F, f) {
 }
 
 // Lo que cambió entre cortes: no depende de los filtros.
-const LISTAS = {
+export const LISTAS = {
   nuevas: ['Garantías nuevas', 'No estaban en la matriz del corte anterior', r => r.nueva, 'dias'],
   cerradas: ['Cerradas desde el corte anterior', 'Estaban abiertas en el corte anterior y ahora figuran cerradas', r => r.cerrada_desde_corte, 'duracion'],
   reabiertas: ['Reabiertas', 'Cerradas en el corte anterior y abiertas ahora', r => r.reabierta, 'dias'],
   bitacora: ['Abiertas con bitácora actualizada', 'La bitácora tiene entradas nuevas frente al corte anterior', r => r.bitacora_nueva, 'dias'],
   lentas: ['Cierres de más de un año', 'Garantías cerradas con más de 365 días entre apertura y cierre', r => r.estado === 'CERRADA' && r.duracion > 365, 'duracion'],
 };
-const COMP = [['Garantías registradas', 'n', 1, 1], ['Módulo 3', 'n_M3', 0, 1], ['Módulo 4', 'n_M4', 0, 1], ['Eléctrica', 'n_Eléctrica', 0, 1], ['I&C', 'n_I&C', 0, 1], ['Mecánica', 'n_Mecánica', 0, 1],
+export const COMP = [['Garantías registradas', 'n', 1, 1], ['Módulo 3', 'n_M3', 0, 1], ['Módulo 4', 'n_M4', 0, 1], ['Eléctrica', 'n_Eléctrica', 0, 1], ['I&C', 'n_I&C', 0, 1], ['Mecánica', 'n_Mecánica', 0, 1],
   ['Abiertas', 'abiertas', 1, -1], ['Abiertas M4', 'ab_M4', 0, -1], ['Abiertas eléctrica', 'ab_Eléctrica', 0, -1], ['Abiertas I&C', 'ab_I&C', 0, -1], ['Abiertas mecánica', 'ab_Mecánica', 0, -1],
   ['Abiertas con más de 180 días', 'ab_180', 0, -1], ['Abiertas con más de un año', 'ab_365', 0, -1], ['Abiertas nivel alto o crítico', 'alto', 0, -1], ['Proveedores con garantías abiertas', 'prov_abiertas', 0, -1],
   ['Cerradas', 'cerradas', 1, 1], ['% de cierre', 'pct_cierre', 1, 1, 'pp'], ['Sin clasificar', 'sin', 0, -1], ['Antigüedad media de abiertas', 'aging_medio', 1, -1, 'días'], ['Tiempo medio de cierre', 'dur_media', 0, -1, 'días'], ['Mediana de cierre', 'dur_mediana', 0, -1, 'días']];

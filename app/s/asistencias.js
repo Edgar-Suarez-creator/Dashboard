@@ -9,32 +9,32 @@ export const estilos = true;
 const T = 'asi', TC = 'asi-con', TB = 'asi-bit';
 // Código de color (muestras de `mu`): on negro = listo · acento naranja = atención o atraso · pend rayado = en trámite o programado ·
 // borde naranja hueco = programado que ya pasó · gris2, gris, resto y hueco = partes sin estado.
-const ETAPAS = ['Sin solicitud', 'Solicitud enviada', 'ODS creada · en trámites', 'Lista para ingresar', 'En ejecución', 'Ejecutada · falta cierre', 'Cerrada'];
+export const ETAPAS = ['Sin solicitud', 'Solicitud enviada', 'ODS creada · en trámites', 'Lista para ingresar', 'En ejecución', 'Ejecutada · falta cierre', 'Cerrada'];
 const ET_M = ['resto', 'gris', 'pend', 'pend', 'on', 'acento', 'on'];
 // Un solo agrupamiento de etapas para la tabla de estatus y para la gráfica por vendor.
-const GRUPOS = [['Por gestionar', [0, 1], 'gris'], ['En trámite', [2, 3], 'pend'], ['Ejecución y cierre', [4, 5, 6], 'on']];
-const SEM = { 2: ['Atender hoy', 'acento', 'Rojo en el control'], 3: ['Esta semana', 'pend', 'Amarillo en el control'], 4: ['Al día', 'on', 'Verde en el control'], 1: ['Cerrada', 'gris', 'Asistencia cerrada'] }, SEM_O = [2, 3, 4, 1];
-const semDe = s => SEM[s] || ['Sin semáforo', 'resto', ''];
-const DCAT = [['E', 'Ejecutado con informe', 'on'], ['X', 'Ejecutado sin informe', 'acento'], ['PV', 'Programado ya pasado sin registrar', 'borde'], ['P', 'Programado', 'pend'], ['S', 'Stand-by', 'gris2'], ['R', 'Reprogramado', 'gris'], ['C', 'Cancelado', 'resto']];
-const catDe = g => DCAT.find(x => x[0] === g) || [g, `Código ${g}`, 'gris'];
+export const GRUPOS = [['Por gestionar', [0, 1], 'gris'], ['En trámite', [2, 3], 'pend'], ['Ejecución y cierre', [4, 5, 6], 'on']];
+export const SEM = { 2: ['Atender hoy', 'acento', 'Rojo en el control'], 3: ['Esta semana', 'pend', 'Amarillo en el control'], 4: ['Al día', 'on', 'Verde en el control'], 1: ['Cerrada', 'gris', 'Asistencia cerrada'] }, SEM_O = [2, 3, 4, 1];
+export const semDe = s => SEM[s] || ['Sin semáforo', 'resto', ''];
+export const DCAT = [['E', 'Ejecutado con informe', 'on'], ['X', 'Ejecutado sin informe', 'acento'], ['PV', 'Programado ya pasado sin registrar', 'borde'], ['P', 'Programado', 'pend'], ['S', 'Stand-by', 'gris2'], ['R', 'Reprogramado', 'gris'], ['C', 'Cancelado', 'resto']];
+export const catDe = g => DCAT.find(x => x[0] === g) || [g, `Código ${g}`, 'gris'];
 const MES_S = [['E', 'Ejecutados', 'on'], ['P', 'Programados', 'pend'], ['S', 'Stand-by', 'gris2'], ['R', 'Reprogramados', 'gris'], ['C', 'Cancelados', 'resto']];
-const VIG = [['Vigente', 'on', 'Vigentes'], ['Vence en ≤30 días', 'pend', 'Vencen en 30 días o menos'], ['Vencida', 'acento', 'Vencidas'], ['Suspendida', 'gris2', 'Suspendidas'], ['Sin vigencia registrada', 'gris', 'Sin vigencia registrada']];
+export const VIG = [['Vigente', 'on', 'Vigentes'], ['Vence en ≤30 días', 'pend', 'Vencen en 30 días o menos'], ['Vencida', 'acento', 'Vencidas'], ['Suspendida', 'gris2', 'Suspendidas'], ['Sin vigencia registrada', 'gris', 'Sin vigencia registrada']];
 const vigDe = e => VIG.find(x => x[0] === e) || [e, 'resto', e];
 const FRENTES = [['Exteriores', 'Exteriores', a => a.fr === 'Exteriores'], ['Centauros', 'Estaciones', a => a.fr !== 'Exteriores']];
-const frente = fr => fr === 'Centauros' ? 'Estaciones' : fr;
-const esExt = FRENTES[0][2], listo = v => v === 'Sí' || v === 'N.A.';
+export const frente = fr => fr === 'Centauros' ? 'Estaciones' : fr;
+export const esExt = FRENTES[0][2], listo = v => v === 'Sí' || v === 'N.A.';
 const es = (v, x) => v != null && v !== '' && String(v) === String(x);
 const corta = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const pesos = n => `$ ${num(Math.round(n || 0))} COP`, corto = n => `$ ${millones(n || 0)}`;
 const dia = (n, d = 1) => n == null ? '—' : num(n, d);
-const lunes = d => masDias(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7));
+export const lunes = d => masDias(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7));
 const sigMes = m => +m.slice(5) === 12 ? `${+m.slice(0, 4) + 1}-01` : `${m.slice(0, 4)}-${String(+m.slice(5) + 1).padStart(2, '0')}`;
 const rotMes = (k, primero) => primero || k.slice(5, 7) === '01' ? mesCorto(k) : MESES[+k.slice(5, 7) - 1];
 const serie = (a, b, sig) => { const ks = []; for (let k = a; k <= b && ks.length < 400; k = sig(k)) ks.push(k); return ks; };
 const rango = (a, b) => a === b ? fechaCorta(a) : a.slice(0, 7) === b.slice(0, 7) ? `${+a.slice(8)}–${fechaCorta(b)}` : `${fechaCorta(a)} – ${fechaCorta(b)}`;
 // Días seguidos con la misma categoría, como un solo tramo.
 const tramos = cal => cal.reduce((ts, p) => { const u = ts[ts.length - 1]; if (u && u.g === p.g && masDias(u.fin, 1) === p.d) { u.fin = p.d; u.n++; } else ts.push({ ini: p.d, fin: p.d, g: p.g, n: 1 }); return ts; }, []);
-const rangos = ds => tramos([...ds].sort().map(d => ({ d, g: '' }))).map(t => rango(t.ini, t.fin)).join(', ');
+export const rangos = ds => tramos([...ds].sort().map(d => ({ d, g: '' }))).map(t => rango(t.ini, t.fin)).join(', ');
 const ver = (k, val) => `data-a="ver" data-k="${h(k)}" data-val="${h(val)}"`;
 const cruza = (fr, etapa = '', sem = '') => `data-a="cruce" data-fr="${h(fr)}" data-etapa="${h(etapa)}" data-sem="${h(sem)}"`;
 const leyenda = (pares, total) => pares.filter(([g]) => total[g]).map(([g, n, m]) => mu(m, `${n} ${dia(total[g])}`)).join('');
@@ -119,7 +119,7 @@ function def(c) {
 
 // Los contratos que corresponden a las asistencias filtradas: por frente, contrato marco y ODS; con cualquier filtro puesto,
 // además su ODS es la de alguna asistencia o (sin filtro de ODS) su vendor coincide en la primera palabra.
-function contratosDe(D, R, e) {
+export function contratosDe(D, R, e) {
   const f = e.f, activo = !!String(e.q || '').trim() || Object.values(f).some(Boolean);
   const ods = new Set(R.map(a => a.ods)), ven = new Set(R.map(a => String(a.ven || '').toUpperCase().split(' ')[0]));
   return D.contratos.filter(k => (!f.fr || k.fr === f.fr) && (!f.marco || k.marco === f.marco) && (!f.ods || k.ods === f.ods) && (!activo || ods.has(k.ods) || (!f.ods && ven.has(k.clave))));
@@ -186,7 +186,7 @@ const porFrente = filas => `<div class="rollo"><table class="tabla pf"><thead><t
 const partes = (de, fr) => [...FRENTES.map(x => de(x[2])), de(() => true)].map((v, i) => fr ? fr(v, i < 2 ? FRENTES[i][0] : '') : v);
 const notaLi = n => `<li${n.a ? ` ${abre(n.a.i)} ${boton}` : ''}><b>${h(fechaCorta(n.f))}</b><p><strong>${h(n.at)}</strong> · ${h(n.ven)} · ${h(n.ubic)}<small>${h(corta(n.t, 220))}</small></p></li>`;
 // Días programados desde hoy hasta dentro de 21 días, por fecha.
-function proximos(R, hoy) {
+export function proximos(R, hoy) {
   const fin = masDias(hoy, 21), m = new Map();
   R.forEach(a => a.cal.forEach(p => { if (p.cod === 'P' && p.d >= hoy && p.d <= fin) (m.get(p.d) || m.set(p.d, []).get(p.d)).push(a); }));
   return [...m.entries()].sort((p, q) => p[0].localeCompare(q[0]));

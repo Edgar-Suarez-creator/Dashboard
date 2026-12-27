@@ -1,0 +1,71 @@
+/* Ingreso, menú de la sesión y ventana de usuarios. Mismas fichas de color y tamaños de estilo.css. */
+
+/* --- Barra superior --- */
+.ses { position: relative; display: inline-flex; min-width: 0; }
+.ses-b { border-color: transparent; box-shadow: var(--sh); min-width: 0; }
+.ses-av { width: 28px; height: 28px; background: var(--ink); color: var(--card); font-size: 11px; }
+.ses-b.dentro { gap: 9px; padding: 0 10px 0 5px; }
+.ses-b .ses-t { display: grid; min-width: 0; line-height: 1.2; text-align: left; }
+.ses-b .ses-t b { font-size: var(--f1); max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.ses-b .ses-t small { font-size: 11px; font-weight: 500; color: var(--ink3); }
+.ses-b > .ico { width: 14px; height: 14px; color: var(--ink3); transition: transform .2s; }
+.ses-b[aria-expanded=true] > .ico { transform: rotate(180deg); }
+.ses-m { position: absolute; right: 0; top: calc(100% + 8px); z-index: 35; width: 300px; padding: 8px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--sh2); }
+.ses-m header { padding: 10px 10px 12px; }
+.ses-m header b, .ses-m header small { display: block; overflow-wrap: anywhere; }
+.ses-m header small { color: var(--ink3); }
+.ses-p { display: grid; gap: 8px; padding: 12px 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ses-p li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 9px; align-items: start; font-size: var(--f1); line-height: 1.4; }
+.ses-p li .ico { width: 14px; height: 14px; margin-top: 1px; stroke-width: 2.4; }
+.ses-p li.no { color: var(--ink3); }
+.ses-a { display: grid; gap: 2px; padding-top: 8px; }
+.ses-a button { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border-radius: 11px; font-weight: 600; }
+.ses-a button:hover { background: var(--track); }
+.ses-a .ico { width: 16px; height: 16px; color: var(--ink3); }
+
+/* --- Ventana de ingreso --- */
+#dlg.ficha-d.ses-d { width: min(440px, calc(100vw - 32px)); }
+#dlg.ses-d .fd-b { gap: 14px; }
+#dlg .clave { display: block; }
+#dlg .clave input { padding-right: 48px; }
+#dlg .clave .icb { width: 30px; height: 30px; right: 8px; top: 7px; }
+#dlg .nota { margin-top: 4px; }
+.ses-l { display: grid; gap: 6px; }
+.ses-l button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); }
+.ses-l button:hover { background: var(--sub); border-color: var(--line2); }
+.ses-l span:nth-child(2) { display: grid; min-width: 0; line-height: 1.35; }
+.ses-l small, .us-l small { color: var(--ink3); }
+.ses-l .ico { width: 16px; height: 16px; color: var(--ink3); }
+
+/* --- Usuarios --- */
+#dlg.ficha-d.us-d { width: min(760px, calc(100vw - 32px)); }
+#dlg.us-d .fd-c .btn { flex: none; }
+.us-l { display: grid; }
+.us-l li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.25fr) auto auto; gap: 8px 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.us-l li:first-child { border-top: 0; padding-top: 0; }
+.us-l li > div { display: grid; gap: 1px; min-width: 0; line-height: 1.35; }
+.us-l b, .us-l small { overflow-wrap: anywhere; }
+.us-l li.off .ses-av { background: var(--track); color: var(--ink3); }
+.us-l li.off b { color: var(--ink3); }
+#dlg .us-act { align-self: end; min-height: 44px; align-content: center; }
+#dlg .us-act .check { margin: 0; }
+#dlg .us-act .check input { width: 18px; }
+#dlg .us-fs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 14px; margin: 6px 0; padding: 10px 14px 12px; border: 1px solid var(--line2); border-radius: 14px; min-width: 0; }
+#dlg .us-fs[hidden] { display: none; }
+#dlg .us-fs legend { padding: 0 6px; margin-left: -6px; font-size: var(--f1); color: var(--ink3); }
+#dlg .us-fs .check { margin: 0; min-height: 32px; }
+
+@media (max-width: 640px) {
+  .ses-b .ses-t b { max-width: 96px; }
+  .ses-m { position: fixed; top: 58px; right: 12px; left: 12px; width: auto; }
+  .us-l li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .us-l li > .avatar { grid-area: 1 / 1; }
+  .us-l li > div:nth-of-type(1) { grid-area: 1 / 2; }
+  .us-l li > .ins { grid-area: 1 / 3; }
+  .us-l li > div:nth-of-type(2) { grid-area: 2 / 2; }
+  .us-l li > .btn { grid-area: 2 / 3; align-self: start; }
+}
+@media (max-width: 440px) {
+  .tope-a .asis-b span, .tope-a .ses-b .ses-t small { white-space: nowrap; }
+  #dlg .us-fs { grid-template-columns: minmax(0, 1fr); }
+}

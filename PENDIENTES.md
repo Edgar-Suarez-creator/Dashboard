@@ -6,6 +6,26 @@ Estado al 27 de diciembre de 2026, rama `rediseno-estetica`. Nada de esto está 
 
 **Cómo verla:** desde la raíz del repositorio, `python -m http.server 8791` y abrir `http://localhost:8791/nuevo.html`.
 
+## 0. En qué quedó el 27 dic: ingreso, carga de datos y asistente
+
+Pedido: subir los datos en las pestañas, ingreso con distintos roles, y un asistente que responda de toda la plataforma y se mueva por ella. Todo está en esta rama, en el computador; **no se ha subido a GitHub ni se ha tocado la base real**.
+
+**Construido**
+- Ingreso con roles (administrador, editor, encargado, consulta), pantalla «Usuarios» y la misma sesión en Schedule: `app/sesion.js`, `app/usuarios.js`. Prueba: `python app/prueba_sesion.py`.
+- «Subir datos» por pestaña: `app/cargas.js`, `app/cargas_fuentes.js`. Prueba: `python app/prueba_cargas.py`. Si cambia un patrón o la regla de fecha en `dashboard_pipeline`, hay que cambiarla también en `cargas_fuentes.js`.
+- Base y recogida de archivos: `app/servidor/` (SQL, rutina, prueba y `LEEME.md` con los pasos).
+- Asistente nuevo: `app/asis/` (motor, lenguaje y un módulo por tablero), conectado en `app/app.js`. Prueba: `python app/prueba_asistente.py`.
+- Para verlo sin tocar la base: `nuevo.html?sim=1`.
+
+**Falta, en este orden**
+- [ ] Cerrar el motor del asistente y correr todas las pruebas juntas (ingreso, carga, asistente y los 16 tableros).
+- [ ] Pasar el examen independiente de 360 preguntas (`_local/correr_examen.py`, carpeta que git ignora porque lleva nombres), corregir lo que falle y repetirlo.
+- [ ] Revisar por qué la portada dice 86,5 / 86,3 % en Estaciones y 6 entradas en Panorama, y sus tableros dan 88,4 / 88,2 % y 7.
+- [ ] Documentar lo nuevo en `app/GUIA.md`.
+- [ ] De Edgar: correr el SQL en Supabase, activar la rutina y hacer una primera carga real (pasos en `app/servidor/LEEME.md`). No correrlo antes de la revisión final.
+- [ ] Decidir si se protege `run.py` contra nombres con fecha imposible: hoy uno solo, puesto en el buzón, detiene la actualización de todos los tableros.
+- [ ] Publicar: solo cuando Edgar lo pida.
+
 ## 1. Estado de cada tablero
 
 Los 16 tableros están construidos. La prueba (`app\prueba.ps1`, o `node app/prueba.mjs` donde haya Node) pinta cada pantalla con los datos reales y recorre pestañas, filtros y fichas: **16 tableros · 0 avisos**. Además se abrieron en pantalla todas las pestañas en claro y la primera de cada tablero en oscuro, a 1.280 px (portátil), y se corrigió lo que se veía mal. El 27 de diciembre se revisaron también a 813 px (ventana angosta) y a 390 px (teléfono): todas las pestañas y sus ventanas de detalle.

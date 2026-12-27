@@ -8,16 +8,16 @@ import { cifra, tarjeta, nada, pestanas, selector, datos, texto, ficha as ventan
 export const estilos = true;
 const T = 'inv', TM = 'inv-mov', SIN = '(sin dato)', GRP1 = "TRONCALES Y PAD'S";
 const MESL = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const ALM = { PROYECTOS: 'Proyectos', 'SOBRANTE PROYECT': 'Sobrante proyecto', 'Otros equi Activ': 'Otros equipos / activos' };
-const C1 = { CLUSTER: 'Clúster', 'ESTACION CENTAUROS - EP1': 'Estación Centauros · EP1', [GRP1]: 'Troncales y PAD', "PAD'S DE INYECCION": 'PAD de inyección', 'TRONCALES MECANICAS': 'Troncales mecánicas', 'TRONCALES ELECTRICAS': 'Troncales eléctricas' };
-const UMB = { M: 'metros', UN: 'unidades', KIT: 'kits', TF: 'tramos', SK: 'skids', JT: 'juegos', SET: 'sets' };
-const ORIGEN = { J: 'tabla J. Lozano', B: 'buzón' };
-const MOV = {
+export const ALM = { PROYECTOS: 'Proyectos', 'SOBRANTE PROYECT': 'Sobrante proyecto', 'Otros equi Activ': 'Otros equipos / activos' };
+export const C1 = { CLUSTER: 'Clúster', 'ESTACION CENTAUROS - EP1': 'Estación Centauros · EP1', [GRP1]: 'Troncales y PAD', "PAD'S DE INYECCION": 'PAD de inyección', 'TRONCALES MECANICAS': 'Troncales mecánicas', 'TRONCALES ELECTRICAS': 'Troncales eléctricas' };
+export const UMB = { M: 'metros', UN: 'unidades', KIT: 'kits', TF: 'tramos', SK: 'skids', JT: 'juegos', SET: 'sets' };
+export const ORIGEN = { J: 'tabla J. Lozano', B: 'buzón' };
+export const MOV = {
   nuevo: ['Entraron', 'mas', 'Valor y cantidad anteriores en cero'], salio: ['Salieron', 'x', 'Valor y cantidad actuales en cero'],
   sube: ['Subieron de valor', 'arriba', 'Valor actual mayor que el anterior'], baja: ['Bajaron de valor', 'abajo', 'Valor actual menor que el anterior'], otro: ['Otro cambio', 'reinicio', 'Cambió sin entrar, salir, subir ni bajar de valor'],
 };
-const modN = m => `Módulo ${String(m).replace(/^M/, '')}`, almN = a => ALM[a] || a || SIN, c1N = x => C1[x] || x, umbN = u => UMB[u] || u;
-const esSobrante = a => String(a || '').toUpperCase().startsWith('SOBRANTE');
+export const modN = m => `Módulo ${String(m).replace(/^M/, '')}`, almN = a => ALM[a] || a || SIN, c1N = x => C1[x] || x, umbN = u => UMB[u] || u;
+export const esSobrante = a => String(a || '').toUpperCase().startsWith('SOBRANTE');
 const items_ = n => plural(n, 'ítem', 'ítems');
 const v = r => r.valor;
 // Pesos: completos, en corto con el completo al pasar el cursor, y con signo.
@@ -26,7 +26,7 @@ const corto = (n, d = 1) => `<span data-tip="${pesos(n)}">${millones(n || 0, d)}
 const conSigno = (n, f = millones) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${f(Math.abs(n))}`;
 const variacion = (dif, base) => base && Math.abs(dif / base) >= .0005 ? ` (${conSigno(100 * dif / base, y => num(y, 1))} %)` : '';
 // «20 de diciembre de 2026» → 20 dic 2026
-const fechaDe = s => { const m = String(s || '').match(/(\d{1,2}) de (\w+) de (\d{4})/), i = m ? MESL.findIndex(x => x.toLowerCase() === m[2].toLowerCase()) : -1; return i < 0 ? String(s || '') : fechaCorta(`${m[3]}-${String(i + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`); };
+export const fechaDe = s => { const m = String(s || '').match(/(\d{1,2}) de (\w+) de (\d{4})/), i = m ? MESL.findIndex(x => x.toLowerCase() === m[2].toLowerCase()) : -1; return i < 0 ? String(s || '') : fechaCorta(`${m[3]}-${String(i + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`); };
 const diaMes = iso => `${+iso.slice(8, 10)} ${MESES[+iso.slice(5, 7) - 1]}`;
 const diam = r => r.diam && r.diam !== '0' ? r.diam : '';
 
@@ -123,7 +123,7 @@ function topDe(F, f, met, { k, de, titulo, icono, tope, cosas }) {
 }
 
 // Curva de concentración: ítems de mayor a menor valor frente al valor acumulado. Marca dónde se alcanza el 80 %.
-function pareto(x, total) {
+export function pareto(x, total) {
   const n = x.length; let ac = 0;
   const cum = x.map(r => (ac += r.valor) / (total || 1)), k80 = n && total ? (cum.findIndex(p => p >= .8) + 1 || n) : 0;
   if (!k80) return { k80: 0, v80: 0, html: nada() };
@@ -230,7 +230,7 @@ function evolucion(c) {
 }
 
 // --- Cambios frente al corte anterior: no dependen de los filtros del inventario ----------------
-const COMP = [['Total de ítems', 'n', 1], ['Módulo 3', 'n_m3'], ['Módulo 4', 'n_m4'], ['Módulo 5', 'n_m5'], ['Valor total (COP)', 'valor_total', 1, 1], ['Valor del módulo 3', 'valor_m3', 0, 1], ['Valor del módulo 4', 'valor_m4', 0, 1], ['Valor del módulo 5', 'valor_m5', 0, 1], ['Cantidad total', 'cant_total', 1]];
+export const COMP = [['Total de ítems', 'n', 1], ['Módulo 3', 'n_m3'], ['Módulo 4', 'n_m4'], ['Módulo 5', 'n_m5'], ['Valor total (COP)', 'valor_total', 1, 1], ['Valor del módulo 3', 'valor_m3', 0, 1], ['Valor del módulo 4', 'valor_m4', 0, 1], ['Valor del módulo 5', 'valor_m5', 0, 1], ['Cantidad total', 'cant_total', 1]];
 const DIMS = { clas1: 'Clasificación 1', clas2: 'Clasificación 2', sistema: 'Sistema', tipo: 'Tipo', almacen: 'Código de almacén', denom_alm: 'Almacén' };
 function defMov(c) {
   const D = c.D, igual = k => (m, x) => m[k] === x;

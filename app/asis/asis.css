@@ -1,0 +1,61 @@
+/* Respuestas del asistente. Las clases empiezan por as-. Solo variables de color, así sirve igual en claro y en oscuro. */
+/* Las respuestas no se encogen cuando la conversación crece: solo se desplaza el panel. */
+#msgs > * { flex: none; }
+#msgs .bot.resp:has(.as-r) { max-width: 100%; overflow: visible; }
+#msgs .bot.resp > .as-r { width: 100%; }
+.as-r { display: flex; flex-direction: column; gap: 8px; font-size: var(--f2); line-height: 1.5; color: var(--ink2); min-width: 0; }
+.as-r p { margin: 0; overflow-wrap: anywhere; }
+.as-r b { font-weight: 600; color: var(--ink); }
+.as-d { font-size: var(--f3); line-height: 1.45; color: var(--ink); font-weight: 500; }
+.as-g { font-size: var(--f1); font-weight: 600; color: var(--ink3); margin-top: 4px !important; }
+.as-r .ico, .as-r svg { width: 14px; height: 14px; flex: none; }
+
+/* Cómo se entendió la pregunta, y lo que no se entendió */
+.as-ent, .as-no { display: flex; gap: 6px; align-items: flex-start; font-size: var(--f1); color: var(--ink3); }
+.as-ent svg, .as-no svg { margin-top: 2px; }
+.as-no { color: var(--ink); background: var(--sub); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+
+/* Listas */
+.as-l { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.as-l li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.as-l li:first-child { border-top: 0; }
+.as-l li b { grid-column: 1; overflow-wrap: anywhere; }
+.as-l li em { grid-column: 2; font-style: normal; font-weight: 500; color: var(--ink2); text-align: right; }
+.as-l li small { grid-column: 1; font-size: var(--f1); color: var(--ink3); overflow-wrap: anywhere; }
+.as-l li .as-b { grid-column: 2; grid-row: 1 / span 2; }
+
+/* Tablas cortas */
+.as-tw, .as-r .rollo { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; max-height: 420px; }
+.as-t { width: 100%; border-collapse: collapse; font-size: var(--f1); line-height: 1.4; }
+.as-t th, .as-t td { padding: 6px 8px; text-align: left; vertical-align: top; border: 0; border-top: 1px solid var(--line); height: auto; white-space: normal; min-width: 64px; }
+.as-t th { position: sticky; top: 0; background: var(--sub); color: var(--ink3); font-weight: 500; border-top: 0; }
+.as-t td b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-width: 110px; }
+.as-t .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.as-t tr.clic { cursor: pointer; }
+.as-t tr.clic:hover td { background: var(--sub); }
+.as-t tr.clic:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+.as-t tr[hidden] { display: none; }
+.as-barra { display: block; height: 6px; min-width: 3px; margin-top: 6px; border-radius: 3px; background: var(--acc); }
+
+/* Ficha corta */
+.as-dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.as-dl > div { min-width: 0; }
+.as-dl .largo { grid-column: 1 / -1; }
+.as-dl dt { font-size: var(--f1); color: var(--ink3); }
+.as-dl dd { margin: 0; color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+
+/* Botones */
+.as-b, .as-q, button.as-mas { font: inherit; font-size: var(--f1); font-weight: 500; cursor: pointer; border-radius: 8px; border: 1px solid var(--line2); background: var(--card); color: var(--ink); min-height: 30px; padding: 4px 10px; text-align: left; }
+.as-b { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.as-b.chico { min-height: 28px; padding: 2px 8px; }
+.as-b:hover, .as-q:hover, button.as-mas:hover { background: var(--sub); border-color: var(--ink3); }
+.as-b:focus-visible, .as-q:focus-visible, button.as-mas:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+button.as-mas { align-self: flex-start; }
+p.as-mas { font-size: var(--f1); color: var(--ink3); }
+.as-sug { display: flex; flex-wrap: wrap; gap: 6px; }
+.as-q { color: var(--ink2); }
+.as-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: var(--f1); color: var(--ink3); border-top: 1px solid var(--line); padding-top: 8px; }
+
+@media (max-width: 860px) {
+  .as-b, .as-q, button.as-mas { min-height: 40px; }
+}
