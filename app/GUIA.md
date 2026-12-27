@@ -91,6 +91,10 @@ powershell -ExecutionPolicy Bypass -File app\prueba.ps1 -Foto C:\ruta\foto.png -
 
 **Ver una pantalla concreta.** La dirección admite dos parámetros solo para probar: `?tema=dark` (o `light`) abre en ese tema sin cambiar la preferencia guardada, y `?e=clave:valor,clave:valor` fija el estado propio del tablero al abrir (por ejemplo `nuevo.html?e=tab:cierre#garantias`).
 
+**Botones y descargas.** `python app/prueba_acciones.py [ruta,…]` (necesita `pip install websockets`) pulsa los botones propios de cada tablero y guarda los CSV y Excel. Una acción nueva de Schedule que escriba, pida clave o borre se añade a la lista `NO` de ese archivo **antes** de correrlo.
+
+**Pantalla angosta** (`app/apilar.js`, sección 31 de `estilo.css`). El armazón mide después de pintar; un módulo no tiene que hacer nada. Una tabla que no cabe recibe `prieta` y, si sigue sin caber, `apila` (cada fila, una ficha; el nombre de cada dato sale del encabezado). Las `.gmx` se desplazan. `sola`: tarjeta única en su fila. `monta`: rótulo de eje oculto por falta de sitio. `corto` en `secciones.js`: nombre para el menú inferior. La columna de rótulos de `gantt()` mide 220 px, y 132 px en teléfono. Revisar siempre a 1.280, 813 y 390 px.
+
 **Anchos.** La app se diseña para caber sin desplazamiento lateral a **1.280 px** (portátil) y a 1.440 px. Con la app abierta, desde la consola del navegador:
 
 ```

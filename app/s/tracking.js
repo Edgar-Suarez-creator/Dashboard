@@ -486,7 +486,7 @@ export const acciones = {
   odbest: (d, c) => { c.e.tab = 'odb'; c.e.alc = 'todas'; c.tabla(TO, e => ({ f: { ...e.f, est: d.est } }), true); },
   csv: (d, c) => {
     const filas = calc(c).x;
-    descargarCSV(`tracking_${c.D.hoy}`, [['Módulo', r => r.m], ['Subproyecto', r => r.sp], ['Especialidad', r => r.es], ['Tipo de equipo', r => r.eq], ['MR', r => r.mr], ['TAG', r => r.tag], ['Tipo de material', r => r.ti], ['Descripción', r => r.de], ['Cantidad', r => r.q], ['Unidad', r => r.u],
+    descargarCSV(`tracking_${c.D.corte}`, [['Módulo', r => r.m], ['Subproyecto', r => r.sp], ['Especialidad', r => r.es], ['Tipo de equipo', r => r.eq], ['MR', r => r.mr], ['TAG', r => r.tag], ['Tipo de material', r => r.ti], ['Descripción', r => r.de], ['Cantidad', r => r.q], ['Unidad', r => r.u],
       ['Etapa', r => r.et], ['ODB', r => r.odb], ['Proveedor', r => r.pv], ['Entrega ODB', r => r.foc], ['Requerida', r => r.fre], ['Llegada real/proyectada', r => r.eta], ['Recibido SAP', r => r.fsap], ['Estado llegada', r => r.ll], ['Desviación días', r => r.dv]], filas);
     c.aviso(plural(filas.length, 'línea exportada', 'líneas exportadas'));
   },

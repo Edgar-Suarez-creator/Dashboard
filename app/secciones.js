@@ -2,7 +2,7 @@
 // Cada tablero es un módulo de `s/` (ver GUIA.md) y sabe de qué archivo publicado lee sus datos.
 export const SECCIONES = [
   { clave: 'inicio', nombre: 'Inicio', icono: 'resumen', tableros: [{ clave: 'inicio', nombre: 'Inicio' }] },
-  { clave: 'ruta', nombre: 'Ruta al arranque', icono: 'ruta', tableros: [{ clave: 'ruta', nombre: 'Ruta al arranque', href: 'Ruta_Arranque/Ejecutable/Dashboard_Ruta_Arranque.html' }] },
+  { clave: 'ruta', nombre: 'Ruta al arranque', corto: 'Ruta', icono: 'ruta', tableros: [{ clave: 'ruta', nombre: 'Ruta al arranque', href: 'Ruta_Arranque/Ejecutable/Dashboard_Ruta_Arranque.html' }] },
   { clave: 'planeacion', nombre: 'Planeación', icono: 'calendario', tableros: [
     { clave: 'taladro', nombre: 'Taladros', href: 'Timeline_Taladro/Ejecutable/Timeline_Taladro_Q3Q4_2026.html' },
     { clave: 'panorama', nombre: 'Panorama 3 meses', href: 'Panorama_3_Meses/Ejecutable/Panorama_3_Meses.html' },

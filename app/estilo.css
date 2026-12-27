@@ -1326,3 +1326,108 @@ body #ask-modal .ask-kv { grid-template-columns: repeat(auto-fill, minmax(170px,
 
 /* En portátil, el pie de una cifra con un solo texto pasa a dos renglones en vez de recortarse. */
 @container vista (max-width: 1100px) { .kpi .pie > span:only-child { white-space: normal; overflow: visible; } }
+
+/* 31. Pantalla angosta --------------------------------------------------------
+   Las clases .prieta y .apila las pone apilar.js solo en la tabla que no cabe en su caja. */
+.tabla.prieta { font-size: var(--f1); }
+.tabla.prieta th, .tabla.prieta td { padding-inline: 4px; }
+.tabla.prieta tr > :first-child { padding-left: 0; }
+.tabla.prieta tr > :last-child { padding-right: 0; }
+.tabla.apila { display: block; min-width: 0 !important; }
+.apila > thead, .apila > tbody, .apila > tfoot { display: block; }
+.apila > thead > tr { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; }
+.apila > thead > tr:not(:has(.ord)) { display: none; }
+.tabla.apila > thead th { padding: 0 !important; min-width: 0 !important; width: auto !important; }
+.apila > thead th:not(:has(.ord)) { display: none; }
+.apila > thead .ord { height: 28px; padding: 0 10px; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--line2); }
+.tabla.apila > thead th.n .ord { flex-direction: row; text-align: left; }
+.apila > thead .ord .ico { display: none; }
+.apila > thead .ord.on { background: var(--ink); color: var(--card); box-shadow: none; }
+.apila > thead .ord.on .ico { display: block; color: inherit; }
+.apila > :is(tbody, tfoot) > tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px 18px; padding: 16px 0; border-top: 1px solid var(--line); }
+.apila > :is(tbody, tfoot) > tr > * { display: block; width: auto !important; min-width: 0 !important; max-width: none !important; padding: 0 !important; border: 0 !important; text-align: left !important; white-space: normal !important; overflow-wrap: anywhere; position: static !important; background: none !important; }
+.apila > :is(tbody, tfoot) > tr > [data-t]::before { content: attr(data-t); display: block; margin-bottom: 2px; font-size: var(--f1); font-weight: 500; line-height: 1.3; color: var(--ink3); }
+.apila > :is(tbody, tfoot) > tr > .ap-t { order: -1; grid-column: 1 / -1; font-weight: 600; }
+.apila > :is(tbody, tfoot) > tr > .ap-t::before { display: none; }
+.apila > :is(tbody, tfoot) > tr > .ap-l { grid-column: 1 / -1; }
+.apila > :is(tbody, tfoot) > tr > .ap-v { display: none; }
+.apila td :is(.ins, .rt-c) { max-width: 100%; height: auto; min-height: 24px; padding-block: 3px; white-space: normal; }
+.tabla.apila td ul { min-width: 0; }
+.tabla.apila td ul > li { margin-inline: 0; padding-inline: 0; }
+.apila td .dato.fte, .apila td .fichas { justify-content: flex-start; }
+.tg.apila tbody tr.clic:hover, .tg.apila tbody tr.sel { background: var(--sub); box-shadow: -10px 0 0 var(--sub), 10px 0 0 var(--sub); }
+.tabla.apila td.n small.bl, .tabla.apila td small.bl { white-space: normal; }
+@container vista (max-width: 520px) { .apila > :is(tbody, tfoot) > tr { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { #dlg .apila > :is(tbody, tfoot) > tr { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Matriz: al desplazarla, la primera columna queda a la vista. */
+@container vista (max-width: 940px) {
+  .rollo > .gmx tr > th:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); }
+  .rollo > .gmx thead:has(tr:first-child > th[rowspan]) tr:nth-child(2) > th { position: static; }
+  .bento > .card.sola { grid-column: 1 / -1; }
+  .card.barra-f { position: static; }
+  #vista .card { scroll-margin-top: 12px; }
+  .tabs { scrollbar-width: none; }
+  .tabs:not(.sub) button { padding: 0 9px; gap: 6px; font-size: var(--f1); }
+  .card.c4:not(.sola) :is(.gb-eje, .gp-eje) span:not(:first-child, :last-child) { display: none; }
+}
+
+/* Menú inferior: una sola fila en tableta y en el panel; dos filas de cuatro en el teléfono. */
+@media (max-width: 860px) {
+  .lado { width: min(720px, calc(100vw - 24px)); }
+  .lado nav { grid-template-columns: repeat(8, minmax(0, 1fr)); overflow: hidden; }
+  .lado nav button { height: 48px; }
+  .lado nav [data-c] { font-size: 0; }
+  .lado nav [data-c]::before { content: attr(data-c); font-size: 11px; }
+}
+@media (max-width: 640px) {
+  .lado nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lado nav button { height: 44px; border-radius: 14px; }
+  #vista { padding-bottom: 128px; }
+}
+
+/* En una ventana, una insignia larga parte en dos renglones en vez de salirse. */
+.fd-d dd .ins { max-width: 100%; height: auto; min-height: 24px; padding-block: 3px; white-space: normal; }
+/* Matriz: sobre un fondo de tono medio, el dato pequeño se lee con el color de la celda. */
+.gmx td small { color: inherit !important; opacity: .74; }
+.gmx td.cero small { opacity: 1; }
+
+/* Teléfono --------------------------------------------------------------------- */
+.monta { visibility: hidden; }
+.apila td :is(small, span, b, .mu) { white-space: normal !important; }
+@container vista (max-width: 640px) {
+  #vista .eti { white-space: normal; overflow-wrap: anywhere; }
+  select.tf, select.loc { min-width: 0; max-width: 100%; }
+  .cab-c > .eti:not(:has(svg, button, .ins, i)) { display: block; }
+  .gb-e { max-width: 124px !important; flex-wrap: wrap; gap: 0 6px; }
+  .gb-e b { white-space: normal !important; overflow-wrap: anywhere; }
+  .tabla:is(.comp, .dz-comp) th { white-space: normal; }
+  .kpi .pie span { white-space: normal; overflow: visible; }
+  .gg-r { width: calc(132px + var(--ancho)); }
+  .gg-f { grid-template-columns: 132px var(--ancho); }
+  .gg-l { left: 132px; }
+  .gg-e { padding-right: 8px; }
+  .gg-e.n1 { padding-left: 8px; } .gg-e.n2 { padding-left: 14px; } .gg-e.n3 { padding-left: 20px; }
+}
+/* Dos cifras por fila: una sola columna obligaba a recorrer varias pantallas antes de llegar a la tabla. */
+@container vista (max-width: 520px) {
+  .mosaico, .mosaico.cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .mosaico > :is(.dos-c, .ancho, .c12, .c8), .mosaico > .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .card:not(.kpi) .ga:has(> :nth-child(4):last-child) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; justify-items: center; }
+  .card.kpi { padding: 16px 14px; }
+  .kpi .m { margin: 10px 0 14px; font-size: 20px; }
+  .kpi .m b { white-space: nowrap; }
+  .mosaico > .sola { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  #dlg :is(.mu, .eti, .ins) { white-space: normal; }
+  #dlg .ins { max-width: 100%; height: auto; min-height: 24px; padding-block: 3px; }
+  #dlg.ficha-d, #dlg.ficha-d.ancha { width: calc(100vw - 16px); }
+  .fd-c { flex-wrap: wrap; padding: 18px 56px 14px 18px; position: relative; }
+  .fd-c > div:first-child { flex: 1 1 100%; }
+  .fd-c > [data-a=cerrar] { position: absolute; top: 12px; right: 12px; margin: 0; }
+  .fd-g h3 { flex-wrap: wrap; }
+  #dlg .gb-e { max-width: 132px !important; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .fd-b { padding: 16px 18px 22px; overflow-x: hidden; }
+  .fd-d { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}

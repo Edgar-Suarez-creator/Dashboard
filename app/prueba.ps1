@@ -19,7 +19,11 @@ try {
     if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
     if (Test-Path $Foto) { Write-Output "Imagen: $Foto" } else { Write-Output 'No se genero la imagen'; exit 1 }
   } else {
-    $dom = & $edge --headless=new --disable-gpu --no-first-run "--user-data-dir=$perfil" --virtual-time-budget=40000 --dump-dom "$base/app/prueba.html?clave=$Claves" 2>$null | Out-String
+    # Edge a veces entrega la pagina antes de que termine la prueba (texto "Probando"): se repite hasta tres veces.
+    for ($vez = 0; $vez -lt 3; $vez++) {
+      $dom = & $edge --headless=new --disable-gpu --no-first-run --disable-extensions "--user-data-dir=$perfil" --virtual-time-budget=40000 --dump-dom "$base/app/prueba.html?clave=$Claves" 2>$null | Out-String
+      if ($dom -match 'FIN . \d+ tableros') { break }
+    }
     $m = [regex]::Match($dom, '(?s)<pre id="out">(.*?)</pre>')
     if (-not $m.Success) { Write-Output 'La prueba no devolvio resultado (esta el servidor encendido?)'; exit 2 }
     $t = [System.Net.WebUtility]::HtmlDecode($m.Groups[1].Value)

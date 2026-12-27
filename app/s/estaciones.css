@@ -109,6 +109,7 @@
 .s-estaciones .gg-t .gru .res strong.mal { color: var(--acc-t); }
 .s-estaciones .gg-t .gru .res:hover { text-decoration: underline; text-underline-offset: 3px; }
 @container vista (max-width: 760px) { .s-estaciones .gg { --eti: 210px; } }
+@container vista (max-width: 520px) { .s-estaciones .gg { --eti: 168px; } .s-estaciones .est-op { flex-wrap: wrap; } .s-estaciones .est-op .chip { white-space: nowrap; } }
 
 /* Ficha: subactividades con su avance. Todo cuelga de .est-f para no tocar las fichas de otros tableros */
 #dlg .est-f { display: contents; }

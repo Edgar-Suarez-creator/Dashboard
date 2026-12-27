@@ -5,6 +5,7 @@ import { activarTips } from './graficos.js';
 import { portada, texto, constante, json } from './datos.js';
 import { SECCIONES, tableroDe, porHref } from './secciones.js';
 import { fechaCorta } from './comun.js';
+import { apilar, vigilarAncho } from './apilar.js';
 
 function guardado(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
@@ -72,7 +73,7 @@ function pintarApp() {
   $('#raiz').innerHTML = `<div class="app${S.panel ? ' con-panel' : ''}${S.mini ? ' mini' : ''}">
     <aside class="lado">
       <div class="lado-c">${marca}<button class="icb" id="blado" data-a="lado">${ico('panel')}</button></div>
-      <nav aria-label="Secciones">${SECCIONES.map(s => `<button data-a="ir" data-s="${s.clave}">${ico(s.icono)}<span>${h(s.nombre)}</span></button>`).join('')}</nav>
+      <nav aria-label="Secciones">${SECCIONES.map(s => `<button data-a="ir" data-s="${s.clave}">${ico(s.icono)}<span${s.corto ? ` data-c="${h(s.corto)}"` : ''}>${h(s.nombre)}</span></button>`).join('')}</nav>
       <div class="cuenta" id="publicado" hidden></div>
     </aside>
     <div class="centro">
@@ -107,6 +108,7 @@ function pintarVista() {
   else if (!listo) { cuerpo = '<p class="cargando">Cargando…</p>'; preparar(S.tab); }
   else try { cuerpo = M.vista(c); } catch (e) { console.error(e); cuerpo = `<p class="cargando">No se pudo pintar esta pantalla · ${h(e.message)}</p>`; }
   el.innerHTML = cab + cuerpo;
+  apilar(el);
   const pub = $('#publicado');
   if (S.P && pub && pub.hidden) { pub.hidden = false; pub.innerHTML = `<span class="avatar bot">${ico('reloj')}</span><p><b>Publicado</b><small>${h(fechaCorta(S.P.publicado))}</small></p>`; }
   const sug = $('#sug');
@@ -174,6 +176,7 @@ function dialogo(html, clase = '') {
   d.innerHTML = html;
   if (!d.open) d.showModal();
   d.scrollTop = 0;
+  apilar(d);
 }
 // Una acción es del armazón o, si no, del tablero que está en pantalla (`acciones` del módulo).
 function accion(nombre, d, el) {
@@ -221,6 +224,7 @@ window.addEventListener('hashchange', () => { const [s, t] = deHash(); const rut
 
 pintarApp();
 activarTips();
+vigilarAncho();
 mover(...deHash());
 // Enlace directo a una pestaña interna: nuevo.html?e=tab:cierre,hor:12#garantias fija el estado propio del tablero al abrir.
 const inicial = new URLSearchParams(location.search).get('e');

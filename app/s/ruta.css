@@ -127,7 +127,7 @@
 }
 @container vista (max-width: 520px) {
   .s-ruta .rt-etapas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .s-ruta .mosaico.cinco { grid-template-columns: minmax(0, 1fr); }
+  .s-ruta .mosaico.cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* En portátil la matriz (15 columnas) aprieta sus celdas para caber sin desplazamiento lateral. */

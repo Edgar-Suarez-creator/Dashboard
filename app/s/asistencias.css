@@ -54,6 +54,10 @@
 .s-asistencias .pf td:last-child { font-weight: 600; }
 .s-asistencias .card.arriba { align-self: start; }
 
+/* Bitácora: el ancho es para la nota */
+@container vista (max-width: 940px) { .s-asistencias .tg td.as-a small.bl { white-space: normal !important; } }
+.s-asistencias .tg:not(.apila) td.as-a + td.ancha:last-child { width: 64%; }
+
 /* Checklist en la tabla y uso de días de un contrato */
 .s-asistencias .chk { display: inline-flex; gap: 3px; vertical-align: middle; }
 .s-asistencias .chk i { width: 9px; height: 9px; border-radius: 3px; background: var(--track); box-shadow: inset 0 0 0 1px var(--line2); }

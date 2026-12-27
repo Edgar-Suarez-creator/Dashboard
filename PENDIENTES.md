@@ -1,6 +1,6 @@
 # Pendientes del rediseño · ATIP CSE
 
-Estado al 26 de diciembre de 2026 (noche), rama `rediseno-estetica`. Nada de esto está en `main` ni en la página publicada.
+Estado al 27 de diciembre de 2026, rama `rediseno-estetica`. Nada de esto está en `main` ni en la página publicada.
 
 **Qué es:** una app nueva (`nuevo.html` + carpeta `app/`) que rehace los tableros con el diseño de Orinoco SRM. Lee los datos de las páginas que la actualización automática ya publica; no toca `index.html` ni los tableros actuales.
 
@@ -8,7 +8,7 @@ Estado al 26 de diciembre de 2026 (noche), rama `rediseno-estetica`. Nada de est
 
 ## 1. Estado de cada tablero
 
-Los 16 tableros están construidos. La prueba (`app\prueba.ps1`, o `node app/prueba.mjs` donde haya Node) pinta cada pantalla con los datos reales y recorre pestañas, filtros y fichas: **16 tableros · 0 avisos**. Además se abrieron en pantalla todas las pestañas en claro y la primera de cada tablero en oscuro, a 1.280 px (portátil), y se corrigió lo que se veía mal.
+Los 16 tableros están construidos. La prueba (`app\prueba.ps1`, o `node app/prueba.mjs` donde haya Node) pinta cada pantalla con los datos reales y recorre pestañas, filtros y fichas: **16 tableros · 0 avisos**. Además se abrieron en pantalla todas las pestañas en claro y la primera de cada tablero en oscuro, a 1.280 px (portátil), y se corrigió lo que se veía mal. El 27 de diciembre se revisaron también a 813 px (ventana angosta) y a 390 px (teléfono): todas las pestañas y sus ventanas de detalle.
 
 | Sección | Tablero | Módulo (`app/s/`) | Estado |
 |---|---|---|---|
@@ -34,12 +34,31 @@ Los 16 tableros están construidos. La prueba (`app\prueba.ps1`, o `node app/pru
 ## 2. Lo que falta
 
 - [ ] **Schedule contra la base real.** Se probó solo con los datos incluidos en la página (`?sinbase=1`) y con escrituras simuladas en memoria (`?sim=1`). No se hizo ninguna petición a la base: ni lectura, ni validación de clave, ni escritura. El código de escritura se comparó línea por línea con el de la página actual (los 12 puntos que escriben mandan el mismo tipo, texto y datos; el borrado, igual), pero eso no reemplaza una prueba real. Antes de usarlo: abrirlo sin parámetros con alguien del equipo, comprobar que lee los movimientos, entrar con una clave personal y hacer **un** cambio de prueba acordado (y borrarlo como administrador).
-- [ ] **Descarga real de los CSV y de los dos Excel.** El contenido de todos los CSV se comprobó capturándolo en el navegador (cabeceras, número de filas, separador, sin celdas rotas, respeta los filtros), pero no se guardó ningún archivo ni se abrió en Excel. Los dos Excel de Schedule (schedule completo y solicitud de vuelos) cargan una biblioteca de internet al pedirlos y no se generaron.
-- [ ] **Móvil (menos de 760 px).** Se revisó a 1.280 y 1.440 px. No se revisó en teléfono.
+- [x] **Descarga real de los CSV y de los dos Excel** (27 dic). Se guardaron y se abrieron los 21 CSV y los dos Excel de Schedule: columnas parejas, tildes bien, sin celdas rotas. El de vuelos se generó con cédulas y correos ficticios en memoria (105 viajes, igual que la pantalla). Se leyeron con un programa; no se abrieron en Excel.
+- [x] **Pantalla angosta y teléfono** (27 dic). Ver «Pantalla angosta» en la sección 4. Se revisó con Edge a ese ancho; no en un teléfono de verdad.
 - [ ] **Fuente Montserrat.** `nuevo.html` la pide a Google Fonts; si la red la bloquea, la app usa la fuente del sistema y sigue funcionando, pero se ve distinta. Para que no dependa de internet habría que guardar la fuente en el repositorio.
-- [ ] **Acciones propias en la prueba automática.** `prueba.html` / `prueba.mjs` no ejecutan las acciones de cada tablero (botones propios); se probaron a mano en pantalla.
+- [x] **Acciones propias en la prueba automática** (27 dic). `app/prueba_acciones.py` pulsa los botones de cada tablero y guarda las descargas: 16 tableros, 0 fallos. En Schedule no pulsa nada que edite, pida clave o borre.
+- [ ] **Avisar del dato inconsistente en la BD de dossieres.** 11 HC1 (CERT-011513 y siguientes, CUMA0013) tienen módulo M4 con subproyecto ECU17049_05, y 1 AC1 (CERT-009697, CASE0610) módulo M3 con subproyecto ECU21212_05. La app usa el módulo del registro; las gráficas «por subproyecto» los cuentan como la página actual. Se corrige en la fuente.
 
-Hecho en esta ronda (26 dic, noche): Schedule construido; Ruta, Panorama y Estaciones repasados contra su inventario; los 16 tableros vistos en pantalla; asistente probado con seis preguntas y su ventana de detalle; exportaciones CSV comprobadas; línea de tiempo común sin el margen de 8 px y con los rótulos de mes que no caben recortados a la inicial; eje de las curvas más fino (1.064 → tope 1.200); `num` con formateador en caché; contador de la barra de filtros con separador de miles; clases sin prefijo de Garantías (`.bit`) y de Estaciones corregidas; tablas que desbordaban (Facilidades HC1 y otras) ajustadas; nivel compacto para portátil.
+Hecho el 27 dic: versión angosta y de teléfono; cifras comparadas con los tableros actuales (abajo); el rótulo de módulo de Dossieres toma el módulo del registro; los CSV de Facilidades llevan `_facilidades` en el nombre (salían con el mismo de Exteriores); una fecha que en el origen es un texto («Equipo no instalado», en una garantía) se muestra tal cual y no como «NaN undefined» y el de Tracking, la fecha de corte; `prueba.ps1` repite la prueba si Edge cierra antes de tiempo.
+
+### Cifras frente a los tableros actuales (27 dic, mismos datos)
+
+Coinciden en todo: Ruta, Taladros, Panorama, Tracking, Garantías, Facilidades, Inventarios y Schedule (con los datos incluidos en la página). Las diferencias son errores ya corregidos (el número es el del PDF de errores):
+
+| Tablero | Actual | App nueva | Motivo |
+|---|---|---|---|
+| Inicio · actualizados hoy | 4 | 5 | Error 1. Los textos fijos de Organigrama (79 personas) y Schedule (84 personas, 6 hoteles) vienen de la portada actual; los tableros cuentan 83, y 87 y 8 |
+| Estaciones · vigentes | 390 | 396 | Error 16 |
+| Preservación · en bodega | 81 | 84 | Error 30: suma la bodega del aliado |
+| Asistencias · vigencia de ODS | 24 | 27 | Error 32: faltaban 3 suspendidas |
+| IDA · pozos | 54 | 66 | Error 42 |
+| IDA · dos porcentajes por estación | 30,6 y 13,8 | 30,7 y 13,9 | Redondeo |
+| QA · antigüedad de abiertas | 11/11/6/43/7 | 13/10/8/40/7 | Error 47: se cuenta a la fecha de corte |
+| QA · ciclo de CR y DDR | 13,2 y 20,4 días | 13,3 y 20,5 días | El actual suma etapas ya redondeadas |
+| Organigrama · por área | Estaciones 25, Exteriores 19, Transversal 13, Instrumentación 12 | 26, 22, 12 y 11 | Errores 52, 53 y 55. El total es 83 en los dos |
+
+Hecho el 26 dic (noche): Schedule construido; Ruta, Panorama y Estaciones repasados contra su inventario; los 16 tableros vistos en pantalla; asistente probado con seis preguntas y su ventana de detalle; exportaciones CSV comprobadas; línea de tiempo común sin el margen de 8 px y con los rótulos de mes que no caben recortados a la inicial; eje de las curvas más fino (1.064 → tope 1.200); `num` con formateador en caché; contador de la barra de filtros con separador de miles; clases sin prefijo de Garantías (`.bit`) y de Estaciones corregidas; tablas que desbordaban (Facilidades HC1 y otras) ajustadas; nivel compacto para portátil.
 
 ## 3. Decisiones que le tocan a usted
 
@@ -89,8 +108,8 @@ Según el informe de quien lo construyó, y comprobado a la vista en pantalla.
 - Los nombres se muestran como nombre propio; a la base se envían en mayúsculas, como en el actual.
 - No se reconstruyó: cargar un Excel propio y «Volver a la versión incluida», «Cargar cambios (.json)» y la copia local sin conexión.
 - Probado en simulación: cambio de turno de un día y de tres días. Los demás formularios (traslado, habitación nueva, renombrar hotel, asignar, quitar, persona nueva, movimiento de viaje, borrar movimientos) se revisaron leyendo el código contra el original, no enviándolos.
-- Sin ejecutar: sonido, notificaciones y los avisos programados; los dos Excel; leer una solicitud anterior; el .json de cambios; Ctrl+clic y Mayús+clic en la selección de casillas.
-- Detalles conocidos: el texto de DS, RS y S sobre el rayado se lee con esfuerzo; en Vuelos los nombres largos salen recortados con puntos suspensivos; queda en el código un estado inicial de prueba (`e=abre:…`) que solo actúa con `?sim=1` y se puede quitar.
+- Sin ejecutar: notificaciones y avisos programados a su hora; leer una solicitud anterior; Ctrl+clic y Mayús+clic en la selección de casillas.
+- Detalles conocidos: el texto de DS, RS y S sobre el rayado se lee con esfuerzo; en Vuelos los nombres largos salen recortados con puntos suspensivos (en teléfono van completos, en dos líneas); queda en el código un estado inicial de prueba (`e=abre:…`) que solo actúa con `?sim=1` y se puede quitar.
 
 **Garantías** · Resumen, Proveedores y equipos, Tiempo de cierre, Cambios del corte.
 - «Tiempo medio de cierre» muestra las cerradas de la más lenta a la más rápida (en el actual dañaba la tabla).
@@ -154,6 +173,12 @@ Según el informe de quien lo construyó, y comprobado a la vista en pantalla.
 
 **Toda la app, a ancho de portátil (hasta 1.400 px).** Menú más estrecho, letra base un punto menor, tablas con celdas más apretadas y encabezados en dos renglones, y el asistente abierto encima. Así las tablas caben sin desplazamiento lateral a 1.280 px.
 
+**Pantalla angosta (ventana de menos de unos 970 px, y teléfono).**
+- Una tabla que no cabe se aprieta; si aun así no cabe, cada fila pasa a ser una ficha con el nombre de cada dato, y los encabezados quedan arriba como botones de orden.
+- Las matrices (Dossieres, Facilidades, Tracking «Material por etapa», Asistencias «Estatus por frente y etapa», Garantías «Grupo y disciplina»), la ruta de taladros y la rejilla de una habitación conservan el desplazamiento lateral, con la primera columna fija donde aplica.
+- En teléfono: menú en dos filas, filtros plegados al abrir, dos cifras por fila, y los rótulos de eje que se montarían se ocultan (el dato sigue al tocar).
+- Una tarjeta que queda sola en su fila ocupa todo el ancho.
+
 ## 5. Lo que no se pudo sacar del código
 
 - Las reglas de semáforos, riesgos y alertas de Ruta al Arranque, Panorama, Tracking, Preservación y Asistencias llegan ya calculadas en los datos. La app las muestra; no puede recalcularlas.
@@ -166,6 +191,7 @@ Según el informe de quien lo construyó, y comprobado a la vista en pantalla.
 - `app/inventario/Errores_tableros_ATIP_CSE.pdf`: los 58 errores de los tableros actuales.
 - `app/secciones.js`: el menú y a qué página publicada corresponde cada tablero.
 - `app/estilo.css`, `app/tabla.js`, `app/graficos.js`, `app/util.js`: copiados de Orinoco SRM; `app/comun.js`: lo que se añadió.
+- `app/apilar.js`: lo que hace la app en pantalla angosta. `app/prueba_acciones.py`: la prueba de botones y descargas.
 - `app/prueba.html` + `app/prueba.ps1`: la prueba de los 16 tableros con Edge sin ventana (para equipos sin Node) y las capturas de una pantalla. `app/prueba_ancho.js`: revisión de anchos desde la consola.
 
 Defectos conocidos de las piezas comunes, sin corregir: `estilo.css` trae clases cortas sin prefijo (`.sig`, `.cab`, `.par`, `.cta`, `.der`) con las que un módulo puede chocar si usa el mismo nombre, y tres valores escritos a mano que vienen de Orinoco (`11px` en dos reglas y un color fijo en `.gg-t i.acento b`); `gantt()` no admite HTML propio en los textos; el armazón no guarda el estado propio de un tablero entre recargas (Estaciones y Schedule lo guardan por su cuenta).

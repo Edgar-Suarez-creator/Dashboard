@@ -5,8 +5,9 @@ import { h, ico, num, pct } from './util.js';
 // --- Texto y fechas --------------------------------------------------------------
 export const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 export const plural = (n, uno, varios) => `${num(n)} ${n === 1 ? uno : varios}`;
-export const fechaCorta = iso => iso ? `${+String(iso).slice(8, 10)} ${MESES[+String(iso).slice(5, 7) - 1]} ${String(iso).slice(0, 4)}` : '—';   // 23 dic 2026
-export const mesCorto = ym => ym ? `${MESES[+String(ym).slice(5, 7) - 1]} ${String(ym).slice(2, 4)}` : '—';                                        // dic 26
+const noFecha = x => String(x).replace(/[<>&"]/g, ' ').trim();   // un texto que no es fecha se muestra tal cual, no como «NaN undefined»
+export const fechaCorta = iso => iso && !/^\d{4}-\d\d-\d\d/.test(iso) ? noFecha(iso) : iso ? `${+String(iso).slice(8, 10)} ${MESES[+String(iso).slice(5, 7) - 1]} ${String(iso).slice(0, 4)}` : '—';   // 23 dic 2026
+export const mesCorto = ym => ym && !/^\d{4}-\d\d/.test(ym) ? noFecha(ym) : ym ? `${MESES[+String(ym).slice(5, 7) - 1]} ${String(ym).slice(2, 4)}` : '—';                                        // dic 26
 export const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 export const masDias = (iso, n) => new Date(Date.parse(iso) + n * 864e5).toISOString().slice(0, 10);
 export const millones = (n, d = 1) => n == null ? '—' : Math.abs(n) >= 1e9 ? `${num(n / 1e9, d)} mil M` : Math.abs(n) >= 1e6 ? `${num(n / 1e6, d)} M` : num(n);   // pesos, en corto

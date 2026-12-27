@@ -25,8 +25,8 @@ export function filtrar(ver, def, salvo = []) {
     && (!q || q.split(/\s+/).every(p => plano(def.busca ? def.busca(f) : '').includes(p))));
 }
 
-// Plegada, la barra de filtros ocupa una línea y muestra solo los filtros puestos. Es una preferencia de quien usa la pantalla.
-export const ui = { plegada: (() => { try { return localStorage.getItem('cse-filtros') === '1'; } catch (e) { return false; } })() };
+// Plegada, la barra de filtros ocupa una línea y muestra solo los filtros puestos. Es una preferencia de quien usa la pantalla; en un teléfono arranca plegada.
+export const ui = { plegada: (() => { try { const v = localStorage.getItem('cse-filtros'); return v ? v === '1' : innerWidth <= 640; } catch (e) { return false; } })() };
 const opsDe = (x, v) => v && x.nombre && !x.ops.some(o => String(o[0]) === String(v)) ? [[v, x.nombre(v)], ...x.ops] : x.ops;
 const textoDe = (x, v) => (opsDe(x, v).find(o => String(o[0]) === String(v)) || [0, v])[1];
 

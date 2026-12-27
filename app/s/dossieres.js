@@ -12,6 +12,8 @@ const frase = s => s ? String(s)[0].toUpperCase() + String(s).slice(1).toLowerCa
 const si = () => true;
 const PROY = { M3: 'ECU17049', M4: 'ECU21212', M5: 'ECU24091' }, SUBMOD = { ECU17049: 'M3', ECU21212: 'M4', ECU24091: 'M5' };
 const subLab = s => { const m = String(s || '').match(/^(ECU\d+)_\d+\s*-\s*(.*)$/); return m ? `${SUBMOD[m[1]] || m[1]} · ${m[2]}` : String(s || ''); };
+// En una fila manda el módulo del registro: hay certificados del Módulo 4 cuyo subproyecto trae el código del 3 en la base.
+const subDe = (s, mod) => { const t = subLab(s), m = t.match(/^M\d · (.*)$/); return m && mod ? `${mod} · ${m[1]}` : t; };
 const modLargo = m => `Módulo ${String(m).replace(/^M/, '')}`;
 const hcEnt = r => r.e_entrega === 'ENTREGADO', hcArr = r => r.e_arranque === 'ARRANCADO';
 const acCer = r => r.estatus === 'CERRADO', acArr = r => r.estado_arranque === 'ARRANCADO';
@@ -213,7 +215,7 @@ export function crear(cfg) {
     const html = await leer(tablero.href), D = constante(html, 'DATA'), P = constante(html, 'PREV'), hoy = D.today, H = D.hc1, A = D.ac1;
     H.forEach((r, i) => {
       const e = r.estatus_entrega_dossier;
-      r.i = i; r.subc = subLab(r.subproyecto); r.eta = r.etapa || '(sin etapa)'; r.resp = r.responsable || '(sin responsable)'; r.pl = r.pl || [];
+      r.i = i; r.subc = subDe(r.subproyecto, r.mod); r.eta = r.etapa || '(sin etapa)'; r.resp = r.responsable || '(sin responsable)'; r.pl = r.pl || [];
       r.dos = !e || e === 'PENDIENTE' || e === 'EN PROCESO' ? 'PENDIENTE' : e;
       NUMS.forEach(k => { r[k] = +r[k] || 0; });
       r.dsin = hcArr(r) && dosPen(r) && esF(r.f_arranque) ? diasEntre(r.f_arranque, hoy) : null;   // días sin enviar el dossier desde el arranque
@@ -221,7 +223,7 @@ export function crear(cfg) {
       r._qd = [r.id_hc1, r.sistema, r.subproyecto, r.responsable, r.ruta_ecosearch, r.rspa].join(' ');
     });
     A.forEach((r, i) => {
-      r.i = i; r.subc = subLab(r.subpry); r.eta = r.etapa || '(sin etapa)'; r.venc = r.vencimiento_ac1 || '(sin dato)'; r.req = +r.req || 0; r.cer = +r.cer || 0;
+      r.i = i; r.subc = subDe(r.subpry, r.mod); r.eta = r.etapa || '(sin etapa)'; r.venc = r.vencimiento_ac1 || '(sin dato)'; r.req = +r.req || 0; r.cer = +r.cer || 0;
       r.pc = r.req > 0 ? r.cer * 100 / r.req : null;
       r.falta = esF(r.fecha_programada) ? diasEntre(hoy, r.fecha_programada) : null;   // días hasta la fecha programada; negativo = atraso
       r._q = [r.subsistema, r.id_certificado, r.rspa, r.etapa, r.subpry].join(' ');
@@ -523,7 +525,7 @@ export function crear(cfg) {
       const tab = c.e.tab || 'hc1', cols = csvDe(tab);
       if (!cols) return;
       const filas = ordenadas(c.v, def(c, tab));
-      descargarCSV(`${ARCHIVO[tab]}_${c.D.today}`, cols, filas);
+      descargarCSV(`${ARCHIVO[tab]}${cfg.clave === 'facilidades' ? '_facilidades' : ''}_${c.D.today}`, cols, filas);
       c.aviso(`${plural(filas.length, 'fila exportada', 'filas exportadas')}`);
     },
   };

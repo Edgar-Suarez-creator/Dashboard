@@ -6,7 +6,8 @@ import { tarjetaTabla, barraFiltros, filtrar, estadoTabla, opciones } from '../t
 import { cifra, tarjeta, nada, pestanas, selector, datos, texto, ficha as ventana, gantt, fechaCorta, mesCorto, diasEntre, masDias, plural, porc, pon, alterna, abre, boton, MESES } from '../comun.js';
 
 export const estilos = true;
-const TY = 'taladro-ryc', TR = 'taladro-ruta', TP = 'taladro-pz', TC = 'taladro-cl', ETI = 220;   // ETI: ancho de la columna de rótulos de `gantt`
+const TY = 'taladro-ryc', TR = 'taladro-ruta', TP = 'taladro-pz', TC = 'taladro-cl';
+const eti = () => document.getElementById('vista').clientWidth <= 672 ? 132 : 220;   // ancho de la columna de rótulos de `gantt` (estilo.css lo reduce en un teléfono)
 
 // El color es solo estado: negro = ejecutado o listo · naranja = en curso o atrasado · rayado = proyectado · gris = otra parte.
 // Los taladros y los tipos de evento se distinguen por posición, rótulo y alto de la barra.
@@ -501,7 +502,7 @@ export const acciones = {
   // Lleva la línea de tiempo de la tarjeta a la fecha pedida.
   hoy: (d, c, el) => {
     const g = el.closest('.card').querySelector('.tl-g'), gg = g && g.querySelector('.gg');
-    if (gg) gg.scrollTo({ left: Math.max(0, diasEntre(g.dataset.desde, d.f) * +g.dataset.px - (+d.frac || 0) * Math.max(0, gg.clientWidth - ETI)), behavior: 'smooth' });
+    if (gg) gg.scrollTo({ left: Math.max(0, diasEntre(g.dataset.desde, d.f) * +g.dataset.px - (+d.frac || 0) * Math.max(0, gg.clientWidth - eti())), behavior: 'smooth' });
   },
   // Despliega o pliega los clústeres que el filtro deja a la vista; al desplegar, también abre los taladros plegados.
   todos: (d, c) => {
@@ -516,7 +517,7 @@ export function despues(c, el) {
   const mem = c.e.sc || (c.e.sc = {});
   el.querySelectorAll('.tl-g').forEach(cj => {
     const g = cj.querySelector('.gg'); if (!g) return;
-    const d = cj.dataset, px = +d.px, m = mem[d.g], ancho = Math.max(0, g.clientWidth - ETI);
+    const d = cj.dataset, px = +d.px, m = mem[d.g], ancho = Math.max(0, g.clientWidth - eti());
     const acierto = d.q && (!m || m.q !== d.q) ? g.querySelector('.gg-t i.tl-hit') : null;   // búsqueda nueva: al primer pozo que coincide
     g.scrollLeft = acierto ? Math.max(0, acierto.offsetLeft - .15 * ancho) : m && m.desde === d.desde ? m.dia * px : Math.max(0, diasEntre(d.desde, d.ir) * px - (+d.frac || 0) * ancho);
     if (m) g.scrollTop = m.y || 0;
