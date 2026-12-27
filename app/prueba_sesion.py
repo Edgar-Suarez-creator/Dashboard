@@ -219,11 +219,12 @@ async def prueba(n):
         ok(not await n.js(EDITA), f'Schedule · {rol}: al salir termina la edición'); await n.clic('[data-a=edita]'); await asyncio.sleep(.3)
     parte('Schedule simulado')
 
-    # Los 16 tableros con sesión: el botón de la carga está en todos menos en Inicio, y la barra cabe.
+    # Los 16 tableros con sesión: el botón de la carga está en los que tienen archivo propio, y la barra cabe.
     await n.ir('nuevo.html?sim=1#inicio'); await entra_sim(n, 'admin.prueba')
+    sin = ['inicio'] + await n.js("Object.keys((await import('./app/cargas_fuentes.js')).SIN_CARGA)")
     for t in await n.js("(await import('./app/secciones.js')).TABLEROS.map(t => [t.seccion, t.clave])"):
         await n.js(f"location.hash = '{t[0]}/{t[1]}'"); await n.hasta(f"document.getElementById('vista').classList.contains('s-{t[1]}') && !document.querySelector('#vista > .cargando')", 40); await asyncio.sleep(.2)
-        if os.path.exists(os.path.join(RAIZ, 'app', 'cargas.js')): ok(await n.js("document.querySelectorAll('#vista > .cab [data-a^=cg-]').length") == (0 if t[1] == 'inicio' else 1), f'{t[1]}: botón de la carga')
+        if os.path.exists(os.path.join(RAIZ, 'app', 'cargas.js')): ok(await n.js("document.querySelectorAll('#vista > .cab [data-a^=cg-]').length") == (0 if t[1] in sin else 1), f'{t[1]}: botón de la carga')
         for w in (1280, 390): await n.medida(w, 844); r = await n.js(DESBORDE); ok(not r, f'{t[1]} · {w} px: la barra cabe', r)
         r = await n.js("(() => { const W = document.getElementById('vista').getBoundingClientRect(); return [...document.querySelectorAll('#vista > .cab *')].filter(x => x.offsetWidth && !x.closest('svg') && !x.closest('.tabs') && x.getBoundingClientRect().right > W.right + 1).length; })()"); ok(r == 0, f'{t[1]} · 390 px: la cabecera cabe')
         await n.medida(1280, 900)
