@@ -121,10 +121,16 @@ function pintarVista() {
 }
 
 // --- Asistente: el mismo buscador de la portada (Buscador/buscador.js), dentro del panel ----
+// En una respuesta del buscador, un dato de texto largo (un seguimiento, una nota) ocupa todo el ancho en vez de una columna estrecha.
+function anchar(r) {
+  const marca = () => (r || document).querySelectorAll('#ask-modal .ask-kv > div, #msgs .ask-kv > div').forEach(d => d.classList.toggle('largo', (d.querySelector('b') || d).textContent.length > 60));
+  marca(); setTimeout(marca, 60);   // la ventana de detalle puede pintarse un instante después
+}
 function pintarChat() {
   const m = $('#msgs');
   if (!m) return;
   m.innerHTML = S.chat.map(x => x.de === 'yo' ? `<p class="yo">${h(x.t)}</p>` : `<div class="bot${x.html ? ' resp' : ''}">${x.html || `<p>${h(x.t)}</p>`}</div>`).join('');
+  anchar(m);
   const ult = m.lastElementChild;
   if (ult) m.scrollTop = ult.classList.contains('resp') ? ult.offsetTop - 60 : m.scrollHeight;
 }
@@ -182,8 +188,8 @@ document.addEventListener('click', e => {
   if (m && m.contains(e.target)) {   // dentro de una respuesta: detalle en ventana o pregunta encadenada
     const pop = e.target.closest('[data-pop]'), a = e.target.closest('a[href^="#Q:"]'), chip = e.target.closest('.ask-chip[data-q]');
     if (chip) { preguntar(chip.dataset.q); return; }
-    if (a) { e.preventDefault(); window.ATIP_ASK.popup(decodeURIComponent(a.getAttribute('href').slice(1))); return; }
-    if (pop && pop.dataset.pop) { e.preventDefault(); window.ATIP_ASK.popup(pop.dataset.pop); return; }
+    if (a) { e.preventDefault(); window.ATIP_ASK.popup(decodeURIComponent(a.getAttribute('href').slice(1))); anchar(); return; }
+    if (pop && pop.dataset.pop) { e.preventDefault(); window.ATIP_ASK.popup(pop.dataset.pop); anchar(); return; }
   }
   if (e.target === $('#dlg')) { $('#dlg').close(); return; }   // clic fuera de la ficha
   const el = e.target.closest('[data-a]');
@@ -216,3 +222,6 @@ window.addEventListener('hashchange', () => { const [s, t] = deHash(); const rut
 pintarApp();
 activarTips();
 mover(...deHash());
+// Enlace directo a una pestaña interna: nuevo.html?e=tab:cierre,hor:12#garantias fija el estado propio del tablero al abrir.
+const inicial = new URLSearchParams(location.search).get('e');
+if (inicial) { Object.assign(ctx().e, Object.fromEntries(inicial.split(',').map(p => { const i = p.indexOf(':'); return [p.slice(0, i), p.slice(i + 1)]; }).filter(p => p[0]))); pintarVista(); }

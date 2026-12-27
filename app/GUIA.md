@@ -70,9 +70,34 @@ Si falta un gráfico, escríbalo dentro del módulo con las mismas fichas de col
 
 ## Cómo probar
 
+Hay dos caminos; los dos pintan cada tablero con los datos reales y deben terminar con **0 avisos**.
+
+**Con Node** (si está instalado):
+
 ```
 node --check app/s/<clave>.js
 node app/prueba.mjs <clave>
 ```
 
-`prueba.mjs` carga los datos reales del disco, pinta la pantalla, recorre pestañas (`pon`), filtros por clic y fichas, y avisa si aparece `undefined`, `NaN` u `[object Object]`. Debe terminar con **0 avisos**. No hay navegador en esta prueba: revise el HTML que produce con cuidado (clases que existan en `estilo.css`, atributos bien cerrados).
+**Sin Node, con Edge sin ventana** (Windows). Primero el servidor local, desde la raíz del repositorio: `python -m http.server 8791`. Luego:
+
+```
+powershell -ExecutionPolicy Bypass -File app\prueba.ps1                 # los 16 tableros
+powershell -ExecutionPolicy Bypass -File app\prueba.ps1 ruta,panorama   # solo esos
+powershell -ExecutionPolicy Bypass -File app\prueba.ps1 -Foto C:\ruta\foto.png -Url "nuevo.html?e=tab:al&tema=dark#ruta" -Ancho 1280 -Alto 2200
+```
+
+`prueba.mjs` y `prueba.html` (la que abre `prueba.ps1`) hacen lo mismo: cargan los datos, llaman solo a `cargar`, `vista`, `cabecera` y `ficha` (nunca a `acciones` ni a `despues`), recorren pestañas (`pon`), filtros por clic y fichas, y avisan si aparece `undefined`, `NaN`, `[object Object]` o una fecha inválida.
+
+**Ver una pantalla concreta.** La dirección admite dos parámetros solo para probar: `?tema=dark` (o `light`) abre en ese tema sin cambiar la preferencia guardada, y `?e=clave:valor,clave:valor` fija el estado propio del tablero al abrir (por ejemplo `nuevo.html?e=tab:cierre#garantias`).
+
+**Anchos.** La app se diseña para caber sin desplazamiento lateral a **1.280 px** (portátil) y a 1.440 px. Con la app abierta, desde la consola del navegador:
+
+```
+const { revisar } = await import('./app/prueba_ancho.js');
+await revisar(['ruta', 'planeacion/panorama', 'garantias']);
+```
+
+Devuelve lo que se sale de su tarjeta, las tablas con desplazamiento lateral, las tarjetas vacías y los textos cortados o rotos. No sustituye mirar la pantalla: un texto montado sobre otro dentro de su tarjeta no lo detecta.
+
+**Schedule** es el único tablero que escribe en una base en línea con gente usándola. Para probarlo, abrir siempre con `?sinbase=1` (no hace ninguna petición a la base) o con `?sim=1` (sesión y escrituras simuladas, solo en memoria). Nunca probar una escritura contra la base real.

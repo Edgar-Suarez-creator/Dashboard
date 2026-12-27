@@ -942,6 +942,17 @@ button.ins:hover { border-color: var(--line2); }
   .filtros .der { margin-left: 0; }
 }
 .tg td, .tg th { white-space: nowrap; }
+/* Un enlace con un texto largo (un asunto de correo en vez de un código) parte en varias líneas y no ensancha la tabla. */
+.tg td .enl-f { white-space: normal; max-width: 34ch; overflow-wrap: break-word; }
+/* En pantalla de portátil (ventana de hasta unos 1.380 px) las celdas aprietan su margen, para que las tablas quepan sin desplazamiento lateral. */
+@container vista (max-width: 1100px) {
+  .tabla th, .tabla td { padding: 10px 6px; }
+  .tabla.tg td.ancha { min-width: 132px; }
+  .tabla.tg thead th, .tabla.tg thead th .ord { white-space: normal; line-height: 1.2; text-align: left; }
+  .tabla.tg thead th.n .ord { text-align: right; }
+  .gmx th { padding: 6px 5px; }
+  .gmx td { padding: 9px 5px; min-width: 38px; }
+}
 .tg td.ancha { white-space: normal; min-width: 170px; }
 .tg td.cod { white-space: normal; }
 .tg td small.bl { white-space: normal; }
@@ -1193,7 +1204,7 @@ select.loc { max-width: 210px; color: var(--ink3); }
 .gmx td[data-a]:hover, .gmx td.sel { box-shadow: 0 0 0 2px var(--acc); }
 
 /* Línea de tiempo */
-.gg { overflow: auto; max-height: 72vh; margin-inline: -8px; padding-inline: 8px; }
+.gg { overflow: auto; max-height: 72vh; }
 .gg-r { position: relative; width: calc(220px + var(--ancho)); min-width: 100%; }
 .gg-f { display: grid; grid-template-columns: 220px var(--ancho); align-items: stretch; min-height: 34px; border-top: 1px solid var(--line); }
 .gg-f.gg-m { position: sticky; top: 0; z-index: 4; min-height: 28px; border-top: 0; background: var(--card); box-shadow: 0 1px 0 var(--line2); }
@@ -1229,7 +1240,7 @@ select.loc { max-width: 210px; color: var(--ink3); }
 .fd-c { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; gap: 12px; padding: 22px 18px 16px 28px; background: var(--card); box-shadow: 0 1px 0 var(--line); }
 .fd-c > div { display: grid; gap: 3px; margin-right: auto; min-width: 0; }
 .fd-c p { font-size: var(--f1); color: var(--ink3); }
-.fd-b { display: grid; gap: 22px; padding: 20px 28px 28px; }
+.fd-b { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 20px 28px 28px; }   /* minmax(0, 1fr): una tabla ancha se desplaza dentro de la ventana y no la ensancha */
 .fd-d { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px 20px; margin: 0; }
 .fd-d dt { font-size: var(--f1); color: var(--ink3); }
 .fd-d dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -1277,3 +1288,41 @@ b.mal, .mal { color: var(--acc-t); }
 #dlg .fd-g h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--f2); font-weight: 600; }
 .card > .fd-d { margin-top: 2px; }
 .kpi .pie span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Nivel compacto para portátil (ventana de 861 a 1.400 px): letra base de 13 px y márgenes más cortos, para que las tablas quepan sin desplazamiento lateral. */
+@media (min-width: 861px) and (max-width: 1400px) {
+  :root { --f2: 13px; --f4: 27px; }
+  .app:not(.mini) { grid-template-columns: 196px minmax(0, 1fr); }
+  .app.con-panel:not(.mini) { grid-template-columns: 196px minmax(0, 1fr); }
+  .app.mini.con-panel { grid-template-columns: 68px minmax(0, 1fr); }
+  /* El asistente se abre encima, a la derecha, en vez de estrechar el tablero */
+  .con-panel .asis { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, calc(100vw - 24px)); z-index: 40; box-shadow: var(--sh2); }
+  .app:not(.mini) .lado { padding-left: 14px; padding-right: 8px; }
+  #vista { padding-inline: 18px; }
+  .card { padding: 18px 18px 20px; }
+}
+@media (min-width: 861px) and (max-width: 1240px) { .app.con-panel:not(.mini) { grid-template-columns: 196px minmax(0, 1fr); } }
+
+/* El título de una cifra parte en dos líneas si no cabe (antes se salía de la tarjeta en pantallas de portátil). */
+.kpi > .eti { display: flex; align-items: flex-start; white-space: normal; line-height: 1.3; }
+.kpi > .eti .ico { flex: none; margin-top: 1px; }
+
+/* La unidad de una cifra baja a la línea siguiente si no cabe al lado del número, en vez de salirse de la tarjeta. */
+.kpi > .m { display: flex; flex-wrap: wrap; align-items: baseline; }
+
+/* Respuestas del asistente: los datos se alinean arriba, un texto largo ocupa todo el ancho y una tabla ancha se desplaza dentro de su respuesta. */
+.ask-kv div { align-content: start; }
+.ask-kv div.largo { grid-column: 1 / -1; }
+body #ask-modal .ask-kv { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+#msgs { overflow-x: hidden; }
+#msgs .bot.resp { max-width: 100%; overflow-x: auto; }
+
+/* Pieza negra: si las insignias no caben al lado del título, bajan a su propia línea en vez de cortarse. */
+.hero header { flex-wrap: wrap; row-gap: 8px; }
+/* Cuatro anillos van en una sola fila, no tres y uno suelto. */
+.ga:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Dona: un texto central largo (un valor en millones) baja un tamaño para caber en el hueco. */
+.gdn-a b.lg { font-size: var(--f2); }
+
+/* En portátil, el pie de una cifra con un solo texto pasa a dos renglones en vez de recortarse. */
+@container vista (max-width: 1100px) { .kpi .pie > span:only-child { white-space: normal; overflow: visible; } }

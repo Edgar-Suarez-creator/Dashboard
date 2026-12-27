@@ -1,6 +1,6 @@
 # Pendientes del rediseño · ATIP CSE
 
-Estado al 26 de diciembre de 2026, rama `rediseno-estetica`. Nada de esto está en `main` ni en la página publicada.
+Estado al 26 de diciembre de 2026 (noche), rama `rediseno-estetica`. Nada de esto está en `main` ni en la página publicada.
 
 **Qué es:** una app nueva (`nuevo.html` + carpeta `app/`) que rehace los tableros con el diseño de Orinoco SRM. Lee los datos de las páginas que la actualización automática ya publica; no toca `index.html` ni los tableros actuales.
 
@@ -8,42 +8,38 @@ Estado al 26 de diciembre de 2026, rama `rediseno-estetica`. Nada de esto está 
 
 ## 1. Estado de cada tablero
 
-«Prueba» es `node app/prueba.mjs <clave>`: pinta la pantalla con los datos reales y recorre pestañas, filtros y fichas, sin navegador. Las 15 claves que existen pasan con 0 avisos. Que pase no demuestra que el tablero cumpla todo su inventario ni que se vea bien.
+Los 16 tableros están construidos. La prueba (`app\prueba.ps1`, o `node app/prueba.mjs` donde haya Node) pinta cada pantalla con los datos reales y recorre pestañas, filtros y fichas: **16 tableros · 0 avisos**. Además se abrieron en pantalla todas las pestañas en claro y la primera de cada tablero en oscuro, a 1.280 px (portátil), y se corrigió lo que se veía mal.
 
 | Sección | Tablero | Módulo (`app/s/`) | Estado |
 |---|---|---|---|
 | Inicio | Inicio | `inicio.js` | Terminado y visto en pantalla |
+| Ruta al arranque | Ruta al arranque | `ruta.js` | Terminado, repasado contra su inventario y visto en pantalla |
+| Planeación | Taladros | `taladro.js` | Terminado y visto en pantalla |
+| Planeación | Panorama 3 meses | `panorama.js` | Terminado, repasado contra su inventario y visto en pantalla |
+| Planeación | Estaciones | `estaciones.js` | Terminado, repasado contra su inventario y visto en pantalla |
+| Suministro | Tracking | `tracking.js` | Terminado y visto en pantalla |
+| Suministro | Inventarios | `inventarios.js` | Terminado y visto en pantalla |
+| Suministro | Preservación | `preservacion.js` | Terminado y visto en pantalla |
+| Asistencias | Asistencias técnicas | `asistencias.js` | Terminado y visto en pantalla |
+| Certificación | Dossieres · Exteriores | `dossieres.js` | Terminado y visto en pantalla |
+| Certificación | Dossieres · Facilidades | `facilidades.js` | Terminado y visto en pantalla |
+| Certificación | IDA | `ida.js` | Terminado y visto en pantalla |
+| Certificación | QA | `qa.js` | Terminado y visto en pantalla |
 | Garantías | Garantías | `garantias.js` | Terminado y visto en pantalla |
-| Suministro | Tracking | `tracking.js` | Terminado, con informe · **falta verlo en pantalla** |
-| Suministro | Inventarios | `inventarios.js` | Terminado, con informe · falta verlo en pantalla |
-| Suministro | Preservación | `preservacion.js` | Terminado, con informe · falta verlo dentro de la app |
-| Planeación | Taladros | `taladro.js` | Terminado, con informe · falta verlo en pantalla |
-| Asistencias | Asistencias técnicas | `asistencias.js` | Terminado, con informe · falta verlo en pantalla |
-| Certificación | Dossieres · Exteriores | `dossieres.js` | Terminado, con informe · falta verlo en pantalla |
-| Certificación | Dossieres · Facilidades | `facilidades.js` | Terminado, con informe · solo probado por script |
-| Certificación | IDA | `ida.js` | Terminado, con informe · falta verlo en pantalla |
-| Certificación | QA | `qa.js` | Terminado, con informe · falta verlo en pantalla |
-| Equipo | Organigrama | `organigrama.js` | Terminado, con informe · falta verlo en pantalla |
-| Ruta al arranque | Ruta al arranque | `ruta.js` | **A medias:** escrito, se detuvo mientras se repasaba contra su inventario |
-| Planeación | Panorama 3 meses | `panorama.js` | **A medias:** escrito, se detuvo mientras se repasaba contra su inventario |
-| Planeación | Estaciones | `estaciones.js` | **A medias:** escrito, se detuvo mientras se repasaba contra su inventario |
-| Equipo | Schedule | — | **No empezado** |
+| Equipo | Organigrama | `organigrama.js` | Terminado y visto en pantalla |
+| Equipo | Schedule | `schedule.js` (+ `schedule_modelo.js`, `schedule_base.js`, `schedule_excel.js`) | Construido y visto en pantalla **sin base y en simulación**. La lectura y la escritura contra la base real **no se han probado** (ver sección 2) |
 
-«Con informe»: quien lo construyó lo comparó con su inventario y dejó dicho qué quedó y qué no (sección 4). «Falta verlo en pantalla»: no lo he abierto yo en la app para comprobar que se ve y funciona.
+«Visto en pantalla» quiere decir que se abrió y se revisó a la vista; no que alguien del equipo lo haya usado con su trabajo real.
 
-## 2. Lo que falta, en orden
+## 2. Lo que falta
 
-- [ ] **Schedule** (`app/s/schedule.js`): construirlo desde `app/inventario/16_schedule.md`. Es el único tablero que escribe (base en línea, con gente usándola): al probar, **nunca ejecutar una escritura**; solo los datos incluidos en la página. No copiar al código la dirección ni la clave de la base: leerlas de la página publicada.
-- [ ] **Ruta al arranque, Panorama y Estaciones:** terminar el repaso contra su inventario, sección por sección (`02_ruta_arranque.md`, `04_panorama.md`, `05_timeline_estaciones.md`), y completar lo que falte. No tienen informe.
-- [ ] **Ver en pantalla los 13 módulos** que no he revisado, en claro y en oscuro, y corregir lo que se vea mal (textos que se cortan, tarjetas vacías, colores fuera del código).
-- [ ] **Asistente** (panel de la derecha, con el buscador «Pregúntale al tablero»): probarlo en pantalla con las preguntas de ejemplo y con una ventana de detalle.
-- [ ] **Exportaciones a CSV:** ninguna se ha descargado de verdad (Garantías, Tracking, Preservación, Dossieres, IDA, QA).
-- [ ] **Línea de tiempo común** (`gantt` en `app/comun.js` y `.gg` en `app/estilo.css`): deja 8 px a la izquierda por donde asoman las barras al desplazar. Taladros lo anuló en su propio CSS; conviene corregirlo en el común.
-- [ ] **Curvas** (`lineas` en `app/comun.js`): el eje deja la curva a media altura cuando el máximo queda lejos del tope redondo (tope 2.000 para 1.064). Preservación escribió su propia curva por eso.
-- [ ] **Números** (`num` en `app/util.js`): `toLocaleString` es lo más lento con muchos datos; Tracking definió los suyos. Conviene llevar ese cambio al común.
-- [ ] **Clases que chocan:** `estilo.css` ya define nombres cortos (por ejemplo `.par`). Revisar que ningún módulo use una clase genérica sin su prefijo.
-- [ ] **Contador de la barra de filtros** («262 de 1370 ítems»): le falta el separador de miles (`app/tabla.js`).
-- [ ] **Tabla HC1 de Facilidades:** desborda 7 px a 1.440 px de ancho.
+- [ ] **Schedule contra la base real.** Se probó solo con los datos incluidos en la página (`?sinbase=1`) y con escrituras simuladas en memoria (`?sim=1`). No se hizo ninguna petición a la base: ni lectura, ni validación de clave, ni escritura. El código de escritura se comparó línea por línea con el de la página actual (los 12 puntos que escriben mandan el mismo tipo, texto y datos; el borrado, igual), pero eso no reemplaza una prueba real. Antes de usarlo: abrirlo sin parámetros con alguien del equipo, comprobar que lee los movimientos, entrar con una clave personal y hacer **un** cambio de prueba acordado (y borrarlo como administrador).
+- [ ] **Descarga real de los CSV y de los dos Excel.** El contenido de todos los CSV se comprobó capturándolo en el navegador (cabeceras, número de filas, separador, sin celdas rotas, respeta los filtros), pero no se guardó ningún archivo ni se abrió en Excel. Los dos Excel de Schedule (schedule completo y solicitud de vuelos) cargan una biblioteca de internet al pedirlos y no se generaron.
+- [ ] **Móvil (menos de 760 px).** Se revisó a 1.280 y 1.440 px. No se revisó en teléfono.
+- [ ] **Fuente Montserrat.** `nuevo.html` la pide a Google Fonts; si la red la bloquea, la app usa la fuente del sistema y sigue funcionando, pero se ve distinta. Para que no dependa de internet habría que guardar la fuente en el repositorio.
+- [ ] **Acciones propias en la prueba automática.** `prueba.html` / `prueba.mjs` no ejecutan las acciones de cada tablero (botones propios); se probaron a mano en pantalla.
+
+Hecho en esta ronda (26 dic, noche): Schedule construido; Ruta, Panorama y Estaciones repasados contra su inventario; los 16 tableros vistos en pantalla; asistente probado con seis preguntas y su ventana de detalle; exportaciones CSV comprobadas; línea de tiempo común sin el margen de 8 px y con los rótulos de mes que no caben recortados a la inicial; eje de las curvas más fino (1.064 → tope 1.200); `num` con formateador en caché; contador de la barra de filtros con separador de miles; clases sin prefijo de Garantías (`.bit`) y de Estaciones corregidas; tablas que desbordaban (Facilidades HC1 y otras) ajustadas; nivel compacto para portátil.
 
 ## 3. Decisiones que le tocan a usted
 
@@ -52,18 +48,53 @@ Las tomé, o las tomó quien construyó cada tablero, para poder avanzar; cualqu
 - [ ] **Bloques ocultos** (Tracking: 6 gráficas, tarjetas resumen, alertas; Asistencias: 8 cifras, embudo, matriz, Gantt; Schedule: cargar un Excel propio; portada: filtro por categoría). **No se reconstruyeron.**
 - [ ] **Errores de los tableros actuales** (los 58 del PDF). Se **corrigen** al reconstruir: se hace lo que la función pretendía.
 - [ ] **Filtros de un solo valor.** Los tableros actuales dejan marcar varios valores en una lista; aquí cada lista elige uno, como en Orinoco. Pasa en QA, Asistencias y Tracking (donde tampoco se pueden elegir varias ODB). Si hace falta la selección múltiple, se añade una vez en `app/tabla.js`.
-- [ ] **Columnas unidas en las tablas** para que quepan sin desplazamiento lateral. Se buscan y se filtran, pero no se ordena por ellas: Garantías (ODB, tipo de material, grupo), QA (proyecto, ubicación), Asistencias (vendor, próximo día, semáforo), Tracking (especialidad, proveedor, módulo, subproyecto), Preservación (fabricante, área, especialidad, próxima rutina), Dossieres (subproyecto, fecha). La alternativa es la tabla ancha con desplazamiento.
-- [ ] **Verde en las insignias.** «Cerrada», «Ejecutada» y «Hoy» salen en verde: es el verde que trae Orinoco para lo que cumple, y lo usan nueve módulos. Si debe quedar solo negro, naranja y gris, se cambia en un lugar (`.ins.e-ELEGIBLE` en `app/estilo.css`).
-- [ ] **Añadidos que no estaban en el inventario** (ver sección 4): en IDA, QA, Tracking, Taladros y Asistencias. ¿Se quedan o se quitan?
-- [ ] **Cómo se publica.** La app es `nuevo.html`; `index.html` sigue siendo la portada actual, que la actualización automática reescribe. Falta decidir si la app la reemplaza y cómo.
+- [ ] **Columnas unidas en las tablas** para que quepan sin desplazamiento lateral. Se buscan y se filtran, pero no se ordena por ellas: Garantías (ODB, tipo de material, grupo), QA (proyecto, ubicación), Asistencias (vendor, próximo día, semáforo), Tracking (especialidad, proveedor, módulo, subproyecto), Preservación (fabricante, área, especialidad, próxima rutina), Dossieres (subproyecto, fecha), Estaciones (avance con ejecutado y programado; pronóstico bajo el fin del plan). La alternativa es la tabla ancha con desplazamiento.
+- [ ] **Verde en las insignias.** «Cerrada», «Ejecutada», «Terminado» y «Hoy» salen en verde: es el verde que trae Orinoco para lo que cumple, y lo usan nueve módulos. Si debe quedar solo negro, naranja y gris, se cambia en un lugar (`.ins.e-ELEGIBLE` en `app/estilo.css`).
+- [ ] **Añadidos que no estaban en el inventario** (ver sección 4): en IDA, QA, Tracking, Taladros, Asistencias, Ruta, Panorama y Estaciones. ¿Se quedan o se quitan?
+- [ ] **Schedule sin conexión no deja editar.** La página actual, sin conexión, aplica el cambio solo en ese computador; aquí se pide conexión para editar, para que no haya cambios que el resto no ve. ¿Se deja así?
+- [ ] **El asistente a ancho de portátil se abre encima del tablero**, a la derecha, en vez de estrecharlo (a pantalla grande sigue al lado).
+- [ ] **Cómo se publica.** La app es `nuevo.html`; `index.html` sigue siendo la portada actual, que la actualización automática reescribe. Falta decidir si la app la reemplaza y cómo. En el menú, Schedule todavía enlaza también la página actual como origen de datos.
 - [ ] **El repositorio es público** y sus páginas llevan teléfonos, correos y turnos con hotel de personas. Sigue pendiente decidir si se restringe.
 
 ## 4. Qué cambió en cada tablero frente al actual
 
-Según el informe de quien lo construyó; nada de esto lo he comprobado en pantalla, salvo Garantías.
+Según el informe de quien lo construyó, y comprobado a la vista en pantalla.
 
-**Garantías** · pestañas Resumen, Proveedores y equipos, Tiempo de cierre, Cambios del corte.
+**Ruta al arranque** · Matriz por locación, Alertas cruzadas, Programación, Reglas y fuentes.
+- La matriz cabe sin desplazamiento a 1.280 px; los textos de alerta se limpiaron; la línea de tiempo usa meses completos.
+- Las reglas de bloqueo y las fuentes con su fecha quedaron en su propia pestaña.
+
+**Panorama 3 meses** · Clústeres, Asistencias cercanas, Equipos que faltan.
+- «Ver un detalle en todos» abre la comparación entre clústeres; la fila «Hitos» de la línea de tiempo quedó fija; la ventana de un clúster ya no se ensancha con su tabla.
+
+**Estaciones** · Resumen, Línea de tiempo.
+- Los filtros afectan a la vez cifras, listas, tabla y línea de tiempo. Con filtro, la línea de tiempo muestra lo que cumple y sus actividades madre en gris.
+- «Ver cerradas antes de jul 2026» ya no deja huérfanas las actividades vigentes cuya madre estaba cerrada (vigentes: 390 → 396).
+- «Mostrar hasta» (Aliados / Madres / Nivel 2 / Todo) marca el nivel activo; el zoom, el nivel y lo plegado se recuerdan en ese navegador.
+- El radar muestra 6 filas por lista (el actual, hasta 40); el resto con «Ver las N», que lleva a la tabla ya filtrada.
+- Añadidos: tabla de actividades con orden y páginas, ficha de aliado, pronóstico dibujado, interruptores «Vencen en 30 días» y «Solo último nivel».
+- Sin comprobar: la insignia «Inicia el …» (hoy no hay casos en los datos).
+
+**Schedule** · Hoy, Próximos días, Calendario, Habitaciones, Vuelos, Avisos y movimientos.
+- La dirección y la clave publicable de la base no están en el código: se leen de la página publicada y quedan en memoria.
+- Una sola función escribe (`enviar`, en `schedule_base.js`) y una sola borra (`borrarMovimientos`); las dos piden conexión, clave personal y, el borrado, ser administrador.
+- Sin tiempo real: relee la base cada 60 segundos y después de cada cambio propio.
+- Guarda sus preferencias con el prefijo `cse-sch.`; no toca las de la página actual (`schedATIP.*`). La clave personal queda guardada en el navegador, igual que en la página actual.
+- `?sinbase=1` no hace ninguna petición a la base; `?sim=1` simula sesión y cambios en memoria (se pierden al recargar).
+- Las claves se piden en una ventana de la página, no en un cuadro del navegador; las confirmaciones, igual. La ventana de clave se probó en pantalla sin base (abre, deja escribir, entrega el texto, no guarda nada).
+- El calendario abre en 6 semanas alrededor de la fecha (hay «3 meses» y «Todo»); «Datos» arranca apagado.
+- Los 16 códigos de turno no tienen 16 colores: se leen por grupo (negro en campo, naranja ingresa, rayado sale, gris remoto, claro descanso, borde naranja novedad). Los colores originales solo van en el Excel.
+- Los filtros son de un solo valor, salvo «Personas», que fija varias.
+- Las cédulas escritas a mano en Vuelos quedan solo en memoria y se pierden al cerrar la pestaña; los correos escritos a mano sí se guardan en el navegador.
+- Los nombres se muestran como nombre propio; a la base se envían en mayúsculas, como en el actual.
+- No se reconstruyó: cargar un Excel propio y «Volver a la versión incluida», «Cargar cambios (.json)» y la copia local sin conexión.
+- Probado en simulación: cambio de turno de un día y de tres días. Los demás formularios (traslado, habitación nueva, renombrar hotel, asignar, quitar, persona nueva, movimiento de viaje, borrar movimientos) se revisaron leyendo el código contra el original, no enviándolos.
+- Sin ejecutar: sonido, notificaciones y los avisos programados; los dos Excel; leer una solicitud anterior; el .json de cambios; Ctrl+clic y Mayús+clic en la selección de casillas.
+- Detalles conocidos: el texto de DS, RS y S sobre el rayado se lee con esfuerzo; en Vuelos los nombres largos salen recortados con puntos suspensivos; queda en el código un estado inicial de prueba (`e=abre:…`) que solo actúa con `?sim=1` y se puede quitar.
+
+**Garantías** · Resumen, Proveedores y equipos, Tiempo de cierre, Cambios del corte.
 - «Tiempo medio de cierre» muestra las cerradas de la más lenta a la más rápida (en el actual dañaba la tabla).
+- La escala de «Abiertas: días de espera» ya no monta sus rótulos.
 
 **Inventarios** · Resumen, Sistemas y materiales, Evolución, Cambios del corte.
 - El aviso de mes parcial solo sale si quedan 7 días o más del mes después del último corte; el actual lo muestra siempre. Regla nueva.
@@ -121,6 +152,8 @@ Según el informe de quien lo construyó; nada de esto lo he comprobado en panta
 - El fondo de las matrices usa una sola escala para toda la matriz, no una por columna.
 - El estatus de dossier vacío o «EN PROCESO» cuenta como Pendiente en los dos tableros.
 
+**Toda la app, a ancho de portátil (hasta 1.400 px).** Menú más estrecho, letra base un punto menor, tablas con celdas más apretadas y encabezados en dos renglones, y el asistente abierto encima. Así las tablas caben sin desplazamiento lateral a 1.280 px.
+
 ## 5. Lo que no se pudo sacar del código
 
 - Las reglas de semáforos, riesgos y alertas de Ruta al Arranque, Panorama, Tracking, Preservación y Asistencias llegan ya calculadas en los datos. La app las muestra; no puede recalcularlas.
@@ -128,15 +161,17 @@ Según el informe de quien lo construyó; nada de esto lo he comprobado en panta
 
 ## 6. Dónde está cada cosa
 
-- `app/GUIA.md`: contrato de un módulo, piezas disponibles y reglas de diseño. Leerla antes de tocar un tablero.
+- `app/GUIA.md`: contrato de un módulo, piezas disponibles, reglas de diseño y **cómo probar** (con y sin Node).
 - `app/inventario/INVENTARIO.md`: lista completa de funciones de las 17 piezas; hay también un archivo por pieza.
 - `app/inventario/Errores_tableros_ATIP_CSE.pdf`: los 58 errores de los tableros actuales.
 - `app/secciones.js`: el menú y a qué página publicada corresponde cada tablero.
 - `app/estilo.css`, `app/tabla.js`, `app/graficos.js`, `app/util.js`: copiados de Orinoco SRM; `app/comun.js`: lo que se añadió.
+- `app/prueba.html` + `app/prueba.ps1`: la prueba de los 16 tableros con Edge sin ventana (para equipos sin Node) y las capturas de una pantalla. `app/prueba_ancho.js`: revisión de anchos desde la consola.
+
+Defectos conocidos de las piezas comunes, sin corregir: `estilo.css` trae clases cortas sin prefijo (`.sig`, `.cab`, `.par`, `.cta`, `.der`) con las que un módulo puede chocar si usa el mismo nombre, y tres valores escritos a mano que vienen de Orinoco (`11px` en dos reglas y un color fijo en `.gg-t i.acento b`); `gantt()` no admite HTML propio en los textos; el armazón no guarda el estado propio de un tablero entre recargas (Estaciones y Schedule lo guardan por su cuenta).
 
 Para seguir con un tablero:
 
 ```
-node --check app/s/<clave>.js
-node app/prueba.mjs <clave>
+powershell -ExecutionPolicy Bypass -File app\prueba.ps1 <clave>
 ```

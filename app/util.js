@@ -1,7 +1,9 @@
 // Utilidades compartidas. Todo texto que llega del servidor pasa por h() antes de entrar al HTML.
 export const $ = (s, r = document) => r.querySelector(s);
 export const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const num = (n, d = 0) => n == null ? '—' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: d });
+// Un formateador por número de decimales, creado una vez: toLocaleString en cada celda era lo más lento con muchas filas.
+const NF = {};
+export const num = (n, d = 0) => n == null ? '—' : (NF[d] || (NF[d] = new Intl.NumberFormat('de-DE', { maximumFractionDigits: d }))).format(Number(n));
 export const usd = n => n == null ? '—' : 'USD ' + num(n);
 export const pct = x => (Math.max(0, Math.min(1, x)) * 100).toFixed(2) + '%';
 export const mayus = s => s ? s[0].toUpperCase() + s.slice(1) : '';

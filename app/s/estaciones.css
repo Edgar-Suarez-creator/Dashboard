@@ -9,12 +9,28 @@
 .s-estaciones .mu i.lin, .s-estaciones .mu i.hoy { width: 2px; height: 12px; border-radius: 1px; }
 .s-estaciones .mu i.hoy { background: var(--acc); }
 .s-estaciones .mu i.rombo { width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); }
-.s-estaciones .mu i.par { background: repeating-linear-gradient(135deg, var(--ink3) 0 1px, transparent 1px 4px); box-shadow: inset 0 0 0 1px var(--line2); }
+.s-estaciones .mu i.prd { background: repeating-linear-gradient(135deg, var(--ink3) 0 1px, transparent 1px 4px); box-shadow: inset 0 0 0 1px var(--line2); }
 .s-estaciones .rc { padding: 0 5px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line2); font-size: var(--f1); font-weight: 600; color: var(--ink2); flex: none; }
-.s-estaciones .pista, .est-h .pista { position: relative; overflow: visible; }
-.s-estaciones .pista i.acento, .est-h .pista i.acento { background: var(--acc); }
-.s-estaciones .pista u, .est-h .pista u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--card); }
-.s-estaciones .est-av { display: grid; grid-template-columns: 120px auto; column-gap: 12px; align-items: center; line-height: 1.25; }
+.s-estaciones .pista, #dlg .est-h .pista { position: relative; overflow: visible; }
+.s-estaciones .pista i.acento, #dlg .est-h .pista i.acento { background: var(--acc); }
+.s-estaciones .pista u, #dlg .est-h .pista u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--card); }
+/* Pieza negra: lo ejecutado frente a lo programado */
+.s-estaciones .est-hp { display: grid; gap: 12px; margin-bottom: 22px; }
+.s-estaciones .est-hp p { display: flex; gap: 16px; }
+.s-estaciones .hero .pista { height: 10px; background: var(--h-line); }
+.s-estaciones .hero .pista i { background: var(--h-fg); }
+.s-estaciones .hero .pista i.acento { background: var(--h-acc); }
+.s-estaciones .hero .pista u { top: -5px; bottom: -5px; background: var(--h-fg); box-shadow: 0 0 0 1.5px var(--h-bg); }
+.s-estaciones .hero .mu { color: var(--h-mut); }
+.s-estaciones .hero .mu i { background: var(--h-fg); }
+/* El alcance del contrato y la ruta de madres van en una línea; completos, en su descripción emergente */
+.s-estaciones #t-est-al td.ancha small.bl, .s-estaciones #t-est td.ancha small.bl { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-estaciones #t-est-al td.ancha small.bl { max-width: 200px; }
+.s-estaciones .tabla small.dias { white-space: nowrap; }
+.s-estaciones .est-hx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 20px; }
+.s-estaciones .est-hx .ins[data-a] { cursor: pointer; }
+.s-estaciones .est-hx .ins.sel { box-shadow: inset 0 0 0 1.5px var(--h-acc); }
+.s-estaciones .est-av { display: grid; grid-template-columns: 80px auto; column-gap: 12px; align-items: center; line-height: 1.25; white-space: nowrap; }
 .s-estaciones .est-av .pista { grid-row: span 2; }
 .s-estaciones .est-av small { color: var(--ink3); }
 .s-estaciones .est-pe { display: grid; gap: 5px; min-width: 170px; }
@@ -23,7 +39,8 @@
 .s-estaciones .riesgo li b { font-weight: 500; color: var(--ink3); }
 .s-estaciones .riesgo em.n { color: var(--ink); }
 
-/* Línea de tiempo: columna de actividades más ancha, cabecera de semanas y rejilla */
+/* Línea de tiempo: cada opción va junta con su rótulo; columna de actividades más ancha, cabecera de semanas y rejilla */
+.s-estaciones .est-op { display: inline-flex; align-items: center; gap: 8px; }
 .s-estaciones .gg { --eti: 340px; }
 .s-estaciones .gg-r { width: calc(var(--eti) + var(--ancho)); }
 .s-estaciones .gg-f { grid-template-columns: var(--eti) var(--ancho); }
@@ -55,7 +72,10 @@
 .s-estaciones .gg-e i.pl::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--g3); }
 .s-estaciones .gg-e .cta { flex: none; }
 .s-estaciones .gg-f.ali, .s-estaciones .gg-f.ali > .gg-e { background: var(--sub); }
-.s-estaciones .gg-f.hit > .gg-e { box-shadow: inset 3px 0 0 var(--acc); }
+/* La columna fija tapa también unos píxeles a su izquierda: con la pantalla a escala, la barra de debajo asomaba por el borde */
+.s-estaciones .gg-e { box-shadow: -10px 0 0 var(--card); }
+.s-estaciones .gg-f.ali > .gg-e { box-shadow: -10px 0 0 var(--sub); }
+.s-estaciones .gg-f.hit > .gg-e::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: var(--acc); }
 .s-estaciones .gg-f.ctx .ds { color: var(--ink3); }
 
 /* Barras: lo programado al corte, el pronóstico, el atraso y los rótulos de fecha */
@@ -66,27 +86,44 @@
 .s-estaciones .gg-t i.pron { height: 6px; margin-top: -3px; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(135deg, var(--acc) 0 1.5px, transparent 1.5px 5px); box-shadow: inset 0 0 0 1px var(--acc); }
 .s-estaciones .gg-t s.pend { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--acc); }
 .s-estaciones .gg-t i.rot { width: 0 !important; background: none; overflow: visible; pointer-events: none; }
-.s-estaciones .gg-t i.rot b { padding: 0 0 0 8px; font-size: var(--f1); font-weight: 500; color: var(--ink3); }
+.s-estaciones .gg-t i.rot b, .s-estaciones .gg-t i.fch b { padding: 0 0 0 8px; font-size: var(--f1); font-weight: 500; color: var(--ink3); }
 .s-estaciones .gg-t i.rot.izq b { position: absolute; right: 0; padding: 0 8px 0 0; }
+/* El rótulo de fechas sigue a su barra y se queda en el borde cuando la barra sale por la izquierda: la fila nunca queda en blanco */
+.s-estaciones .gg-t { white-space: nowrap; }
+.s-estaciones .gg-t i.esp { position: static; display: inline-block; height: 0; margin: 0; vertical-align: top; background: none; pointer-events: none; }
+.s-estaciones .gg-t i.fch { position: sticky; top: auto; left: var(--eti) !important; display: inline-flex; width: max-content !important; height: 26px; margin: 4px 0 0; vertical-align: top; background: none; overflow: visible; pointer-events: none; }
+.s-estaciones .gg-r { overflow-x: clip; }
+/* Orden de capas: rejilla y marcas (2), rótulos y botones que se quedan a la vista (3), columna de actividades (4), cabeceras de meses y semanas (5) */
+.s-estaciones .gg-t i.pega, .s-estaciones .gg-t i.fch { z-index: 3; }
+.s-estaciones .gg-e { z-index: 4; }
+.s-estaciones .gg-f.gg-m, .s-estaciones .gg-f.sem { z-index: 5; }
 /* Lo que queda fuera de la ventana y la cabecera de cada aliado se quedan a la vista al desplazar */
-.s-estaciones .gg-t i.pega { position: sticky; top: auto; left: calc(var(--eti) + 8px) !important; display: inline-flex; width: max-content !important; height: 26px; margin: 4px 0 0 8px; padding: 0 10px; border-radius: 99px; background: var(--track); overflow: visible; cursor: pointer; }
+.s-estaciones .gg-t i.pega { position: sticky; top: auto; left: calc(var(--eti) + 8px) !important; display: inline-flex; width: max-content !important; height: 26px; margin: 4px 0 0 8px; padding: 0 10px; border-radius: 99px; background: linear-gradient(var(--track), var(--track)), var(--card); overflow: visible; cursor: pointer; }
 .s-estaciones .gg-t i.pega b { display: inline-flex; align-items: center; gap: 6px; padding: 0; font-size: var(--f1); font-weight: 500; color: var(--ink2); }
 .s-estaciones .gg-t i.pega.der { float: right; left: auto !important; right: 8px; margin: 4px 8px 0 0; }
-.s-estaciones .gg-t i.pega.cab { padding: 0; background: none; cursor: default; }
-.s-estaciones .gg-t .cab .chip { height: 24px; padding: 0 10px; background: var(--card); color: var(--ink); }
-.s-estaciones .gg-t .cab .chip[aria-pressed=true] { background: var(--ink); color: var(--card); }
-.s-estaciones .gg-t .cab .res { margin-left: 4px; font-size: var(--f1); font-weight: 500; color: var(--ink3); white-space: nowrap; }
-.s-estaciones .gg-t .cab .res strong { color: var(--ink); }
-.s-estaciones .gg-t .cab .res strong.mal { color: var(--acc-t); }
-.s-estaciones .gg-t .cab .res:hover { text-decoration: underline; text-underline-offset: 3px; }
+.s-estaciones .gg-t i.pega.gru { min-height: 40px; padding: 0; background: none; cursor: default; }
+.s-estaciones .gg-t .gru .chip { height: 24px; padding: 0 10px; background: var(--card); color: var(--ink); }
+.s-estaciones .gg-t .gru .chip[aria-pressed=true] { background: var(--ink); color: var(--card); }
+.s-estaciones .gg-t .gru .res { margin-left: 4px; font-size: var(--f1); font-weight: 500; color: var(--ink3); white-space: nowrap; }
+.s-estaciones .gg-t .gru .res strong { color: var(--ink); }
+.s-estaciones .gg-t .gru .res strong.mal { color: var(--acc-t); }
+.s-estaciones .gg-t .gru .res:hover { text-decoration: underline; text-underline-offset: 3px; }
 @container vista (max-width: 760px) { .s-estaciones .gg { --eti: 210px; } }
 
-/* Ficha: subactividades con su avance */
-.est-h { display: grid; gap: 2px; margin-inline: -8px; }
-.est-h li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 46px; gap: 14px; align-items: center; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
-.est-h li:hover { background: var(--sub); }
-.est-h li span { font-size: var(--f1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.est-h li b { font-size: var(--f1); text-align: right; white-space: nowrap; }
-#dlg .fd-d small.bl { display: block; font-weight: 500; color: var(--ink3); }
-#dlg .fd-d small.bl.mal { color: var(--acc-t); }
-#dlg .fd-g .fd-d { margin-top: 14px; }
+/* Ficha: subactividades con su avance. Todo cuelga de .est-f para no tocar las fichas de otros tableros */
+#dlg .est-f { display: contents; }
+#dlg .est-h { display: grid; gap: 2px; margin-inline: -8px; }
+#dlg .est-h li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 46px; gap: 14px; align-items: center; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
+#dlg .est-h li:hover { background: var(--sub); }
+#dlg .est-h li span { font-size: var(--f1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dlg .est-h li b { font-size: var(--f1); text-align: right; white-space: nowrap; }
+#dlg .est-h li b.mal { color: var(--acc-t); }
+#dlg .est-f .fd-d small.bl { display: block; font-weight: 500; color: var(--ink3); }
+#dlg .est-f .fd-d small.bl.mal { color: var(--acc-t); }
+#dlg .est-f .fd-g .fd-d { margin-top: 14px; }
+
+/* En portátil las dos tablas acortan la pista de avance para caber sin desplazamiento lateral. */
+@container vista (max-width: 1100px) {
+  .s-estaciones .est-av { grid-template-columns: 56px auto; column-gap: 8px; }
+  .s-estaciones .est-pe { min-width: 150px; }
+}

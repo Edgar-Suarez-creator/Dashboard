@@ -102,3 +102,6 @@
 #dlg .as-pasos .as-no i { border: 1.5px dashed var(--acc); color: var(--acc-t); }
 #dlg .as-pasos small { color: var(--ink3); }
 #dlg .as-marcas { gap: 6px 14px; margin-top: 14px; }
+
+/* El código de la asistencia (AT-001) no se parte en dos renglones. */
+.s-asistencias .tg td:first-child .enl-f { white-space: nowrap; }

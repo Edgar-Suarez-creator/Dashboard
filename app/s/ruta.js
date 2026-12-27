@@ -39,8 +39,17 @@ const fc = iso => iso ? h(fechaCorta(iso)) : '—';
 const pc = n => n == null ? '—' : `${num(n)} %`;
 const diaMes = iso => `${+iso.slice(8, 10)} ${MESES[+iso.slice(5, 7) - 1]}`;
 const rango = (a, b) => !b || a === b ? fechaCorta(a) : `${a.slice(0, 4) === b.slice(0, 4) ? diaMes(a) : fechaCorta(a)} → ${fechaCorta(b)}`;
-const conFechas = t => String(t ?? '').replace(/\b\d{4}-\d\d-\d\d\b/g, m => fechaCorta(m)).replace(/^./, x => x.toUpperCase());   // las fechas de un texto, como en el resto, y la primera letra en mayúscula
+// Texto de una alerta, como el resto de la pantalla: «3 equipo(s)» → «3 equipos» y «1 dossier(es) devuelto(s)» → «1 dossier devuelto»
+// (decide el número que va antes), las fechas en corto y la primera letra en mayúscula.
+const UNO = [[/equipo llegan/, 'equipo llega'], [/certificados pendientes/, 'certificado pendiente'], [/abiertos y/, 'abierto y'], [/técnica abiertas/, 'técnica abierta'], [/quedan 1 días/, 'queda 1 día']];
+function conFechas(t) {
+  let s = String(t ?? '');
+  s = s.replace(/\((e?s)\)/g, (m, pl, i) => { const n = [...s.slice(0, i).matchAll(/(?<![A-Za-z\d-])\d+(?![A-Za-z\d-])/g)].pop(); return n && +n[0] === 1 ? '' : pl; });
+  if (/^(?:solo quedan )?1 /.test(s)) UNO.forEach(([de, a]) => { s = s.replace(de, a); });
+  return s.replace(/\b\d{4}-\d\d-\d\d\b/g, m => fechaCorta(m)).replace(/\b1er\b/g, '1.er').replace(/^./, x => x.toUpperCase());
+}
 const etapaDe = k => ETAPAS.find(s => s.k === k);
+const finDeMes = iso => { const d = new Date(`${iso.slice(0, 7)}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1, 0); return d.toISOString().slice(0, 10); };
 // La fecha de cada fuente llega escrita de varias maneras: todas se muestran igual.
 function fechaFuente(x) {
   const s = String(x || '').trim();
@@ -63,14 +72,14 @@ function textos(k, s, hoy) {
     case 'inv': return { c: num(s.n), l: `${plural(s.n, 'equipo', 'equipos')} en campo` };
     case 'pre': return s.venc ? { c: `${num(s.venc)} venc.`, l: plural(s.venc, 'rutina vencida', 'rutinas vencidas') } : s.pend ? { c: `${num(s.pend)} pend.`, l: plural(s.pend, 'rutina pendiente', 'rutinas pendientes') } : { c: `${num(s.n)} al día`, l: `${plural(s.n, 'equipo', 'equipos')} al día` };
     case 'cons': return s.done ? { c: 'Entregada', l: `Entregada el ${fechaCorta(s.pron)}` } : { c: `${num(s.ejec)} %`, l: `${num(s.ejec)} % ejecutado · entrega ${fechaCorta(s.pron)}` };
-    case 'prog': return s.tipo !== 'taladro' ? { c: `${num(s.ejec)} % ejec.`, l: `Cronograma ${num(s.ejec)} % ejecutado` } : s.fin && s.fin < hoy ? { c: 'Terminó', l: 'El taladro terminó' }
+    case 'prog': return s.tipo !== 'taladro' ? { c: `${num(s.ejec)} %`, l: `Cronograma ${num(s.ejec)} % ejecutado` } : s.fin && s.fin < hoy ? { c: 'Terminó', l: 'El taladro terminó' }
       : s.dias <= 0 ? { c: 'En sitio', l: 'Taladro en sitio' } : { c: `En ${num(s.dias)} d`, l: `El taladro llega en ${plural(s.dias, 'día', 'días')}` };
     case 'ac1': return { c: `${num(s.ok)}/${num(s.n)}`, l: `${de(s.ok, s.n, 'AC1 cerrado', 'AC1 cerrados')}${vencL}` };
     case 'hc1': return { c: `${num(s.ok)}/${num(s.n)}`, l: `${de(s.ok, s.n, 'HC1 entregado', 'HC1 entregados')}${vencL}` };
     case 'dos': return s.dev ? { c: `${num(s.dev)} dev.`, l: plural(s.dev, 'dossier devuelto', 'dossieres devueltos') } : s.crit ? { c: `${num(s.crit)} crít.`, l: `${num(s.crit)} en QA crítico` }
       : { c: `${num(s.ok)}/${num(s.n)}`, l: de(s.ok, s.n, 'dossier entregado', 'dossieres entregados') };
-    case 'gar': return s.ab ? { c: plural(s.ab, 'abierta', 'abiertas'), l: plural(s.ab, 'garantía abierta', 'garantías abiertas') } : { c: plural(s.n, 'cerrada', 'cerradas'), l: plural(s.n, 'garantía cerrada', 'garantías cerradas') };
-    case 'qa': return s.ab ? { c: plural(s.ab, 'abierto', 'abiertos'), l: plural(s.ab, 'hallazgo abierto', 'hallazgos abiertos') } : { c: '0 abiertos', l: 'Sin hallazgos abiertos' };
+    case 'gar': return s.ab ? { c: `${num(s.ab)} ab.`, l: plural(s.ab, 'garantía abierta', 'garantías abiertas') } : { c: `${num(s.n)} cerr.`, l: plural(s.n, 'garantía cerrada', 'garantías cerradas') };
+    case 'qa': return s.ab ? { c: `${num(s.ab)} ab.`, l: plural(s.ab, 'hallazgo abierto', 'hallazgos abiertos') } : { c: '0 ab.', l: 'Sin hallazgos abiertos' };
     default: return { c: '—', l: 'Por integrar' };
   }
 }
@@ -103,7 +112,8 @@ export async function cargar({ texto: leer, constante, tablero }) {
     r.vk = (fin && fin < hoy ? '2' : '1') + (fin || '9999') + (cs.pron || '');   // orden de la tabla de ventanas
     ((r.det || {}).trk || []).forEach(e => { e.al = (e.al || []).map(conFechas); });
   });
-  return { ...D, hoy, base: D.locs.filter(r => r.base), rutaT: D.locs.filter(r => r.ruta && r.S.prog.ini).sort((a, b) => a.S.prog.ini.localeCompare(b.S.prog.ini)), desde: masDias(hoy, -182) };
+  return { ...D, hoy, base: D.locs.filter(r => r.base), rutaT: D.locs.filter(r => r.ruta && r.S.prog.ini).sort((a, b) => a.S.prog.ini.localeCompare(b.S.prog.ini)),
+    desde: `${masDias(hoy, -182).slice(0, 7)}-01` };   // la línea de tiempo arranca en el mes de hace 182 días, completo
 }
 
 export const cabecera = c => `<span class="eti" data-tip="${h(FUENTES.map(([k, n]) => `${n} ${fechaFuente(c.D.meta.fuentes[k])}`).join(' · '))}">${ico('reloj')}Actualizado ${h(fechaCorta(c.D.hoy))}</span>`;
@@ -114,13 +124,16 @@ const barra = (n, cls) => `<span class="bala"><i class="${cls}" style="width:${M
 const prep = n => n == null ? '—' : `<span class="rt-pp">${barra(n, n >= 80 ? '' : n >= 50 ? 'pend' : 'tarde')}<b>${num(n)} %</b></span>`;
 const LEY_PREP = `${mu('on', '80 % o más')}${mu('pend', '50 a 79 %')}${mu('acento', 'Menos de 50 %')}`;
 const alertasDe = r => `<ul class="rt-als">${r.al.map(a => `<li ${abre(r.i, CAT_ETAPA[a[1]] || '')} ${boton}>${mu(a[0] === 'bad' ? 'acento' : 'pend', a[1])}<span>${h(a[2])}</span></li>`).join('')}</ul>`;
-const celda = (r, s) => { const st = r.S[s.k].st, t = r.tx[s.k]; return st === 'na' || !EST[st] ? '<span class="rt-c na">—</span>' : `<button class="rt-c ${st}" ${abre(r.i, s.k)} data-tip="${h(`${s.t} · ${EST[st]} · ${t.l}`)}">${h(t.c)}</button>`; };
+const celda = (r, s) => { const st = r.S[s.k].st, t = r.tx[s.k]; return st === 'na' || !EST[st] ? '<span class="rt-c na">—</span>'
+  : `<button class="rt-c ${st}" ${abre(r.i, s.k)} data-tip="${h(`${s.t} · ${EST[st]} · ${t.l}`)}">${h(t.c)}</button>${s.k === 'cons' && r.S.cons.pron ? `<small class="bl">${fc(r.S.cons.pron)}</small>` : ''}`; };
 function fechaClave(r) {
-  const cs = r.S.cons, p = r.S.prog, l = [];
-  if (p.tipo === 'taladro') l.push(`${h(p.taladro.join(', '))} · ${h(rango(p.ini, p.fin))}`);
-  else if (p.tipo === 'cronograma') l.push(`Cronograma · fin ${fc(p.fin)}`);
-  if (cs.st !== 'na') l.push(cs.done ? 'Construcción entregada' : `Construcción · entrega ${fc(cs.pron)}`);
-  return l.length ? `<span class="rt-fk">${l.map(t => `<span>${t}</span>`).join('')}</span>` : '—';
+  // La fecha que manda en la locación y qué es: llegada del taladro, fin del cronograma de estaciones o entrega de construcción.
+  const cs = r.S.cons, p = r.S.prog, tip = [];
+  if (p.tipo === 'taladro') tip.push(`${p.taladro.join(', ')}: ${rango(p.ini, p.fin)}`);
+  if (p.tipo === 'cronograma') tip.push(`Cronograma de estaciones: fin ${fechaCorta(p.fin)}`);
+  if (cs.st !== 'na') tip.push(`Construcción ${cs.done ? 'entregada el' : 'con entrega el'} ${fechaCorta(cs.pron)}`);
+  const [f, t] = p.tipo === 'taladro' ? [p.ini, p.taladro.join(', ')] : p.tipo === 'cronograma' ? [p.fin, 'Fin del cronograma'] : cs.st !== 'na' ? [cs.pron, cs.done ? 'Construcción entregada' : 'Entrega de construcción'] : [];
+  return t ? `<span class="rt-fk" data-tip="${h(tip.join(' · '))}"><b>${fc(f)}</b><span>${h(t)}</span></span>` : '—';
 }
 
 // --- Tablas y filtros ---------------------------------------------------------------
@@ -164,29 +177,32 @@ function def(c) {
 // --- Etapas: las cifras de toda la ruta. Un clic deja las locaciones que esa etapa bloquea -------
 function etapas(c, F, f, x) {
   const D = c.D, t = D.tot, fe = F('etapa'), de = (a, b) => `${num(a)} de ${num(b)}`, por = (a, b) => b ? Math.round(100 * a / b) : 0;
+  // v: cifra · s: qué cuenta · x: lo que la acompaña · g: reparto [valor, color, nombre] · tip: todo junto
   const P = {
-    trk: { v: num(t.trk.rec), s: `de ${num(t.trk.n)} recibidos`, tip: `${de(t.trk.rec, t.trk.n)} equipos recibidos · ${num(t.trk.late)} tarde o vencidos · ${num(t.trk.sc)} sin compra`,
+    trk: { v: num(t.trk.rec), s: `de ${num(t.trk.n)} recibidos`, x: `${num(t.trk.late)} tarde · ${num(t.trk.sc)} sin compra`, tip: `${de(t.trk.rec, t.trk.n)} equipos recibidos · ${plural(t.trk.late, 'tarde o vencido', 'tarde o vencidos')} · ${num(t.trk.sc)} sin compra`,
       g: [[t.trk.rec, 'on', 'Recibidos'], [t.trk.pend - t.trk.sc, 'pend', 'Por llegar, con compra'], [t.trk.sc, 'acento', 'Sin compra']] },
-    inv: { v: num(t.inv.trk + t.inv.bod), s: 'equipos en campo', tip: `${num(t.inv.trk)} recibidos en sitio según tracking · ${num(t.inv.bod)} en bodega según inventario`, g: [[t.inv.trk, 'on', 'Recibidos en sitio'], [t.inv.bod, 'gris', 'En bodega']] },
-    pre: { v: num(t.pre.n - t.pre.hc1), s: 'en preservación', tip: `${num(t.pre.n - t.pre.hc1)} equipos en preservación · ${plural(t.pre.venc, 'rutina vencida', 'rutinas vencidas')} · ${num(t.pre.pend)} pendientes`,
+    inv: { v: num(t.inv.trk + t.inv.bod), s: 'equipos en campo', x: `${num(t.inv.bod)} de ellos en bodega`, tip: `${num(t.inv.trk)} recibidos en sitio según tracking · ${num(t.inv.bod)} en bodega según inventario`, g: [[t.inv.trk, 'on', 'Recibidos en sitio'], [t.inv.bod, 'gris', 'En bodega']] },
+    pre: { v: num(t.pre.n - t.pre.hc1), s: 'en preservación', x: `${plural(t.pre.venc, 'vencida', 'vencidas')} · ${num(t.pre.pend)} pend.`, tip: `${num(t.pre.n - t.pre.hc1)} equipos en preservación · ${plural(t.pre.venc, 'rutina vencida', 'rutinas vencidas')} · ${plural(t.pre.pend, 'rutina pendiente', 'rutinas pendientes')}`,
       g: [[t.pre.n - t.pre.hc1, 'on', 'En preservación'], [t.pre.hc1, 'gris', 'Ya entregados a operaciones (HC1)']] },
-    cons: { v: num(t.cons.ok), s: `de ${num(t.cons.n)} entregadas`, tip: `${de(t.cons.ok, t.cons.n)} locaciones entregadas por construcción · ${num(t.cons.tarde)} con el taladro antes de la entrega`,
+    cons: { v: num(t.cons.ok), s: `de ${num(t.cons.n)} entregadas`, x: `${num(t.cons.tarde)} con taladro antes`, tip: `${de(t.cons.ok, t.cons.n)} locaciones entregadas por construcción · ${num(t.cons.tarde)} con el taladro antes de la entrega`,
       g: [[t.cons.ok, 'on', 'Entregadas'], [t.cons.n - t.cons.ok - t.cons.tarde, 'pend', 'En curso'], [t.cons.tarde, 'acento', 'Taladro antes de la entrega']] },
-    prog: { v: num(t.prog.cl), s: 'clústeres en ruta', tip: `${num(t.prog.cl)} clústeres en la ruta del taladro · ${num(t.prog.activos)} con taladro hoy`, x: `${num(t.prog.activos)} con taladro hoy` },
-    ac1: { v: `${por(t.ac1.ok, t.ac1.n)} %`, s: `de ${num(t.ac1.n)} cerrados`, tip: `${de(t.ac1.ok, t.ac1.n)} AC1 cerrados · Exteriores y Facilidades`, g: [[t.ac1.ok, 'on', 'Cerrados'], [t.ac1.n - t.ac1.ok, 'pend', 'Sin cerrar']] },
-    hc1: { v: `${por(t.hc1.ok, t.hc1.n)} %`, s: `de ${num(t.hc1.n)} entregados`, tip: `${de(t.hc1.ok, t.hc1.n)} HC1 entregados · Exteriores y Facilidades`, g: [[t.hc1.ok, 'on', 'Entregados'], [t.hc1.n - t.hc1.ok, 'pend', 'Sin entregar']] },
-    dos: { v: `${por(t.dos.ok, t.dos.n)} %`, s: `de ${num(t.dos.n)} entregados`, tip: `${de(t.dos.ok, t.dos.n)} dossieres entregados o avalados · ${num(t.dos.dev)} devueltos · ${num(t.dos.crit)} QA críticos`,
+    prog: { v: num(t.prog.cl), s: 'clústeres en ruta', x: `${num(t.prog.activos)} con taladro hoy`, tip: `${num(t.prog.cl)} clústeres en la ruta del taladro · ${num(t.prog.activos)} con taladro hoy` },
+    ac1: { v: `${por(t.ac1.ok, t.ac1.n)} %`, s: `de ${num(t.ac1.n)} cerrados`, x: `${num(t.ac1.n - t.ac1.ok)} sin cerrar`, tip: `${de(t.ac1.ok, t.ac1.n)} AC1 cerrados · Exteriores y Facilidades`, g: [[t.ac1.ok, 'on', 'Cerrados'], [t.ac1.n - t.ac1.ok, 'pend', 'Sin cerrar']] },
+    hc1: { v: `${por(t.hc1.ok, t.hc1.n)} %`, s: `de ${num(t.hc1.n)} entregados`, x: `${num(t.hc1.n - t.hc1.ok)} sin entregar`, tip: `${de(t.hc1.ok, t.hc1.n)} HC1 entregados · Exteriores y Facilidades`, g: [[t.hc1.ok, 'on', 'Entregados'], [t.hc1.n - t.hc1.ok, 'pend', 'Sin entregar']] },
+    dos: { v: `${por(t.dos.ok, t.dos.n)} %`, s: `de ${num(t.dos.n)} entregados`, x: `${plural(t.dos.dev, 'devuelto', 'devueltos')} · ${num(t.dos.crit)} QA crít.`, tip: `${de(t.dos.ok, t.dos.n)} dossieres entregados o avalados · ${num(t.dos.dev)} devueltos · ${num(t.dos.crit)} QA críticos`,
       g: [[t.dos.ok, 'on', 'Entregados o avalados'], [t.dos.n - t.dos.ok - t.dos.dev, 'pend', 'Pendientes'], [t.dos.dev, 'acento', 'Devueltos']] },
-    gar: { v: num(t.gar.ab), s: `abiertas de ${num(t.gar.n)}`, tip: `${plural(t.gar.ab, 'garantía abierta', 'garantías abiertas')} de ${num(t.gar.n)}`, g: [[t.gar.n - t.gar.ab, 'on', 'Cerradas'], [t.gar.ab, 'acento', 'Abiertas']] },
-    ida: { v: '—', s: 'por integrar', tip: 'RBI / RCM: falta el listado por locación o TAG', x: 'RBI / RCM' },
-    qa: { v: num(t.qa.asp + t.qa.ncr + t.qa.sol), s: 'abiertos', tip: `Abiertos: ${num(t.qa.ncr)} NCR · ${num(t.qa.asp)} aspectos · ${num(t.qa.sol)} solicitudes técnicas`, x: `${num(t.qa.ncr)} NCR · ${num(t.qa.asp)} asp. · ${num(t.qa.sol)} sol.` },
+    gar: { v: num(t.gar.ab), s: `abiertas de ${num(t.gar.n)}`, x: plural(t.gar.n - t.gar.ab, 'cerrada', 'cerradas'), tip: `${plural(t.gar.ab, 'garantía abierta', 'garantías abiertas')} de ${num(t.gar.n)}`, g: [[t.gar.n - t.gar.ab, 'on', 'Cerradas'], [t.gar.ab, 'acento', 'Abiertas']] },
+    ida: { v: '—', s: 'por integrar', x: 'RBI / RCM', tip: 'RBI / RCM: falta el listado por locación o TAG' },
+    qa: { v: num(t.qa.asp + t.qa.ncr + t.qa.sol), s: 'abiertos', x: `${num(t.qa.ncr)} NCR · ${num(t.qa.asp)} asp. · ${num(t.qa.sol)} sol.`, tip: `Abiertos: ${num(t.qa.ncr)} NCR · ${plural(t.qa.asp, 'aspecto', 'aspectos')} · ${plural(t.qa.sol, 'solicitud técnica', 'solicitudes técnicas')}`,
+      g: [[t.qa.ncr, 'acento', 'NCR'], [t.qa.asp, 'pend', 'Aspectos'], [t.qa.sol, 'gris', 'Solicitudes técnicas']] },
   };
   const pieza = s => {
     const p = P[s.k], nb = s.off ? 0 : fe.filter(r => r.S[s.k].st === 'bad').length, org = s.href && porHref(s.href);
     return `<div class="rt-et${f.etapa === s.k ? ' sel' : ''}${s.off ? ' off' : ''}" data-tip="${h(`${s.t} · ${p.tip}`)}"${s.off ? '' : ` ${filtra(T, 'etapa', s.k)} ${boton}`}>
       <span class="rt-et-c"><span class="eti"><b>${s.n}</b>${h(s.c)}</span>${org ? `<button class="icb mini" data-a="abrir" data-href="${h(s.href)}" aria-label="Abrir ${h(org.nombre)}" data-tip="Abrir ${h(org.nombre)}">${ico('flecha')}</button>` : ''}</span>
       <p class="rt-et-v">${p.v}<small>${h(p.s)}</small></p>
-      <div class="rt-et-p">${p.g ? partida(p.g.map(([valor, clase, n]) => ({ valor: Math.max(0, valor), clase, tip: `${n}: ${num(valor)}` }))) : `<small>${h(p.x)}</small>`}${nb ? `<span class="rt-et-n" data-tip="${h(`${plural(nb, 'locación', 'locaciones')} de ${num(fe.length)} con esta etapa bloqueando el arranque`)}">${ico('alerta')}${num(nb)}</span>` : ''}</div>
+      <p class="rt-et-x">${h(p.x)}</p>
+      <div class="rt-et-p">${p.g ? partida(p.g.map(([valor, clase, n]) => ({ valor: Math.max(0, valor), clase, tip: `${n}: ${num(valor)}` }))) : ''}${nb ? `<span class="rt-et-n" data-tip="${h(`${plural(nb, 'locación', 'locaciones')} de ${num(fe.length)} con esta etapa bloqueando el arranque`)}">${ico('alerta')}${num(nb)}</span>` : ''}</div>
     </div>`;
   };
   const nb = x.reduce((s, r) => s + r.nb, 0), nw = x.reduce((s, r) => s + r.nw, 0), con = x.filter(r => r.al.length).length;
@@ -194,7 +210,8 @@ function etapas(c, F, f, x) {
     <div class="rt-et" data-tip="${h(`${plural(nb, 'alerta bloquea', 'alertas bloquean')} el arranque · ${num(nw)} de atención`)}" data-a="pon" data-k="tab" data-val="al" ${boton}>
       <span class="rt-et-c"><span class="eti">${ico('alerta')}Alertas cruzadas</span>${ico('flecha')}</span>
       <p class="rt-et-v">${num(nb + nw)}<small>en ${plural(con, 'locación', 'locaciones')}</small></p>
-      <div class="rt-et-p">${nb + nw ? partida([{ valor: nb, clase: 'acento', tip: `Bloquean el arranque: ${num(nb)}` }, { valor: nw, clase: 'pend', tip: `Atención: ${num(nw)}` }]) : '<small>Sin alertas con este filtro</small>'}</div>
+      <p class="rt-et-x">${nb + nw ? `${plural(nb, 'bloquea', 'bloquean')} · ${num(nw)} de atención` : 'Sin alertas con este filtro'}</p>
+      <div class="rt-et-p">${nb + nw ? partida([{ valor: nb, clase: 'acento', tip: `Bloquean el arranque: ${num(nb)}` }, { valor: nw, clase: 'pend', tip: `Atención: ${num(nw)}` }]) : ''}</div>
     </div>
     <p class="rt-ley">${mu('on', 'Listo')}${mu('pend', 'En curso o pendiente')}${mu('acento', 'Bloquea el arranque o falta')}${mu('gris', 'Informativo')}<span class="mu">— Sin datos</span><span class="eti">Etapas: totales de las ${num(D.locs.length)} locaciones</span></p>
   </div>`;
@@ -210,14 +227,14 @@ function alertas(c, F, f, x) {
         tip: `${o.k}: ${plural(o.b, 'alerta bloquea', 'alertas bloquean')} el arranque · ${num(o.w)} de atención`, sel: f.cat === o.k, attr: o.b + o.w || f.cat === o.k ? filtra(T, 'cat', o.k) : '' })), { max: Math.max(1, ...cats.map(o => o.b + o.w)) * 1.05 }) })}
     ${tarjeta({ ancho: 'c7', titulo: 'Preparación de la ruta del taladro', icono: 'ruta', extra: LEY_PREP,
       cuerpo: D.rutaT.length ? `<div class="rt-pr">${D.rutaT.map(r => `<div class="rt-pr-i" ${abre(r.i)} ${boton} data-tip="${h(`${r.loc} · ${r.tx.prog.l} · preparación ${pc(r.ready)} · ${plural(r.al.length, 'alerta', 'alertas')}`)}"><b>${h(r.loc)}</b><small>${fc(r.S.prog.ini)}</small>${barra(r.ready, r.ready >= 80 ? '' : r.ready >= 50 ? 'pend' : 'tarde')}<em>${pc(r.ready)}</em></div>`).join('')}</div>` : nada('Sin clústeres en la ruta del taladro') })}
-    ${tarjetaTabla(c.v, { id: 'ruta-al', cosa: 'locaciones', titulo: 'Alertas por locación', icono: 'lista', filas: con, por: 25, sinBarra: true, clase: 'rt-vt', orden: ['nb', -1], cols: COLS_AL, fila, vacio: 'Sin alertas con este filtro',
+    ${tarjetaTabla(c.v, { id: 'ruta-al', cosa: 'locaciones', titulo: 'Alertas por locación', icono: 'lista', filas: con, por: 25, sinBarra: true, clase: 'rt-vt rt-al', orden: ['nb', -1], cols: COLS_AL, fila, vacio: 'Sin alertas con este filtro',
       cabecera: `<span class="eti">${plural(total, 'alerta', 'alertas')} en ${plural(con.length, 'locación', 'locaciones')}</span>` })}`;
 }
 
 function programacion(c, x) {
   const D = c.D, zoom = c.e.zoom === '4' ? '4' : '2', anio = `${D.hoy.slice(0, 4)}-01-01`, A = D.tot.prog.aliados || [];
   const enLinea = x.filter(r => (r.ruta && r.S.prog.ini) || (r.S.cons.st !== 'na' && !r.S.cons.done)).sort((a, b) => (a.S.prog.ini || a.S.cons.pron || '9999').localeCompare(b.S.prog.ini || b.S.cons.pron || '9999'));
-  const hasta = masDias([D.hoy, ...enLinea.flatMap(r => [r.S.cons.pron, r.S.prog.fin])].filter(Boolean).sort().pop(), 10);
+  const hasta = finDeMes([D.hoy, ...enLinea.flatMap(r => [r.S.cons.pron, r.S.prog.fin])].filter(Boolean).sort().pop());
   const lineas = enLinea.map(r => {
     const cs = r.S.cons, p = r.S.prog, attr = abre(r.i), pie = `preparación ${pc(r.ready)} · ${plural(r.al.length, 'alerta', 'alertas')}`, bs = [], hitos = [];
     if (cs.st !== 'na') bs.push({ ini: r.cini > cs.pron ? cs.pron : r.cini, fin: cs.pron, tipo: cs.done ? '' : cs.st === 'bad' ? 'acento' : 'pend', avance: cs.done ? undefined : cs.ejec / 100, attr,
@@ -234,7 +251,7 @@ function programacion(c, x) {
       return `<section class="card kpi rt-ali" data-tip="${h(`${a.al} · ${a.alcance || ''} · fin ${fechaCorta(a.fin)} · pronóstico ${fechaCorta(a.pron)}`)}"><span class="eti">${ico('equipo')}${h(a.al)}</span>
         <p class="m">${num(e)}<small>% ejecutado</small></p><p class="rt-alc">${h(a.alcance || '')}</p>
         <div class="pista"><i style="width:${e}%"></i></div><div class="pista"><i class="gris" style="width:${p}%"></i></div>
-        <p class="pie">${mu('on', 'Ejecutado')}${mu('gris', `Prog. ${p} %`)}</p><p class="pie"><span>Fin <b>${fc(a.fin)}</b></span>${a.pron && a.pron !== a.fin ? `<span>Pron. <b class="${a.pron > a.fin ? 'mal' : ''}">${fc(a.pron)}</b></span>` : ''}</p></section>`; }).join('')}</div>
+        <p class="pie">${mu('on', 'Ejecutado')}${mu('gris', `Prog. ${p} %`)}</p><p class="pie"><span>Fin <b>${fc(a.fin)}</b></span>${a.pron ? `<span>Pronóstico <b class="${a.pron > a.fin ? 'mal' : ''}">${fc(a.pron)}</b></span>` : ''}</p></section>`; }).join('')}</div>
     ${tarjeta({ ancho: 'c12', titulo: 'Entrega de construcción y ruta del taladro', icono: 'calendario', clase: 'rt-gg',
       extra: `${mu('on', 'Construida')}${mu('pend', 'En construcción')}${mu('acento', 'Taladro antes de la entrega')}${mu('gris', 'Taladro')}${mu('rombo', '1.er completamiento')}${selector('zoom', zoom, [['2', 'Todo'], ['4', 'Detalle']])}`,
       cuerpo: lineas.length ? gantt(lineas, { desde: D.desde, hasta, hoy: D.hoy, px: +zoom }) : nada('Sin locaciones con este filtro') })}
@@ -271,7 +288,8 @@ export function vista(c) {
 }
 
 // --- Ventanas ---------------------------------------------------------------------
-// Detalle de cada etapa: columnas {t, n, clase, val (para ordenar), html} y sus filas, en el orden en que se abren.
+// Detalle de cada etapa: columnas {t, n, clase, val (para ordenar), html} y sus filas, en el orden en que se abren:
+// primero lo que sigue abierto (en AC1 y HC1, antes lo que tiene la fecha vencida) y al final lo cerrado.
 const primero = (rs, cerrado) => [...rs].sort((a, b) => cerrado(a) - cerrado(b));
 const texto = (t, k, clase) => ({ t, clase, val: e => e[k], html: e => v(e[k]) });
 const fecha = (t, k) => ({ t, val: e => e[k], html: e => fc(e[k]) });
@@ -291,9 +309,9 @@ const DET = {
   prog: r => r.S.prog.tipo === 'taladro'
     ? { filas: [r.S.prog], cols: [{ t: 'Taladro', val: e => (e.taladro || []).join(', '), html: e => v((e.taladro || []).join(', ')) }, fecha('Inicio', 'ini'), fecha('Fin', 'fin'), fecha('1.er completamiento', 'comp1'), numero('Pozos', 'pozos')] }
     : { filas: r.ep || [], cols: [texto('Aliado', 'al'), texto('Actividad', 'd', 'ancha'), fecha('Fin', 'fin'), fecha('Pronóstico', 'pron'), pct100('% programado', 'prog'), pct100('% ejecutado', 'ejec')] },
-  ac1: (r, hoy) => ({ filas: primero(r.det.ac1, e => e.st === 'CERRADO'), cols: [texto('Certificado', 'id'), texto('Subsistema', 'ss', 'ancha'),
+  ac1: (r, hoy) => ({ filas: primero(r.det.ac1, e => e.st === 'CERRADO' ? 2 : e.fp && e.fp < hoy ? 0 : 1), cols: [texto('Certificado', 'id'), texto('Subsistema', 'ss', 'ancha'),
     { t: 'Estatus', val: e => e.st, html: e => estado(e.st === 'CERRADO' ? 'ok' : e.fp && e.fp < hoy ? 'bad' : 'warn', frase(e.st)) }, fecha('Fecha programada', 'fp'), { t: 'Arranque', val: e => e.arr, html: e => v(frase(e.arr)) }] }),
-  hc1: (r, hoy) => ({ filas: primero(r.det.hc1, e => e.ent === 'ENTREGADO'), cols: [texto('HC1', 'id'), texto('Sistema', 's', 'ancha'),
+  hc1: (r, hoy) => ({ filas: primero(r.det.hc1, e => e.ent === 'ENTREGADO' ? 2 : e.fp && e.fp < hoy ? 0 : 1), cols: [texto('HC1', 'id'), texto('Sistema', 's', 'ancha'),
     { t: 'Entrega', val: e => e.ent, html: e => estado(e.ent === 'ENTREGADO' ? 'ok' : e.fp && e.fp < hoy ? 'bad' : 'warn', frase(e.ent)) }, fecha('Fecha programada', 'fp'), numero('Certificados pendientes', 'cert'), numero('Pendientes abiertos', 'pend'),
     { t: 'Dossier', val: e => e.dos, html: e => dossier(e.dos) }] }),
   dos: r => ({ filas: [...r.det.hc1.filter(e => e.dos).map(e => ({ o: 'HC1', cod: `${e.id} · ${e.s || ''}`, p: dossier(e.dos), st: e.dos, f: e.fp })),

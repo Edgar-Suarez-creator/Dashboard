@@ -54,7 +54,8 @@ export function descargarCSV(nombre, columnas, filas) {
 }
 
 // --- Gráficos que Orinoco no traía ---------------------------------------------------
-const pasoDe = tope => { const p = Math.pow(10, Math.floor(Math.log10(tope || 1))); return [1, 2, 5, 10].map(k => k * p).find(x => tope / x <= 5) || 10 * p; };
+// Paso del eje: el más fino que deja como mucho seis tramos, para que la curva llegue cerca del tope (1.064 → tope 1.200, no 2.000).
+const pasoDe = tope => { const p = Math.pow(10, Math.floor(Math.log10(tope || 1))); return [.2, .5, 1, 2, 5, 10].map(k => k * p).filter(x => x >= 1 || tope < 1).find(x => tope / x <= 6) || 10 * p; };
 // Líneas sobre una escala común (curva S, evolución). series: [{nombre, tipo: ''|'acento'|'gris'|'pend', puntos: [n|null], area}]
 // etiquetas: una por punto. marca: índice de la etiqueta que lleva la línea vertical (hoy, corte). attr: i => atributos del punto i (clic).
 export function lineas(series, { etiquetas, fmt = num, max, marca, attr } = {}) {
@@ -96,7 +97,8 @@ export function gantt(filas, { desde, hasta, hoy, px = 4, marcas = [] } = {}) {
   for (let d = new Date(desde.slice(0, 7) + '-01T00:00:00Z'); d.toISOString().slice(0, 10) <= hasta; d.setUTCMonth(d.getUTCMonth() + 1)) {
     const ini = d.toISOString().slice(0, 10), sig = new Date(d); sig.setUTCMonth(sig.getUTCMonth() + 1);
     const a = Math.max(0, X(ini)), b = Math.min(total * px, X(sig.toISOString().slice(0, 10)));
-    if (b > a) meses.push(`<span style="left:${a}px;width:${b - a}px">${px * 30 >= 54 ? mesCorto(ini) : MESES[d.getUTCMonth()][0].toUpperCase()}</span>`);
+    // Un mes que entra a medias (el eje no empieza en día 1) lleva su rótulo solo si cabe: completo, la inicial o nada.
+    if (b > a) meses.push(`<span style="left:${a}px;width:${b - a}px">${px * 30 >= 54 && b - a >= 54 ? mesCorto(ini) : b - a >= 16 ? MESES[d.getUTCMonth()][0].toUpperCase() : ''}</span>`);
   }
   const lineaDe = (f, clase, tip) => f && f >= desde && f <= hasta ? `<u class="${clase}" style="left:${X(f)}px"${tip ? ` data-tip="${h(tip)}"` : ''}></u>` : '';
   const barra = b => { const ini = b.ini < desde ? desde : b.ini, fin = b.fin > hasta ? hasta : b.fin; if (!b.ini || !b.fin || fin < desde || ini > hasta) return '';

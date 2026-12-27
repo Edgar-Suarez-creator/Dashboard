@@ -57,7 +57,7 @@ export function dona(items, { centro, sub }) {
     return a;
   }).join('');
   return `<div class="gdn"><div class="gdn-a"><svg viewBox="0 0 42 42" role="img" aria-label="${h(centro)} ${h(sub)}"><circle class="base" r="15.915" cx="21" cy="21"/>${arcos}</svg>
-    <p><b>${h(centro)}</b><small>${h(sub)}</small></p></div>
+    <p><b${String(centro).length > 6 ? ' class="lg"' : ''}>${h(centro)}</b><small>${h(sub)}</small></p></div>
     <ul>${items.map((i, n) => `<li class="${i.sel ? 'sel' : ''}" data-tip="${h(i.tip || '')}"${accion(i)}><i class="q${i.c ?? n}"></i><span>${h(i.etiqueta)}</span><b>${h(i.texto)}</b><small>${num(i.valor / total * 100)} %</small></li>`).join('')}</ul></div>`;
 }
 

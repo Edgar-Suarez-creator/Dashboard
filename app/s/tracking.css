@@ -66,3 +66,13 @@
 .s-tracking .filtros select.tf { min-width: 0; max-width: min(190px, 100%); }
 .s-tracking .hero header { flex-wrap: wrap; }
 @container vista (max-width: 640px) { .s-tracking .filtros select.tf { max-width: 100%; } }
+
+/* En portátil la matriz de material por etapa usa la letra pequeña para que quepa la columna del total. */
+@container vista (max-width: 1100px) {
+  .s-tracking .mxe td { font-size: var(--f1); padding: 7px 2px; }
+  .s-tracking .mxe th { padding: 6px 2px; }
+  .s-tracking .mxe tbody th { white-space: normal; line-height: 1.2; }
+}
+
+/* La insignia «Equipo» va debajo del número de ODB: al lado se montaba sobre la columna siguiente. */
+.s-tracking td .enl-f + .ins { display: flex; width: max-content; margin: 3px 0 2px; }

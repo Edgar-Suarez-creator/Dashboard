@@ -46,12 +46,12 @@ const COLS = [
   { k: 'proveedor', t: 'Proveedor', clase: 'ancha', val: r => r.proveedor, html: r => `${h(r.proveedor)}${r.tipo && r.tipo !== '(sin dato)' ? `<small class="bl">${h(String(r.tipo).slice(0, 70))}</small>` : ''}` },
   { k: 'disc', t: 'Disciplina', val: r => r.disc, html: r => `${h(r.disc)}<small class="bl">${h(r.grupo)}</small>` },
   { k: 'mod', t: 'Mód.', val: r => r.mod, html: r => h(r.mod) },
-  { k: 'tag', t: 'TAG', val: r => r.tag, html: r => r.tag ? h(String(r.tag).split('\n')[0].slice(0, 28)) : '—' },
+  { k: 'tag', t: 'TAG', clase: 'cod', val: r => r.tag, html: r => r.tag ? h(String(r.tag).split('\n')[0].slice(0, 28)) : '—' },
   { k: 'nivel', t: 'Nivel', val: r => r.nivel, html: r => h(r.nivel || '—') },
   { k: 'ap', t: 'Apertura', val: r => r.fecha_apertura, html: r => h(fechaCorta(r.fecha_apertura)) },
   { k: 'ci', t: 'Cierre', val: r => r.fecha_cierre, html: r => h(fechaCorta(r.fecha_cierre)) },
   { k: 'dias', t: 'Días', n: 1, val: r => r.dias, html: dias },
-  { k: 'ult', t: 'Última bitácora', val: r => r.ult_bitacora, html: r => h(fechaCorta(r.ult_bitacora)) },
+  { k: 'ult', t: 'Bitácora', val: r => r.ult_bitacora, html: r => h(fechaCorta(r.ult_bitacora)) },
 ];
 const enOrden = orden => (a, b) => (orden.indexOf(a) - orden.indexOf(b)) || String(a).localeCompare(String(b), 'es', { numeric: true });
 
@@ -106,14 +106,15 @@ const busca = q => `data-a="busca" data-q="${h(q)}"`;
 function tira(ab) {
   const con = ab.filter(r => r.dias != null);
   if (!con.length) return nada('No hay garantías abiertas con este filtro');
-  const max = Math.max(400, Math.ceil(Math.max(...con.map(r => r.dias)) / 100) * 100), casillas = {};
+  const bruto = Math.max(400, Math.ceil(Math.max(...con.map(r => r.dias)) / 100) * 100), cada = bruto > 1600 ? 400 : bruto > 800 ? 200 : 100;   // con más de ocho tramos las marcas se pisan
+  const max = Math.ceil(bruto / cada) * cada, casillas = {};
   const puntos = [...con].sort((a, b) => a.dias - b.dias).map(r => {
     const k = Math.round(r.dias / max * 60), n = casillas[k] = (casillas[k] || 0) + 1, salto = (n >> 1) * 13 * (n % 2 ? 1 : -1);
     return `<i class="${r.crit ? 'acento' : ''}" style="left:${(r.dias / max * 100).toFixed(2)}%;margin-top:${salto - 5}px" ${abre(r.i)} ${boton} data-tip="${h(`${r.rep || 'Sin VA'} · ${r.proveedor} · ${num(r.dias)} días · ${r.disc} · nivel ${r.nivel || '—'}`)}"></i>`;
   });
-  const ticks = Array.from({ length: max / 100 + 1 }, (_, i) => i * 100);
+  const ticks = Array.from({ length: Math.floor(max / cada) + 1 }, (_, i) => i * cada);
   return `<div class="tira"><div class="tira-a">${[90, 180, 365].filter(t => t < max).map(t => `<u style="left:${t / max * 100}%" data-tip="${t} días"></u>`).join('')}${puntos.join('')}</div>
-    <div class="gb-eje">${ticks.map(t => `<span style="left:${t / max * 100}%">${t}</span>`).join('')}</div></div>`;
+    <div class="gb-eje">${ticks.map(t => `<span style="left:${t / max * 100}%">${num(t)}</span>`).join('')}</div></div>`;
 }
 
 // --- Pestañas ---------------------------------------------------------------------

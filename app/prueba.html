@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Prueba de tableros</title>
+</head>
+<body>
+<!-- La misma prueba de prueba.mjs, en el navegador (no hace falta Node).
+     Con el servidor en la raíz del repositorio:  http://localhost:8791/app/prueba.html?clave=garantias
+     Sin `clave` recorre todos los tableros. Solo llama a cargar, vista, cabecera y ficha: nunca a `acciones`. -->
+<pre id="out">Probando…</pre>
+<script type="module">
+import { constante, texto, json, portada } from './datos.js';
+import { TABLEROS, tableroDe } from './secciones.js';
+import { estadoTabla } from './tabla.js';
+
+const out = document.getElementById('out'), lineas = [];
+const di = t => { lineas.push(t); out.textContent = lineas.join('\n'); };
+const pedidas = (new URLSearchParams(location.search).get('clave') || '').split(',').filter(Boolean);
+const claves = pedidas.length ? pedidas : TABLEROS.map(t => t.clave);
+const texto2 = r => texto('../' + r);   // las rutas de los tableros parten de la raíz del repositorio
+let P = null;
+const real = window.fetch;
+try { window.fetch = (r, o) => real(r === 'index.html' ? '../index.html' : r, o); P = await portada(); } catch (e) { P = null; }
+window.fetch = real;
+
+let totalAvisos = 0;
+for (const clave of claves) {
+  let avisos = 0, pintadas = 0;
+  const aviso = t => { avisos++; di('  ⚠ ' + t); };
+  try {
+    const M = await import(`./s/${clave}.js`);
+    const D = await M.cargar({ texto: texto2, constante, json: async r => JSON.parse(await texto2(r)), P, tablero: tableroDe(clave) });
+    const S = { ver: { t: {}, s: {} } };
+    const tabla = (id, cambios) => { const e = estadoTabla(S.ver, id); S.ver = { ...S.ver, t: { ...S.ver.t, [id]: { ...e, pag: 0, ...(typeof cambios === 'function' ? cambios(e) : cambios) } } }; };
+    const ctx = () => ({ S, clave, D, P, v: S.ver, e: S.ver.s[clave] || (S.ver.s[clave] = {}), tabla, pintar() {}, dialogo() {}, cerrar() {}, aviso() {}, ir() {}, preguntar() {} });
+    const revisar = (html, donde) => { pintadas++; html = String(html); for (const mal of ['undefined', 'NaN', '[object Object]', 'null</', 'Invalid Date']) if (html.includes(mal)) { const i = html.indexOf(mal); aviso(`«${mal}» en ${donde}: …${html.slice(Math.max(0, i - 90), i + 40).replace(/\s+/g, ' ')}…`); } return html; };
+    const pintar = donde => { try { return revisar((M.cabecera ? M.cabecera(ctx()) : '') + M.vista(ctx()), donde); } catch (e) { aviso(`error al pintar ${donde}: ${e.message}`); return ''; } };
+    const des = s => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    const attrs = (html, a) => [...html.matchAll(new RegExp(`data-a="${a}"([^>]*)>`, 'g'))].map(m => Object.fromEntries([...m[1].matchAll(/data-([\w-]+)="([^"]*)"/g)].map(x => [x[1], des(x[2])])));
+    const unicos = (xs, de) => [...new Map(xs.map(x => [de(x), x])).values()];
+
+    let html = pintar('inicio');
+    di(`${clave}: ${html.length} caracteres · ${(html.match(/<section class="card/g) || []).length} tarjetas · ${(html.match(/<table/g) || []).length} tablas`);
+    const vistos = new Set();
+    for (let ronda = 0; ronda < 3; ronda++) for (const p of unicos(attrs(html, 'pon'), p => p.k + '=' + p.val)) {
+      if (vistos.has(p.k + '=' + p.val)) continue; vistos.add(p.k + '=' + p.val);
+      ctx().e[p.k] = p.val; html = pintar(`${p.k}=${p.val}`);
+      for (const f of unicos(attrs(html, 'tfil'), f => f.t + f.k).slice(0, 12)) { tabla(f.t, e => ({ f: { ...e.f, [f.k]: f.val } })); pintar(`${p.k}=${p.val} + ${f.k}=${f.val}`); tabla(f.t, e => ({ f: { ...e.f, [f.k]: '' } })); }
+      for (const f of unicos(attrs(html, 'tch'), f => f.t + f.k)) { tabla(f.t, e => ({ f: { ...e.f, [f.k]: true } })); pintar(`${p.k}=${p.val} + ${f.k}`); tabla(f.t, e => ({ f: { ...e.f, [f.k]: '' } })); }
+    }
+    for (const p of unicos(attrs(html, 'alt'), p => p.k)) { ctx().e[p.k] = !ctx().e[p.k]; pintar(`alterna ${p.k}`); ctx().e[p.k] = !ctx().e[p.k]; }
+    di(`  estado propio probado: ${[...vistos].join(', ') || '(ninguno)'}`);
+    let fichas = 0;
+    if (M.ficha) for (const f of unicos(attrs(html + pintar('fichas'), 'ficha'), f => (f.tipo || '') + (f.tipo ? f.id : '')).concat(attrs(html, 'ficha').slice(0, 6))) {
+      try { const r = M.ficha(f, ctx()); if (r) { revisar(r.html || r, `ficha ${f.tipo || ''} ${f.id}`); fichas++; } } catch (e) { aviso(`error en la ficha ${f.tipo || ''} ${f.id}: ${e.message}`); }
+    }
+    for (const id of Object.keys(S.ver.res || {})) { tabla(id, { q: 'a' }); pintar(`búsqueda en ${id}`); tabla(id, { q: 'zzzzqq' }); pintar(`búsqueda vacía en ${id}`); tabla(id, { q: '' }); }
+    di(`  ${pintadas} pantallas pintadas · ${fichas} fichas · ${avisos} avisos`);
+  } catch (e) { avisos++; di(`${clave}: ⚠ no cargó · ${e.message}`); }
+  totalAvisos += avisos;
+}
+di(`FIN · ${claves.length} tableros · ${totalAvisos} avisos`);
+document.title = `FIN ${totalAvisos}`;
+</script>
+</body>
+</html>

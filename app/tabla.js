@@ -33,8 +33,8 @@ const textoDe = (x, v) => (opsDe(x, v).find(o => String(o[0]) === String(v)) || 
 // Cuántas filas deja el filtro, con su nombre. Sin filtros no se muestra; `data-n` lo lee el asistente.
 const COSA = { inicio: 'tableros', gar: 'garantías', compras: 'compras', fcompras: 'compras', an: 'compras', docs: 'documentos', acciones: 'acciones', ofertas: 'ofertas', decisiones: 'decisiones', fcot: 'cotizaciones', fprov: 'proveedores' };
 function cuenta(ver, def, activos) {
-  const n = activos ? `${filtrar(ver, def).length} de ${def.filas.length}` : String(def.filas.length);
-  return `<span class="cuenta-t" data-n="${n}"${activos ? '' : ' hidden'}>${n} ${def.cosa || COSA[def.id] || 'resultados'}</span>`;
+  const hay = filtrar(ver, def).length, n = activos ? `${hay} de ${def.filas.length}` : String(def.filas.length);
+  return `<span class="cuenta-t" data-n="${n}"${activos ? '' : ' hidden'}>${activos ? `${num(hay)} de ${num(def.filas.length)}` : num(def.filas.length)} ${def.cosa || COSA[def.id] || 'resultados'}</span>`;
 }
 
 function filtrosHtml(ver, def, plegable) {
@@ -104,7 +104,7 @@ export function tabla(ver, def) {
   const cuerpo = vista.length ? vista.map(f => `<tr${def.fila ? ' ' + def.fila(f) : ''}>${def.cols.map(c => `<td class="${c.n ? 'n' : ''}${c.clase ? ' ' + c.clase : ''}" data-t="${h(c.t)}">${c.html(f)}</td>`).join('')}</tr>`).join('')
     : `<tr class="nada"><td colspan="${def.cols.length}">${h(def.vacio || 'Sin resultados')}</td></tr>`;
   const pie = paginas > 1 ? `<nav class="pags" aria-label="Páginas"><button class="icb mini" data-a="tpg" ${t} data-p="${pag - 1}"${pag ? '' : ' disabled'} aria-label="Anterior">${ico('atras')}</button>
-      <span>${pag * por + 1}–${pag * por + vista.length} de ${fs.length}</span>
+      <span>${num(pag * por + 1)}–${num(pag * por + vista.length)} de ${num(fs.length)}</span>
       <button class="icb mini" data-a="tpg" ${t} data-p="${pag + 1}"${pag < paginas - 1 ? '' : ' disabled'} aria-label="Siguiente">${ico('flecha')}</button></nav>` : '';
   return `${def.sinBarra ? '' : filtrosHtml(ver, def)}<div class="rollo"><table class="tabla tg ${h(def.clase || '')}"><thead><tr>${cab}</tr></thead><tbody>${cuerpo}</tbody></table></div>${pie}`;
 }

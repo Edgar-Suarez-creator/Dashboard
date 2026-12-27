@@ -30,25 +30,37 @@
 .s-ruta .rt-et-n .ico { width: 13px; height: 13px; stroke-width: 2.2; }
 .s-ruta .rt-et-v { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; font-size: var(--f3); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
 .s-ruta .rt-et-v small { font-weight: 500; letter-spacing: 0; color: var(--ink3); white-space: nowrap; }
-.s-ruta .rt-et-p { display: flex; align-items: center; gap: 8px; min-height: 16px; margin-top: auto; }
+.s-ruta .rt-et-x { font-size: var(--f1); line-height: 1.35; color: var(--ink3); }
+.s-ruta .rt-et-p { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 16px; margin-top: auto; }
 .s-ruta .rt-et-p .gpa { flex: 1; height: 8px; min-width: 0; }
-.s-ruta .rt-et-p small { flex: 1; min-width: 0; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s-ruta .rt-ley { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 2px 4px 0; }
 .s-ruta .rt-ley .eti { margin-left: auto; }
 
 /* Matriz: celdas juntas y la locación fija al desplazar */
-.s-ruta .rt-mx th, .s-ruta .rt-mx td { padding: 9px 3px; }
+.s-ruta .rt-mx th, .s-ruta .rt-mx td { padding: 9px 2px; }
 .s-ruta .rt-mx td { vertical-align: middle; }
-.s-ruta .rt-mx tr > :first-child { position: sticky; left: 0; z-index: 1; min-width: 104px; max-width: 140px; padding-right: 10px; background: var(--card); white-space: normal; }
-.s-ruta .rt-mx tr > :last-child { padding-left: 10px; }
+.s-ruta .rt-mx tr > :first-child { position: sticky; left: 0; z-index: 1; min-width: 96px; max-width: 140px; padding-right: 8px; background: var(--card); white-space: normal; }
+.s-ruta .rt-mx tr > :last-child { padding-left: 8px; }
 .s-ruta .rt-mx .enl-f { white-space: normal; }
 .s-ruta .rt-mx .ord .ico { display: none; }
 .s-ruta .rt-mx .ord.on .ico { display: block; }
 .s-ruta .rt-mx .rt-pp { flex-direction: column-reverse; align-items: flex-start; gap: 3px; }
 .s-ruta .rt-vt th, .s-ruta .rt-vt td { padding-inline: 7px; }
 .s-ruta .rt-vt td { vertical-align: middle; }
-.s-ruta .rt-fk { display: grid; gap: 2px; font-size: var(--f1); line-height: 1.35; }
-.s-ruta .rt-fk span + span { color: var(--ink3); }
+/* Encabezados de dos palabras en dos renglones y nombres largos partidos: la tabla cabe sin desplazarse */
+.s-ruta .rt-vt thead th, .s-ruta .rt-vt .ord { white-space: normal; text-align: left; line-height: 1.25; }
+.s-ruta .rt-vt thead th.n, .s-ruta .rt-vt th.n .ord { text-align: right; }
+.s-ruta .rt-vt td:first-child { max-width: 170px; white-space: normal; }
+.s-ruta .rt-vt .enl-f { white-space: normal; }
+.s-ruta .rt-al td { vertical-align: top; }
+.s-ruta .rt-al td:not(:last-child) { padding-top: 14px; }
+.s-ruta .rt-fk { display: grid; gap: 1px; font-size: var(--f1); line-height: 1.3; }
+.s-ruta .rt-fk b { font-weight: 600; }
+.s-ruta .rt-fk span { max-width: 140px; color: var(--ink3); white-space: normal; }
+.s-ruta .rt-mx td small.bl { white-space: nowrap; }
+.s-ruta .rt-mx td:first-child small.bl { white-space: normal; }
+.s-ruta .rt-mx .rt-c { padding-inline: 6px; }
+.s-ruta .rt-mx .rt-c.na { padding-inline: 0; }
 .s-ruta #f-ruta-alc { max-width: 290px; }
 
 /* Alertas de una locación */
@@ -75,6 +87,7 @@
 .s-ruta .rt-ali .m { margin-bottom: 4px; }
 .s-ruta .rt-alc { min-height: 2.9em; margin-bottom: 12px; font-size: var(--f1); color: var(--ink3); }
 .s-ruta .rt-ali .pista + .pista { margin-top: 4px; }
+.s-ruta .rt-ali .pie b.mal { color: var(--acc-t); }
 
 /* Línea de tiempo con dos carriles: arriba la construcción, abajo el taladro y su 1.er completamiento */
 .s-ruta .rt-gg .gg-t i { height: 10px; margin-top: -12px; border-radius: 4px; }
@@ -87,6 +100,7 @@
 .s-ruta .rt-rg > div:first-child { padding-top: 0; border-top: 0; }
 .s-ruta .rt-rg > div:last-child { padding-bottom: 0; }
 .s-ruta .rt-rg dt { font-weight: 600; }
+.s-ruta .rt-rg dt .enl-f { white-space: normal; }
 .s-ruta .rt-rg dd { color: var(--ink2); }
 
 /* Ficha de la locación y detalle de una etapa */
@@ -114,4 +128,11 @@
 @container vista (max-width: 520px) {
   .s-ruta .rt-etapas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .s-ruta .mosaico.cinco { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* En portátil la matriz (15 columnas) aprieta sus celdas para caber sin desplazamiento lateral. */
+@container vista (max-width: 1100px) {
+  .s-ruta .rt-mx .rt-c { padding-inline: 4px; }
+  .s-ruta .rt-mx tr > :first-child { min-width: 88px; padding-right: 4px; }
+  .s-ruta .rt-mx .rt-c.na { padding-inline: 0; }
 }
