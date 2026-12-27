@@ -12,6 +12,8 @@
        http://127.0.0.1:PUERTO/app/asis/prueba_asis.html?sinbase=1&areas=garantias,qa      (sin `areas`, todas)
        …&desde=inicio     hace las preguntas con otro tablero abierto (por defecto, el de cada área)
        …&reglas=1         pasa todas las preguntas por todas las reglas de todas las áreas y cuenta las que lanzan una excepción
+       …&genera=1         arma miles de preguntas con las tablas de cada área y las compara con las filas (genera.js); &n=3000 &semilla=7 &lista=60
+                          informa aparte las plantillas reservadas (genera_reserva.js), solo con su porcentaje; &ver=reservadas muestra sus fallas
        …&q=pregunta       responde una sola pregunta y la muestra; varias, separadas por | (una conversación)
      Deja el resultado en window.RESULTADO = { total, bien, fallos: [{ area, q, espera, dio }], ms: { primera, media, peor } } y el título en «FIN bien/total».
      Cada prueba: { q, antes?: [preguntas previas], espera: { valor?, contiene?: [], destino?: { sec, tab, … }, filas?, ficha?, sinDatos?, no?: [texto o expresión que nunca debe salir] } }. -->
@@ -55,6 +57,23 @@ if (P.get('q')) {
 } else if (P.get('reglas')) {
   let n = 0; const vistas = new Set(); for (const k of todas) { const a = await _prueba.area(k, ctx(k)), ps = a && a.m.pruebas ? await a.m.pruebas(a.D, a.P) : []; for (const q of ps.flatMap(p => [...(p.antes || []), p.q])) { if (vistas.has(q)) continue; vistas.add(q); n++; RES.fallos.push(...await _prueba.reglas(q, ctx(k))); document.title = String(n); } }
   RES.total = n; RES.bien = n - new Set(RES.fallos).size; di(`${n} preguntas por todas las reglas · ${RES.fallos.length} excepciones\n${[...new Set(RES.fallos)].slice(0, 40).join('\n')}`);
+} else if (P.get('genera')) {
+  const G = await import('./genera.js'), R = await import('./genera_reserva.js').then(m => m.default, () => ({ plantillas: [] })), as = (await Promise.all(areas.map(k => _prueba.area(k, ctx(k))))).filter(Boolean), sem = +(P.get('semilla') || 7), n = +(P.get('n') || 3000), solo = P.get('plantillas');
+  // Las reservadas usan sus propias muletillas y van en la cuarta parte de las preguntas.
+  const m = Math.round(n * .75), ps = [...(P.get('solo') === 'reservadas' ? [] : G.generar(as, { semilla: sem, n: m, plantillas: solo ? G.PLANTILLAS.filter(p => solo.split(',').includes(p.id) || solo.split(',').includes(p.tipo)) : G.PLANTILLAS })), ...(solo || !R.plantillas.length || P.get('solo') === 'conocidas' ? [] : G.generar(as, { semilla: sem + 1, n: n - m, plantillas: [], reservadas: R.plantillas, muletillas: R.muletillas || G.MULETILLAS }))];
+  const cu = { conocidas: [0, 0], reservadas: [0, 0] }, tipos = {}, porA = {}, plant = {}, fallas = [], ts = []; let hechas = 0;
+  for (const p of ps) {
+    olvidar(); let mal = [], dio = '';
+    for (let i = 0; i < p.pasos.length && !mal.length; i++) { const t1 = performance.now(); try { const r = await responder(p.pasos[i], ctx(p.area)); mal = G.calificar(r, p.es[i]); dio = r.texto; } catch (e) { mal = [`error ${e.message}`]; } ts.push(performance.now() - t1); if (mal.length) mal.paso = i; }
+    const ok = !mal.length, g = p.reservada ? 'reservadas' : 'conocidas', suma = (o, k) => { const x = o[k] || (o[k] = [0, 0]); x[1]++; if (ok) x[0]++; };
+    suma(cu, g); suma(tipos, `${g} ${p.tipo}`); suma(porA, `${g} ${p.area}`); if (!p.reservada) suma(plant, p.p);
+    if (!ok) fallas.push({ ...p, mal, dio: String(dio || '').replace(/\n/g, ' / ').slice(0, 230), traza: _prueba.traza.slice(0, 2).join(' | ') });
+    if (++hechas % 50 === 0) { document.title = `${hechas}/${ps.length}`; await new Promise(r => setTimeout(r)); }
+  }
+  const pc = ([a, b]) => `${a}/${b} = ${b ? num(100 * a / b, 1) : '—'} %`, tabla = o => Object.entries(o).sort((a, b) => a[1][0] / a[1][1] - b[1][0] / b[1][1]).map(([k, v]) => `${k}: ${pc(v)}`).join('\n   ');
+  di(`CONOCIDAS ${pc(cu.conocidas)}\nRESERVADAS ${pc(cu.reservadas)} · ${R.plantillas.length} plantillas reservadas de ${R.plantillas.length + G.PLANTILLAS.length}\nms media ${Math.round(ts.reduce((a, b) => a + b, 0) / (ts.length || 1))} · peor ${Math.round(Math.max(0, ...ts))}\n\npor tipo\n   ${tabla(tipos)}\n\npor tablero\n   ${tabla(porA)}\n\npor plantilla conocida\n   ${tabla(plant)}`);
+  for (const f of fallas.filter(f => f.reservada === (P.get('ver') === 'reservadas')).filter((f, i, l) => l.length <= +(P.get('lista') || 60) || i % Math.ceil(l.length / +(P.get('lista') || 60)) === 0)) di(`\n✗ [${f.area}/${f.tabla} ${f.p}] ${f.pasos.join(' > ')}\n   ${f.mal.join(' · ')}${f.pasos.length > 1 ? ` (paso ${f.mal.paso + 1})` : ''}\n   dio ${f.dio}\n   ~ ${f.traza}`);
+  RES.total = cu.conocidas[1] + cu.reservadas[1]; RES.bien = cu.conocidas[0] + cu.reservadas[0]; RES.genera = cu;
 } else {
   const tiempos = []; let primera = 0;
   for (const k of areas) {

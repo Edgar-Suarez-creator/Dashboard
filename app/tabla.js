@@ -15,13 +15,18 @@ export const estadoTabla = (ver, id) => ({ q: '', f: {}, col: null, dir: 1, pag:
 //   orden:   [columna, dirección] inicial,  extra: HTML a la derecha de los filtros (botones)
 //   sinBarra: los filtros se pintan aparte, con barraFiltros
 // }
+// Filtro que pone el asistente cuando la barra no tiene uno igual («más de 100 M»): las filas exactas de su respuesta.
+// En el estado solo va su clave (`f._sel`); las filas y el texto de la etiqueta están aquí.
+export const elegidas = new Map();
+export function elegir(filas, texto) { const k = `sel${elegidas.size ? +[...elegidas.keys()].at(-1).slice(3) + 1 : 1}`; elegidas.set(k, { filas, texto }); if (elegidas.size > 60) elegidas.delete(elegidas.keys().next().value); return k; }
+const elegida = e => elegidas.get(e.f._sel);
 export const hayFiltro = (ver, id) => { const e = estadoTabla(ver, id); return !!plano(e.q).trim() || Object.values(e.f).some(Boolean); };
 
 // Las filas que deja el filtro. `salvo` nombra filtros que no se aplican: un gráfico por línea ignora el
 // filtro de línea, para que la elegida se vea al lado de las demás.
 export function filtrar(ver, def, salvo = []) {
-  const e = estadoTabla(ver, def.id), q = plano(e.q).trim(), vivo = x => e.f[x.k] && !salvo.includes(x.k);
-  return def.filas.filter(f => (def.filtros || []).every(x => !vivo(x) || x.test(f, e.f[x.k])) && (def.chips || []).every(x => !vivo(x) || x.test(f))
+  const e = estadoTabla(ver, def.id), q = plano(e.q).trim(), vivo = x => e.f[x.k] && !salvo.includes(x.k), sel = elegida(e);
+  return def.filas.filter(f => (!sel || sel.filas.has(f)) && (def.filtros || []).every(x => !vivo(x) || x.test(f, e.f[x.k])) && (def.chips || []).every(x => !vivo(x) || x.test(f))
     && (!q || q.split(/\s+/).every(p => plano(def.busca ? def.busca(f) : '').includes(p))));
 }
 
@@ -31,7 +36,7 @@ const opsDe = (x, v) => v && x.nombre && !x.ops.some(o => String(o[0]) === Strin
 const textoDe = (x, v) => (opsDe(x, v).find(o => String(o[0]) === String(v)) || [0, v])[1];
 
 // Cuántas filas deja el filtro, con su nombre. Sin filtros no se muestra; `data-n` lo lee el asistente.
-const COSA = { inicio: 'tableros', gar: 'garantías', compras: 'compras', fcompras: 'compras', an: 'compras', docs: 'documentos', acciones: 'acciones', ofertas: 'ofertas', decisiones: 'decisiones', fcot: 'cotizaciones', fprov: 'proveedores' };
+const COSA = { gar: 'garantías', compras: 'compras', fcompras: 'compras', an: 'compras', docs: 'documentos', acciones: 'acciones', ofertas: 'ofertas', decisiones: 'decisiones', fcot: 'cotizaciones', fprov: 'proveedores' };
 function cuenta(ver, def, activos) {
   const hay = filtrar(ver, def).length, n = activos ? `${hay} de ${def.filas.length}` : String(def.filas.length);
   return `<span class="cuenta-t" data-n="${n}"${activos ? '' : ' hidden'}>${activos ? `${num(hay)} de ${num(def.filas.length)}` : num(def.filas.length)} ${def.cosa || COSA[def.id] || 'resultados'}</span>`;
@@ -43,6 +48,7 @@ function filtrosHtml(ver, def, plegable) {
       ${def.antes || ''}${def.busca ? `<label class="buscar" id="q-${h(def.id)}-c" data-rot="Buscar: ${h(e.q)}">${ico('buscar')}<input class="tq" id="q-${h(def.id)}" ${t} value="${h(e.q)}" placeholder="Buscar" aria-label="Buscar" autocomplete="off" maxlength="80"></label>` : ''}
       ${(def.filtros || []).filter(x => !x.oculto || e.f[x.k]).map(x => `<select class="tf${e.f[x.k] ? ' on' : ''}" id="f-${h(def.id)}-${h(x.k)}" ${t} data-k="${h(x.k)}" aria-label="${h(x.t)}" data-rot="${h(x.t)}: ${h(textoDe(x, e.f[x.k]))}"><option value="">${h(x.t)}</option>${opsDe(x, e.f[x.k]).map(([v, tx]) => `<option value="${h(v)}"${String(e.f[x.k] ?? '') === String(v) ? ' selected' : ''}>${h(tx)}</option>`).join('')}</select>`).join('')}
       ${(def.chips || []).map(x => `<button class="chip" id="c-${h(def.id)}-${h(x.k)}" aria-pressed="${!!e.f[x.k]}" data-a="tch" ${t} data-k="${h(x.k)}" data-rot="${h(x.t)}">${e.f[x.k] ? ico('ok') : ''}${h(x.t)}</button>`).join('')}
+      ${elegida(e) ? `<button class="chip puesto" id="c-${h(def.id)}-_sel" data-a="tquita" ${t} data-k="_sel" data-rot="${h(elegida(e).texto)}" data-tip="Filtro del asistente" aria-label="Quitar ${h(elegida(e).texto)}">${h(elegida(e).texto)}${ico('x')}</button>` : ''}
       ${activos ? `<button class="chip quitar" data-a="tlim" ${t}>${ico('x')}Quitar filtros</button>` : ''}
       ${cuenta(ver, def, activos)}
       ${def.extra || ''}${plegable ? `<button class="icb mini plegar" data-a="plegar" aria-expanded="true" aria-label="Plegar los filtros" data-tip="Plegar los filtros">${ico('arriba')}</button>` : ''}</div>`;
@@ -54,7 +60,8 @@ function filtrosMini(ver, def) {
   const puesto = (pid, k, rot, texto) => `<button class="chip puesto" id="${pid}" data-a="tquita" ${t} data-k="${h(k)}" data-rot="${h(rot)}" data-tip="${h(rot)}" aria-label="Quitar ${h(rot)}">${h(texto)}${ico('x')}</button>`;
   const puestos = [...(plano(e.q).trim() ? [puesto(`q-${id}-c`, '', `Buscar: ${e.q}`, `«${e.q}»`)] : []),
     ...(def.filtros || []).filter(x => e.f[x.k]).map(x => puesto(`f-${id}-${h(x.k)}`, x.k, `${x.t}: ${textoDe(x, e.f[x.k])}`, textoDe(x, e.f[x.k]))),
-    ...(def.chips || []).filter(x => e.f[x.k]).map(x => puesto(`c-${id}-${h(x.k)}`, x.k, x.t, x.t))];
+    ...(def.chips || []).filter(x => e.f[x.k]).map(x => puesto(`c-${id}-${h(x.k)}`, x.k, x.t, x.t)),
+    ...(elegida(e) ? [puesto(`c-${id}-_sel`, '_sel', elegida(e).texto, elegida(e).texto)] : [])];
   return `<div class="filtros">
       <button class="chip plegar" data-a="plegar" aria-expanded="false">${ico('filtro')}Filtros${puestos.length ? ` · ${puestos.length}` : ''}${ico('abajo')}</button>
       ${def.mini || ''}${puestos.join('')}

@@ -242,6 +242,24 @@ section.card > .gm, section.card > .ga, section.card > .gp, section.card > .gdn 
 .gc-c > span { height: 28px; display: grid; place-items: end center; font-size: var(--f1); color: var(--ink3); }
 .gc-c.sel > span { color: var(--ink); font-weight: 600; }
 
+/* Carriles: la línea de tiempo de los taladros. Los nombres completos salen cuando caben; si no, el número. */
+.gca { container-type: inline-size; overflow-x: auto; }
+.gca-r { position: relative; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 18px; row-gap: 14px; align-items: center; padding: 0 2px 12px 0; }
+.gca-m { grid-column: 2; position: relative; height: 40px; font-size: var(--f1); color: var(--ink3); }
+.gca-m span { position: absolute; bottom: 0; padding-left: 5px; white-space: nowrap; }
+.gca-e { grid-column: 1; font-size: var(--f2); font-weight: 600; }
+.gca-t { grid-column: 2; position: relative; height: 40px; background: var(--sub); border-radius: 8px; }
+.gca-t u { position: absolute; top: -14px; bottom: 0; width: 1px; background: var(--line); }
+.gca-b { position: absolute; top: 6px; height: 28px; display: grid; align-items: center; padding: 0 8px; border-radius: 6px; background: var(--ink); color: var(--card); font-size: var(--f1); font-weight: 600; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.gca-b.acento { background: var(--acc); color: #111315; }
+.gca-b.sel { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); z-index: 2; }
+.gca-b .co { display: none; }
+.gca-t s { position: absolute; bottom: -7px; width: 14px; height: 14px; margin-left: -7px; border-radius: 3px; transform: rotate(45deg); background: var(--card); box-shadow: inset 0 0 0 2.5px var(--ink); z-index: 3; cursor: pointer; }
+.gca-m em { position: absolute; top: 0; transform: translateX(-50%); font-style: normal; font-weight: 600; color: var(--ink); }
+.gca-t u.hoy { width: 2px; margin-left: -1px; background: var(--ink); z-index: 2; box-shadow: 0 0 0 2px var(--card); }
+@container (max-width: 1040px) { .gca-b { padding: 0 6px; } .gca-b span { display: none; } .gca-b .co { display: block; } }
+@container (max-width: 620px) { .gca-r { min-width: 900px; } }
+
 .gdn { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; }
 .gdn-a { position: relative; flex: 0 0 156px; }
 .gdn-a svg { display: block; width: 100%; }
@@ -1072,7 +1090,6 @@ button.ins:hover { border-color: var(--line2); }
   .app.mini .lado nav button { width: 42px; padding: 0; justify-content: center; }
   .app.mini .cuenta { flex-direction: column; gap: 4px; padding: 8px 6px; }
 }
-@media (min-width: 861px) and (max-width: 1240px) { .app.mini.con-panel { grid-template-columns: 68px minmax(0, 1fr); } }
 @media (max-width: 860px) { .lado-c { display: none; } }
 .filtros .plegar { margin-left: auto; }
 .filtros .chip.plegar { margin-left: 0; background: var(--card); }
@@ -1294,14 +1311,13 @@ b.mal, .mal { color: var(--acc-t); }
   :root { --f2: 13px; --f4: 27px; }
   .app:not(.mini) { grid-template-columns: 196px minmax(0, 1fr); }
   .app.con-panel:not(.mini) { grid-template-columns: 196px minmax(0, 1fr); }
-  .app.mini.con-panel { grid-template-columns: 68px minmax(0, 1fr); }
-  /* El asistente se abre encima, a la derecha, en vez de estrechar el tablero */
-  .con-panel .asis { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, calc(100vw - 24px)); z-index: 40; box-shadow: var(--sh2); }
+  /* El asistente va al lado, no encima: mueve el tablero mientras responde y hay que verlo. El menú se recoge a iconos (app.js). */
+  .app.mini.con-panel { grid-template-columns: 68px minmax(0, 1fr) 360px; }
+  .con-panel .asis { position: static; width: auto; }
   .app:not(.mini) .lado { padding-left: 14px; padding-right: 8px; }
   #vista { padding-inline: 18px; }
   .card { padding: 18px 18px 20px; }
 }
-@media (min-width: 861px) and (max-width: 1240px) { .app.con-panel:not(.mini) { grid-template-columns: 196px minmax(0, 1fr); } }
 
 /* El título de una cifra parte en dos líneas si no cabe (antes se salía de la tarjeta en pantallas de portátil). */
 .kpi > .eti { display: flex; align-items: flex-start; white-space: normal; line-height: 1.3; }

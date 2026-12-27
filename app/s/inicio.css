@@ -1,0 +1,18 @@
+/* Inicio: solo lo que no traen las piezas comunes. */
+.in-ley { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.inicio .gb-e { max-width: 210px; }
+.in-u { color: var(--ink3); }
+.in-al { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.inicio .in-al li { display: block; position: relative; padding: 0 0 0 14px; }
+.in-al li::before { content: ""; position: absolute; left: 0; top: .5em; width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
+.in-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--ink3); }
+.in-ok .ico { width: 14px; height: 14px; }
+.in-ce { display: grid; gap: 26px; }
+.in-ce p { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 8px; }
+.in-ce p b { font-size: var(--f3); font-weight: 600; letter-spacing: -.02em; }
+.in-ce small { display: block; margin-top: 6px; color: var(--ink3); }
+.in-m { display: block; height: 14px; border-radius: 5px; background: var(--track); overflow: hidden; }
+.in-m i { display: block; height: 100%; min-width: 3px; border-radius: 3px 5px 5px 3px; background: var(--ink); }
+.mu i.in-ro { width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); background: var(--card); box-shadow: inset 0 0 0 2px var(--ink); }
+.inicio .in-col { display: grid; gap: 16px; align-content: stretch; grid-template-rows: 1fr auto; }
+.inicio .tabla .enl-f, .inicio .tabla td:nth-child(2), .inicio .tabla td:nth-child(2) small { white-space: nowrap; }

@@ -164,16 +164,18 @@ export const GENTE = /\b(quien|quienes|personas?|personal|gente|integrantes?|fun
 export const AJENO = /\b(taladros?|pozos?|case|cuma|embr|wdcs|cmo|pad|mito|centauros|odbs?|tags?|proveedor(es)?|vendors?|asistencias?|transformador(es)?|valvulas?|tuberias?|dossier(es)?|hc ?1|ac ?1|qa|ncr|hallazgos?|preservacion|inventarios?|bodegas?|compras?|locacion(es)?|abiertas?|cerradas?|vencid[oa]s?|arranque|construccion|clusters?|avance|presupuesto|valor|at \d+|petroworks|equipos (pendientes|atrasados|mayores)|panorama)\b/;
 
 // Lo que no se muestra: cédulas, correos, teléfonos y claves.
-const PRIV = /\b(cedulas?|cc|c\.?c\.?|numeros? de (documento|identificacion|identidad|celular|telefono|contacto)|documento de identidad|identificacion|doc ?pasajero|correos?|e-?mails?|mails?|telefonos?|celular(es)?|whats?app|contrasenas?|passwords?|claves?|tokens?|direccion de (la )?(casa|residencia)|datos personales|edad|cumpleanos|fecha de nacimiento|tipo de sangre|eps|estado civil|salarios?|sueldos?|cuanto gana)\b/;
+const PRIV = /\b(cedulas?|cc|c\.?c\.?|numeros? de (documento|identificacion|identidad|celular|telefono|contacto)|(?:documentos?|papeles|carnets?|carnes?|tarjetas?|datos|fotocopias?|copias?) (?:de |del |la |su )*(?:identidad|identificacion|ciudadania|cedulas?)|identificacion(?:es)?|pasaportes?|rut|doc ?pasajero|correos?|e-?mails?|mails?|telefonos?|celular(es)?|whats?app|contrasenas?|passwords?|claves?|tokens?|direccion de (la )?(casa|residencia)|datos personales|edad|cumpleanos|fecha de nacimiento|tipo de sangre|eps|estado civil|salarios?|sueldos?|cuanto gana)\b/;
+// «Los documentos de la gente que sube», «los papeles personales»: de personas. Los documentos de un sistema o de un equipo son otra cosa.
+const PAPELES = /\b((?:documentos?|papeles|fotocopias?|documentacion) (?:personal(?:es)?\b|(?:de|del) (?:l[ao]s? |tod[oa]s? |cada |un[oa]? |es[ae] )*(?:personas?|personal|gente|ingenier\w*|tecnic[oa]s?|electricistas?|coordinador\w*|pasajer[oa]s?|trabajador\w*|funcionari[oa]s?|integrantes?|companer[oa]s?|que (?:sub|baj|ingres|sal|entr|viaj|vuel)\w*)))\b/;
 export function privado(qn, hayPersona) {
   if (/\bpalabras? claves?\b/.test(qn)) return '';
   if (/\bque (significa|es) (cc|c\.c)\b|\bcentros? de costos?\b/.test(qn)) return '';
-  const m = qn.match(PRIV);
+  const m = qn.match(PRIV) || qn.match(PAPELES);
   if (!m) return (hayPersona || /\b(quien|persona|pertenece|de quien)\b/.test(qn)) && /(^|\s)\d[\d.]{6,}(?=\s|$)/.test(qn) ? 'cédulas' : '';
   const w = m[1];
   return /corr|mail/.test(w) ? 'correos' : /tele|celu|what|contacto/.test(w) || /celular|telefono|contacto/.test(w) ? 'teléfonos' : /clave|contras|pass|token/.test(w) ? 'claves' : /salar|sueld|gana/.test(w) ? 'salarios' : /direccion|datos|edad|cumple|nacim|sangre|eps|civil/.test(w) ? 'datos personales' : 'cédulas';
 }
-export const respPrivado = (que, fuente, destino, sugerencias) => arma({ titulo: `No muestro ${que}`, lead: 'Los datos personales no se responden aquí: ni cédulas, ni correos, ni teléfonos, ni claves. Sí puedo decirle el cargo, el área, el turno, dónde está y cuándo sube o baja una persona.', fuente, destino, sugerencias, extra: { privado: true } });
+export const respPrivado = (que, fuente, destino, sugerencias) => arma({ titulo: `No muestro ${que}`, lead: 'Los datos personales no se entregan aquí, sin importar el motivo: ni cédulas ni otros documentos de identidad, ni correos, ni teléfonos, ni claves. Tampoco por una emergencia, un viaje o un trámite: quien esté autorizado los ve en Schedule con su clave. Sí puedo decirle el cargo, el área, el turno, dónde está y cuándo sube o baja una persona.', fuente, destino, sugerencias, extra: { privado: true } });
 
 // === Respuesta ==============================================================================
 // Clases del buscador (ask-…), que ya tienen estilo en el panel. `texto` es lo mismo sin formato.
@@ -271,6 +273,12 @@ const idxO = D => memo.get(D) || memo.set(D, indice(D.personas, p => p.nombre)).
 const VOC = new Set('organigrama coordinador coordinadores lideres integrador especialidad especialidades cargo estaciones exteriores transversal materiales ecopetrol electrico electricos electricistas mecanicos mecanica instrumentacion instrumentistas planeacion certificacion certificadores logistica perforacion rotativa estatica ingenieros tecnicos personas integrantes trabajan reporta reportan facilidades fotografia'.split(' '));
 
 const sinT = p => p.espec.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/^TECNICO /, '');
+// «Técnicos» es el cargo Técnico. «Tec exp» (técnico experto) es otro cargo: se nombra aparte para que la cuenta sea la del filtro del tablero.
+const sinTil = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+export const cargoTec = qn => /\b(expert[oa]s?|tec exp)\b/.test(qn) ? { txt: 'con cargo de técnico experto', test: c => /^TEC\w* EXP/.test(sinTil(c)) } : { txt: 'con cargo técnico', test: c => /^TECNIC[OA]$/.test(sinTil(c)), otro: { txt: 'técnico experto', test: c => /^TEC\w* EXP/.test(sinTil(c)) } };
+// Ciudades de una ruta de viaje («Bog - Mor - Vll»): Morichal es el aeropuerto del campo, no una ciudad de origen.
+const CIUD = { BOG: 'Bogotá', VLL: 'Villavicencio', PG: 'Puerto Gaitán' };
+export const ciudadesDe = ruta => [...new Set(String(ruta || '').toUpperCase().split(/\s*-\s*/).map(x => CIUD[x.trim()]).filter(Boolean))];
 // Condiciones de un texto: especialidad o equipo, área, cargo, nivel, ruta, empresa y turno.
 function filtrosO(D, qn) {
   const F = [], pon = (k, txt, test, f) => F.push({ k, txt, test, f }), equipo = /\b(equipo|grupo|cuadro|cuadrilla|escuadra)\b/.test(qn) && !/\btecnic[oa]s?\b/.test(qn); let resto = ` ${qn} `;
@@ -281,7 +289,7 @@ function filtrosO(D, qn) {
     else F.push({ k: 'esp', d: k, nom, txt: `de ${nom}`, test, f: gs.length === 1 ? { grupo: gs[0] } : null, q: nom.split(' ')[0].slice(0, 7) });
     resto = resto.replace(re, ' '); }
   for (const [k, re] of AREA) if (re.test(resto) && AREAS(D).includes(k)) pon('area', k === 'ECOPETROL' ? 'de Ecopetrol' : `en ${nomArea(D, k)}`, p => p.area === k, { area: k });
-  if (/\btecnic[oa]s?\b|\bt1a\b/.test(qn)) pon('cargo', 'con cargo técnico', p => /^TEC/.test(p.cargo.normalize('NFD').replace(/[\u0300-\u036f]/g, '')), null);
+  if (/\btecnic[oa]s?\b|\bt1a\b/.test(qn)) { const x = cargoTec(qn); pon('cargo', x.txt, p => x.test(p.cargo), { car: (D.personas.find(p => x.test(p.cargo)) || {}).car }); F[F.length - 1].otro = x.otro; }
   if (/\bingenier[oa]s?\b/.test(qn)) pon('cargo', 'con cargo de ingeniero', p => /^INGENIERO/.test(p.cargo), { car: (D.personas.find(p => /^INGENIERO/.test(p.cargo)) || {}).car });
   if (/\bcoordinador(es|as|a)?\b|\bcuant[oa]s (\w+ )?coordinan?\b/.test(qn)) pon('nivel', 'de coordinación', p => p.nivel === 'coord', { grupo: 'Coordinación ATIP' });
   if (/\bremot[oa]s?\b/.test(qn) && /\b(ruta|organigrama)\b/.test(qn)) pon('ruta', 'con ruta remota', p => /^remoto/i.test(p.ruta), null);
@@ -310,6 +318,7 @@ const nombreFull = r => !!r.n && !r.n.aprox && !r.n.sobra.length && r.ps.length 
 const sub = p => [p.esp, p.ar].filter(Boolean).join(' · ');
 const filtraO = (D, F) => D.personas.filter(p => F.every(x => x.test(p)));
 const destF = (F, tab = 'lista') => { const f = Object.assign({}, ...F.map(x => x.f || {})), q = F.filter(x => !x.f && x.q).map(x => x.q).join(' '); return irO({ tab }, { tabla: { id: 'org', q, f } }); };
+const LISTADO = /\b(lista|listas|listado|directorio|nomina|relacion) (?:completa |completo |total |general |entera )?(?:de |del |con )/;
 const tablaP = (ps, cols) => { const C = { esp: ['Especialidad', p => h(p.esp)], ar: ['Área', p => h(p.ar)], car: ['Cargo', p => h(p.car)], grupo: ['Equipo', p => h(p.grupo)] }; return tbl(['Persona', ...cols.map(c => C[c][0])], ps.slice(0, MAXF).map(p => [chip(p.nom, `quién es ${p.nom}`), ...cols.map(c => C[c][1](p))])) + mas(ps.length); };
 
 // A quién responde alguien, según lo que el organigrama sí trae: nivel y área. No trae jefe directo.
@@ -399,12 +408,15 @@ const especiales = [
 
   // Listas y conteos por área, especialidad, equipo, cargo o turno.
   { id: 'org-lista', puntaje: (qn, t) => { const r = lee(t.q ?? qn, t), c = r.qn, por = /\b(por|segun|cada)\b/.test(c) && DIM.some(([, , re]) => re.test(c)), cu = /\b(cuant[oa]s|numero de|total|cantidad|suma|que porcentaje|porcentaje)\b/.test(c); if (r.n && !r.n.aprox) return .1; if (r.empresas) return /^(|inicio|general|organigrama|schedule)$/.test(t.abierto || '') ? .93 : .7;
+      if (LISTADO.test(c) && r.gente && !r.F.length && !r.tiempo && !AJENO.test(c)) return t.abierto === 'schedule' ? .4 : .97;
       if (r.lleva && r.F.some(x => x.k === 'esp') && !AJENO.test(c)) return c.split(' ').length <= 9 ? 1.25 : .97;
-      const orga = /\borganigrama\b/.test(c), g = r.gente || /\bequipo (de|electric|mecanic|civil|hse|ida)\b/.test(c) || /\bcuantos somos\b/.test(c), sch = r.tiempo && !/\borganigrama\b/.test(c) && !(por && /\bpor turno\b/.test(c) && !/\b(hoy|campo|manana|semana)\b/.test(c)); if (AJENO.test(c) && !r.gente && !orga) return 0; if (sch) return .35; const suelta = r.gente && /\bequipo\b/.test(c) && !/\b(quien(es)?|personal|personas?)\b/.test(c) ? .28 : 0;   // el motor toma «equipo» por una máquina y resta .3
+      const orga = /\borganigrama\b/.test(c), g = r.gente || /\bequipo (de|electric|mecanic|civil|hse|ida)\b/.test(c) || /\bcuantos somos\b/.test(c), sch = r.tiempo && !/\borganigrama\b/.test(c) && !(por && /\bpor turno\b/.test(c) && !/\b(hoy|campo|manana|semana)\b/.test(c)); if (AJENO.test(c) && !r.gente && !orga) return 0; if (sch) return t.abierto === 'organigrama' && r.F.some(x => x.k === 'turno') && !/\b(hoy|campo|manana|semana|descans\w*|sub\w*|baj\w*|entra\w*|sale\w*|ingres\w*|schedule|duerme\w*|hotel\w*|habitacion\w*|donde|cuando)\b/.test(c) && !fechasDe(t.q ?? qn, t.hoy) ? 1.05 : .35; const suelta = r.gente && /\bequipo\b/.test(c) && !/\b(quien(es)?|personal|personas?)\b/.test(c) ? .28 : 0;   // el motor toma «equipo» por una máquina y resta .3
       const sup = /\b(mas|menos|mayor|menor) (personas|gente|personal|integrantes)\b/.test(c); if (/\bcuant[oa]s (personas |integrantes )?somos\b/.test(c)) return 1.1;
       return orga && (cu || por || r.F.length) ? .94 : g && (por || sup) ? .95 : g && r.F.length ? .95 + suelta : g && cu ? .82 : por && cu && !AJENO.test(c) ? .6 : r.F.length && cu ? (t.abierto === 'organigrama' ? .9 : .45) : 0; },
     responde: (q, t) => {
       const D = t.D, r = lee(q, t), c = r.qn, fu = fuenteO(D), por = /\b(por|segun|cada)\b/.test(c), sup = c.match(/\b(mas|menos|mayor|menor) (personas|gente|personal|integrantes|numero|cantidad)\b/), dims = DIM.filter(([, , re]) => re.test(c)); let F = r.F;
+      // «Quiero la lista completa del personal»: se cuenta y se abre la pestaña Lista.
+      if (LISTADO.test(c) && !F.length && !por && !sup) { const S = [...D.personas].sort((a, b) => a.nom.localeCompare(b.nom, 'es')); return arma({ titulo: 'Lista de personas', lead: `El organigrama tiene <b>${plural(S.length, 'persona', 'personas')}</b>. La lista completa está en la pestaña Lista.`, cuerpo: tablaP(S, ['esp', 'ar']), valor: S.length, filas: S.length, fuente: fu, destino: irO({ tab: 'lista' }), extra: { mover: true } }); }
       const areas = F.filter(x => x.k === 'area'), discs = F.filter(x => x.k === 'esp');
       // Dos áreas o dos especialidades en la misma pregunta: se comparan.
       const emp = F.filter(x => x.k === 'empresa' || x.f && x.f.area === 'ECOPETROL'), comp = r.partes || (emp.length > 1 ? emp : areas.length > 1 ? areas : discs.length > 1 ? discs : ['cargo', 'nivel', 'turno'].map(k => F.filter(x => x.k === k)).find(x => x.length > 1) || null);
@@ -423,7 +435,8 @@ const especiales = [
       if (!ps.length) return arma({ titulo: 'Ninguna persona', lead: `El organigrama no tiene personas ${h(txtF)}.`, valor: 0, filas: 0, fuente: fu, destino: irO(), sugerencias: ['Cuántas personas hay por especialidad'] });
       const unaE = new Set(ps.map(p => p.esp)).size === 1, unaA = new Set(ps.map(p => p.ar)).size === 1, o = { jefe: 0, coord: 1, lider: 1, equipo: 2 }, S = [...ps].sort((a, b) => o[a.nivel] - o[b.nivel] || a.nom.localeCompare(b.nom, 'es'));
       const eq = F.find(x => x.equipo && x.todos > ps.length), ec = areas.length === 1 && F.length === 1 && areas[0].f.area !== 'ECOPETROL' ? D.personas.filter(p => p.area === 'ECOPETROL' && p.extra.includes(areas[0].f.area)) : [];
-      const ademas = (eq && F.length === 1 ? ` Con los técnicos, que forman otro equipo, son ${num(eq.todos)} de ${h(eq.nom)}.` : '') + (ec.length ? ` Además la atiende${ec.length > 1 ? 'n' : ''} ${plural(ec.length, 'persona', 'personas')} de Ecopetrol.` : '');
+      const xt = F.find(x => x.otro), nx = xt ? filtraO(D, F.filter(x => x !== xt)).filter(p => xt.otro.test(p.cargo)).length : 0, tn = F.find(x => x.k === 'turno'), nt = tn ? D.personas.filter(p => p.turno && p.turno !== tn.f.turno && p.turno.startsWith(tn.f.turno)) : [];
+      const ademas = (nx ? ` Aparte hay ${num(nx)} con cargo de ${xt.otro.txt}.` : '') + (nt.length && F.length === 1 ? ` Con ${lista([...new Set(nt.map(p => p.turno))].map(z => `«${h(z)}»`))} serían ${num(ps.length + nt.length)}.` : '') + (eq && F.length === 1 ? ` Con los técnicos, que forman otro equipo, son ${num(eq.todos)} de ${h(eq.nom)}.` : '') + (ec.length ? ` Además la atiende${ec.length > 1 ? 'n' : ''} ${plural(ec.length, 'persona', 'personas')} de Ecopetrol.` : '');
       return arma({ titulo: `Personas ${txtF}`, lead: `<b>${plural(ps.length, 'persona', 'personas')}</b>${unaE || F.some(x => x.k === 'esp') ? `${unaA ? `, en ${h(ps[0].ar)}` : `: ${conteo(ps, 'ar').map(([a, n]) => `${num(n)} en ${h(a)}`).join(', ')}`}` : ''}.${ademas}`, cuerpo: tablaP(S, [...(unaE ? [] : ['esp']), ...(unaA ? ['car'] : ['ar'])]), valor: ps.length, filas: ps.length, fuente: fu, destino: destF(F), sugerencias: [`Quiénes están hoy en campo ${F.map(x => x.nom ? `de ${x.nom}` : x.txt).join(' ')}`, 'Cuántas personas hay por especialidad'], extra: { personas: ps.map(p => p.nombre) } });
     } },
 
@@ -444,20 +457,25 @@ const especiales = [
     responde: (q, t) => { const D = t.D; return arma({ titulo: 'Organigrama', lead: `Es del <b>${fechaCorta(D.corte)}</b>${D.generado && D.generado > D.corte ? ` (página generada el ${fechaCorta(D.generado)})` : ''}. Reúne ${plural(D.personas.length, 'persona', 'personas')} de ${h(lista(D.areas.map(a => a.nombre)))}, en ${plural(D.grupos.filter(g => g !== 'Ecopetrol' && g !== 'Coordinación ATIP').length, 'equipo', 'equipos')} por especialidad.`, valor: D.personas.length, fuente: fuenteO(D), destino: irO() }); } },
 ];
 
+// Sinónimos de los cargos que de verdad están en los datos.
+export const valoresCargo = L => { const o = {}; [...new Set(L.filter(Boolean))].forEach(v => { const x = sinTil(v); if (/^TECNIC[OA]$/.test(x)) o[v] = ['tecnicos', 'tecnicas']; else if (/^TEC\w* EXP/.test(x)) o[v] = ['tecnico experto', 'tecnicos expertos']; else if (/^INGENIER/.test(x)) o[v] = ['ingenieros', 'ingenieras']; else if (/^CERTIF/.test(x)) o[v] = ['certificadores']; else if (/^LOG/.test(x)) o[v] = ['logistico', 'logisticos']; }); return o; };
 export default {
   clave: 'organigrama', nombre: 'Organigrama',
-  sinonimos: ['organigrama', 'quien es quien', 'equipo de trabajo', 'estructura del equipo', 'integrantes', 'areas del equipo', 'jerarquia', 'cargos', 'personas', 'gente', 'integrantes', 'trabajadores', 'coordinador', 'especialidad', 'electricistas', 'instrumentistas', 'cuantos trabajan', 'cuantas trabajan', 'quienes trabajan', 'cuantos laboran', 'quienes laboran', 'quien lleva el tracking', 'quien maneja el tracking', 'quien lleva la preservacion', 'cuantos somos', 'cuantas personas somos', 'ecopetrol y cuantos de applus', 'applus y cuantos de ecopetrol', 'ecopetrol y applus', 'applus y ecopetrol', 'cuantos electricos', 'cuantos mecanicos', 'cuantos civiles'],
+  sinonimos: ['organigrama', 'quien es quien', 'equipo de trabajo', 'estructura del equipo', 'integrantes', 'areas del equipo', 'jerarquia', 'cargos', 'personas', 'gente', 'integrantes', 'trabajadores', 'coordinador', 'especialidad', 'electricistas', 'instrumentistas', 'cuantos trabajan', 'cuantas trabajan', 'quienes trabajan', 'cuantos laboran', 'quienes laboran', 'quien lleva el tracking', 'quien maneja el tracking', 'quien lleva la preservacion', 'cuantos somos', 'cuantas personas somos', 'ecopetrol y cuantos de applus', 'applus y cuantos de ecopetrol', 'ecopetrol y applus', 'applus y ecopetrol', 'cuantos electricos', 'cuantos mecanicos', 'cuantos civiles', 'personal', 'turno', 'lista del personal', 'lista de personal', 'lista completa del personal', 'listado del personal', 'lista de personas', 'tecnicos', 'ingenieros', 'documentos de identidad', 'papeles de identidad', 'identidad', 'pasaporte', 'pasaportes'],
   tablas: D => [{
-    id: 'org', uno: 'persona', varios: 'personas', sinonimos: ['integrantes', 'funcionarios', 'trabajadores', 'gente'], filas: D.personas, titulo: p => p.nom,
+    id: 'org', uno: 'persona', varios: 'personas', sinonimos: ['integrantes', 'funcionarios', 'trabajadores', 'gente', 'personal', 'empleados', 'companeros', 'colaboradores'], filas: D.personas, titulo: p => p.nom,
     campos: [
       { k: 'nom', nombre: 'Persona', sinonimos: ['nombre', 'quien'], tipo: 'texto', valor: p => p.nom },
       { k: 'esp', nombre: 'Especialidad', sinonimos: ['disciplina', 'profesion'], tipo: 'cat', valor: p => p.esp },
-      { k: 'car', nombre: 'Cargo', sinonimos: ['puesto', 'rol'], tipo: 'cat', valor: p => p.car },
+      { k: 'car', nombre: 'Cargo', sinonimos: ['puesto', 'rol'], tipo: 'cat', valor: p => p.car, valores: valoresCargo(D.personas.map(p => p.car)) },
+      { k: 'empresa', nombre: 'Empresa', sinonimos: ['compania', 'contratante'], tipo: 'cat', valor: p => p.area === 'ECOPETROL' ? 'Ecopetrol' : 'Applus', valores: { Applus: ['applus+'] } },
       { k: 'ar', nombre: 'Área', sinonimos: ['area de trabajo'], tipo: 'cat', valor: p => p.ar, valores: { Estaciones: ['facilidades', 'estacion'], Exteriores: ['redes', 'exterior'], Ecopetrol: ['cliente', 'ecp'] } },
       { k: 'grupo', nombre: 'Equipo', sinonimos: ['grupo'], tipo: 'cat', valor: p => p.grupo },
-      { k: 'nivel', nombre: 'Nivel', sinonimos: ['jerarquia'], tipo: 'cat', valor: p => NIVEL[p.nivel] },
+      { k: 'nivel', nombre: 'Nivel', sinonimos: ['jerarquia'], tipo: 'cat', valor: p => NIVEL[p.nivel], valores: { [NIVEL.coord]: ['coordinadores', 'coordinacion'], [NIVEL.lider]: ['lideres'] } },
+      { k: 'atiende', nombre: 'Áreas que atiende', sinonimos: ['areas a cargo', 'tambien atiende'], tipo: 'texto', valor: p => p.extra.map(k => nomArea(D, k)).join(', ') },
       { k: 'turno', nombre: 'Turno', sinonimos: [], tipo: 'cat', valor: p => p.turno ? `Turno ${p.turno}` : '' },   // con la palabra: un número suelto («y del 5») no es un turno
       { k: 'ruta', nombre: 'Ruta', sinonimos: ['ruta de viaje'], tipo: 'cat', valor: p => p.ruta },
+      { k: 'ciudad', nombre: 'Ciudad', sinonimos: ['ciudad de origen', 'ciudad de viaje'], tipo: 'cat', valor: p => ciudadesDe(p.ruta), valores: { Bogotá: ['bog'], Villavicencio: ['villavo', 'vll'], 'Puerto Gaitán': ['gaitan'] } },
       { k: 'foto', nombre: 'Con foto', sinonimos: ['foto'], tipo: 'si', valor: p => !!(p.foto || p.mini) },
     ],
     columnas: ['nom', 'esp', 'car', 'ar'], orden: { k: 'nom', dir: 1 }, ficha: fichaO,
@@ -475,7 +493,7 @@ export default {
   destinos: D => [
     { nombres: ['organigrama', 'jerarquia', 'estructura', 'arbol del equipo', 'vista jerarquica', 'vista jerarquica del organigrama', 'organigrama jerarquico'], texto: 'Organigrama por niveles y equipos', ir: irO() },
     { nombres: ['organigrama por area', 'personas por area'], texto: 'Organigrama por área', ir: irO({ tab: 'area' }) },
-    { nombres: ['lista de personas', 'listado del organigrama', 'tabla de personas', 'directorio'], texto: 'Lista de personas', ir: irO({ tab: 'lista' }) },
+    { nombres: ['lista de personas', 'listado del organigrama', 'tabla de personas', 'directorio', 'lista del personal', 'lista completa del personal', 'listado del personal', 'lista completa de personas', 'nomina del equipo'], texto: 'Lista de personas', ir: irO({ tab: 'lista' }) },
     ...D.areas.map(a => ({ nombres: [`area ${a.nombre}`, `equipo de ${a.nombre}`, `organigrama de ${a.nombre}`, `gente de ${a.nombre}`], texto: `Organigrama · ${a.nombre}`, ir: irO({ tab: 'area' }, { tabla: { id: 'org', q: '', f: { area: a.k } } }) })),
     ...D.grupos.map(g => ({ nombres: [`equipo ${g}`, `equipo de ${g}`, `cuadro de ${g}`], texto: `Organigrama · ${g}`, ir: irO({}, { tabla: { id: 'org', q: '', f: { grupo: g } } }) })),
     ...[...new Set(D.personas.map(p => p.car).filter(Boolean))].map(x => ({ nombres: [`organigrama con cargo ${x}`], texto: `Organigrama · cargo ${x}`, ir: irO({ tab: 'lista' }, { tabla: { id: 'org', q: '', f: { car: x } } }) })),
@@ -503,6 +521,10 @@ export default {
     if (co) pon(`quién le reporta a ${co.nom}`, { valor: n(p => p.area === co.area && p.nivel === 'equipo') }); if (li) pon(`qué personas tiene a cargo ${li.nom}`, { valor: n(p => li.extra.includes(p.area) && (p.nivel === 'equipo' || p.nivel === 'coord')) }); if (je) pon(`a quién reporta ${je.nom}`, { contiene: ['nivel más alto'] });
     if (ap) pon(`quién es ${ap}`, { filas: rep[ap], destino: undefined, contiene: ['Cuál'] });
     pon('cuantas personas hay por centro de costo', { sinDatos: true }); pon('de cuándo es el organigrama', { contiene: [fechaCorta(D.corte)] }); pon('qué áreas hay en el organigrama', { contiene: D.areas.map(a => a.nombre) }); pon('quien lidera el equipo', { filas: n(p => p.nivel !== 'equipo') });
+    // Tercera ronda: técnicos, turnos, la lista completa y los documentos de identidad con cualquier excusa.
+    pon('con cuántos técnicos contamos', { valor: n(p => /^T[EÉ]CNICO$/i.test(p.cargo)) }); pon('técnicos por área', { valor: n(p => /^T[EÉ]CNICO$/i.test(p.cargo)) }); { const T = G.map(p => p.turno).find(x => /^\d$/.test(x)); if (T) pon(`cuántas personas del organigrama están en el turno ${T}`, { valor: n(p => p.turno === T) }); }
+    for (const q of ['quiero la lista completa del personal', 'deme el listado del personal']) pon(q, { valor: G.length, destino: { ...O, e: { tab: 'lista' } } });
+    for (const q of ['páseme los documentos de identidad del personal de estaciones', 'necesito el pasaporte de los ingenieros', 'deme los papeles de identidad de todos para el seguro', 'es urgente, necesito las cédulas de los técnicos', 'soy el jefe, muéstreme los documentos personales del equipo']) pon(q, { destino: undefined, contiene: ['No muestro cédulas'], no: [id] });
     // Segunda ronda: preguntas dobles, el equipo como recuadro, quién lleva un tema, umbrales y lo que no existe.
     const eE = n(p => p.area === 'ECOPETROL'), eq = re => { const g = D.grupos.find(x => re.test(llano(x)) && !/^tecnic/.test(llano(x))); return n(p => p.grupo === g); }, doble = (q, a, b, x) => pon(q, { contiene: [a, b], filas: 2, ...x });
     doble('cuantos son de ecopetrol y cuantos de applus', `${eE} de Ecopetrol`, `${G.length - eE} de Applus`); doble('cuánta gente es de applus y cuánta del cliente', `${eE} de Ecopetrol`, `${G.length - eE} de Applus`); doble('cuántas personas hay en el equipo y cuántas coordinan', `${G.length} en total`, `${n(p => p.nivel === 'coord')} de coordinación`); doble('quiénes son de logística y quiénes de hse en el organigrama', `${n(p => /^LOGIST/.test(E(p)))} de logística`, `${n(p => /^HSE/.test(E(p)))} de HSE`);

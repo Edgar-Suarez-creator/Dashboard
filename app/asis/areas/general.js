@@ -106,15 +106,15 @@ export default {
       { k: 'hoy', nombre: 'Actualizado en la última publicación', sinonimos: ['actualizados hoy', 'actualizado hoy'], tipo: 'si', valor: t => t.actualizado === P.publicado },
     ],
     columnas: ['fase', 'corte', 'act'], orden: { k: 'corte', dir: -1 }, ficha: t => ir(t.clave),
-    verEn: f => ({ ...ir('inicio'), tabla: { id: 'inicio', f: { ...(typeof f.fase === 'string' ? { fase: f.fase } : {}), ...(f.hoy ? { hoy: true } : {}) } }, foco: true }),
+    verEn: () => ir('inicio'),
   }],
   cifras: (D, P) => [
     { id: 'tableros', nombres: ['cuantos tableros', 'numero de tableros', 'cuantos dashboards'], valor: conClave(P).length, texto: `Hay ${plural(conClave(P).length, 'tablero', 'tableros')} en ${SECCIONES.length - 1} secciones.`, destino: ir('inicio') },
     { id: 'publicado', nombres: ['fecha de publicacion', 'publicacion'], valor: P.publicado, texto: `Publicado el ${fechaCorta(P.publicado)}.`, destino: ir('inicio') },
   ],
   destinos: () => [
-    { nombres: ['inicio', 'portada', 'pagina principal', 'pantalla principal', 'home'], texto: 'Todos los tableros', ir: ir('inicio') },
-    { nombres: ['tableros actualizados hoy'], texto: 'Tableros actualizados hoy', ir: { ...ir('inicio'), tabla: { id: 'inicio', f: { hoy: true } }, foco: true } },
+    { nombres: ['inicio', 'portada', 'pagina principal', 'pantalla principal', 'home', 'panorama general', 'resumen general'], texto: 'El panorama del arranque', ir: ir('inicio') },
+    { nombres: ['tableros actualizados hoy'], texto: 'Tableros actualizados hoy', ir: ir('inicio') },
   ],
   especiales: [
     { id: 'comparar-tableros', puntaje: (qn, t) => nombrados(t).length === 2 && (/\b(?:que|cual) (?:\w+ )?(?:vale|valen|cuesta|cuestan|es|tiene|hay|suma) (?:mas|menos|mayor|menor)\b|\b(?:compar\w*|diferencia|contra|frente a)\b/.test(t.ql)) && MIDE.some(m => m[0].test(t.ql)) ? 1.7 : 0,
@@ -179,6 +179,12 @@ export default {
       q('cuántas garantías abiertas y cuántos HC1 faltan', { contiene: ['garantías abiertas', 'Faltan', 'HC1'] }), q('cuantas asistencias hay y cuantas garantias abiertas', { contiene: ['asistencias', 'garantías abiertas'] }), q('Cuántas bombas están en preservación y cuántas en inventario', { contiene: ['en preservación', 'Bombas'], noContiene: ['ítems en total'] }),
       q('qué porcentaje de los materiales ya llegó y cuánto falta por comprar', { destino: ir('tracking'), contiene: ['sin comprar', '%'], noContiene: ['0 %:'] }), q('a cuántas asistencias les falta la RSPA y a cuántas el KOM', { destino: ir('asistencias'), contiene: ['RSPA', 'KOM'] }), q('aspectos y hallazgos abiertos en qa', { destino: ir('qa'), contiene: ['aspectos', 'hallazgos'] }),
       q('cuántos son de estaciones y cuántos de exteriores en el organigrama', { destino: { sec: 'equipo' }, contiene: ['Estaciones', 'Exteriores'], noContiene: ['dos controles distintos'] }), q('cual es la diferencia entre hc1 y ac1', { contiene: ['HC1', 'AC1', 'subsistema'] }), q('Quién tiene más dossieres a cargo', { contiene: ['Quien más tiene'], noContiene: ['No tuve en cuenta'] }),
+      // Conversación: cambia el verbo y sigue la fecha; cambia la fecha y sigue lo que se pedía; «y» no pierde el grupo.
+      { q: 'y quienes entran', antes: ['quien sale mañana'], espera: { destino: { tab: 'schedule' }, contiene: ['Ingresan'], no: [/personas? salen/] } },
+      { q: 'al dia siguiente', antes: ['quien sale mañana', 'y quienes entran'], espera: { destino: { tab: 'schedule' }, contiene: ['Ingresan'] } },
+      { q: 'y donde duermen', antes: ['quien sale mañana', 'y quienes entran', 'al dia siguiente'], espera: { destino: { tab: 'schedule' }, contiene: ['alojad'] } },
+      { q: 'cual es el cargo mas comun', espera: { contiene: ['personas ('], destino: { tab: 'organigrama' } } }, { q: 'el cargo que mas se repite', espera: { contiene: ['personas ('] } },
+      { q: 'quien coordina exteriores', espera: { destino: { tab: 'organigrama' }, contiene: ['Applus', 'Ecopetrol'] } },
       // Proporción por grupo, extremos y límites
       q('porcentaje de garantias cerradas por modulo', { destino: ir('garantias'), valor: Math.round(1000 * cerr / gs.filas.length) / 10, contiene: ['Por módulo'] }), q('que modulo tiene mayor porcentaje de garantias cerradas', { destino: ir('garantias'), contiene: ['en total', '%'] }), q('top 3 proveedores con mas garantias', { destino: ir('garantias'), filas: 3 }), q('las 5 odb mas atrasadas', { destino: ir('tracking'), contiene: ['Los 5'] }), q('cuál es el módulo con menos plata en inventarios', { destino: ir('inventarios'), noContiene: ['No hay un tablero'] }), q('qué materiales del tracking llegan antes de fin de año', { destino: ir('tracking'), contiene: ['queda del año'] }),
       // Lo que no existe, lo que no se edita, los nombres sueltos y las novedades

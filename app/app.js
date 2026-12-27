@@ -10,7 +10,7 @@ import { usuario, puede, permisos, rolTexto, iniciales, ingresar, salir, revalid
 
 function guardado(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
-const SALUDO = { de: 'bot', t: 'Pregunte por una persona, una locación, un taladro, una garantía, una ODB o un material. También lo llevo a cualquier pantalla: «lléveme a las rutinas vencidas».' };
+const SALUDO = { de: 'bot', t: 'Pregunte por una persona, una locación, un taladro, una garantía, una ODB o un material. Pongo los filtros en el tablero y le doy la respuesta aquí.' };
 // S.ver.t: estado de cada tabla · S.ver.s[tablero]: estado propio de cada tablero (pestaña interna, modo, zoom…)
 const S = { sec: 'inicio', tab: 'inicio', ultimo: {}, ver: { t: {}, s: {} }, M: {}, D: {}, error: {}, P: null, chat: [SALUDO], panel: false, mini: guardado('cse-lado') === '1' };
 
@@ -81,11 +81,13 @@ function aviso(textoAviso, error) {
   setTimeout(() => p.remove(), 3200);
 }
 
+// Hasta 1.700 px de ancho, con el asistente abierto el menú se recoge a iconos: así el tablero se ve completo al lado del chat.
+const recogido = () => S.mini || (S.panel && innerWidth > 860 && innerWidth <= 1700);
 function ponerLado() {
-  $('.app').classList.toggle('mini', S.mini);
+  $('.app').classList.toggle('mini', recogido());
   const b = $('#blado'), t = S.mini ? 'Mostrar el menú' : 'Ocultar el menú';
   b.setAttribute('aria-label', t); b.dataset.tip = t; b.setAttribute('aria-expanded', !S.mini);
-  document.querySelectorAll('.lado nav button').forEach(x => { if (S.mini) x.dataset.tip = x.textContent.trim(); else delete x.dataset.tip; });
+  document.querySelectorAll('.lado nav button').forEach(x => { if (recogido()) x.dataset.tip = x.textContent.trim(); else delete x.dataset.tip; });
 }
 function verTema(t) {
   document.documentElement.dataset.theme = t;
@@ -142,6 +144,7 @@ function pintarVista() {
   pintada = listo ? S.tab : '';
   const antes = id && document.getElementById(id);
   if (antes) { antes.focus({ preventScroll: true }); if (cursor) try { antes.setSelectionRange(...cursor); } catch (e) { /* no es de texto */ } }
+  if (S.ver.pulso) try { document.querySelectorAll(S.ver.pulso).forEach(x => x.classList.add('pulso')); } catch (e) { /* selector que no aplica */ }
   const foco = $('#vista .foco');
   if (foco) foco.scrollIntoView({ block: String(S.ver.foco).startsWith('t-') ? 'start' : 'nearest', behavior: 'smooth' });
   if (listo && M.despues) M.despues(c, el);   // para lo que necesita el DOM ya pintado (posición de un desplazamiento, por ejemplo)
@@ -162,25 +165,100 @@ function anchar(r) {
 function pintarChat() {
   const m = $('#msgs');
   if (!m) return;
-  m.innerHTML = S.chat.map(x => x.de === 'yo' ? `<p class="yo">${h(x.t)}</p>` : `<div class="bot${x.html ? ' resp' : ''}">${x.html || `<p>${h(x.t)}</p>`}</div>`).join('');
+  m.innerHTML = S.chat.map((x, i) => x.de === 'yo' ? `<p class="yo">${h(x.t)}</p>` : `<div class="bot${x.html ? ' resp' : ''}">${(x.pasos || []).length ? `<ul class="cfg" aria-label="Filtros puestos">${x.pasos.map((t, n) => `<li${x.vivo && n === x.pasos.length - 1 ? ' class="nuevo"' : ''}>${ico('ok')}${h(t)}</li>`).join('')}</ul>` : ''}${x.html || (x.t ? `<p>${h(x.t)}</p>` : '')}
+    ${x.hecho ? `<small class="hecho">${ico('ok')}<span>${h(x.hecho)}</span>${x.antes && i === S.chat.length - 1 ? '<button class="enl" data-a="deshacer">Deshacer</button>' : ''}</small>` : ''}</div>`).join('');
   anchar(m);
   const ult = m.lastElementChild;
   if (ult) m.scrollTop = ult.classList.contains('resp') ? ult.offsetTop - 60 : m.scrollHeight;
 }
+
+// --- El asistente configura la pantalla a la vista ---------------------------------------------
+// Primero queda la pantalla con lo que responde; luego se compara con la de antes y los filtros nuevos se ponen uno a uno.
+const copia = x => x == null ? x : JSON.parse(JSON.stringify(x));
+const foto = () => ({ sec: S.sec, tab: S.tab, t: copia(S.ver.t || {}), s: copia(S.ver.s) });
+const huella = f => JSON.stringify([f.tab, f.t, f.s[f.tab] || {}]);
+const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches || innerWidth <= 860;   // en teléfono el panel tapa el tablero: no hay qué ver
+function poner(f) { S.ver = { ...S.ver, foco: null, pulso: null, t: copia(f.t), s: copia(f.s) }; }
+const rotulo = sel => { const el = document.querySelector(sel); return !el ? '' : el.matches('select.loc') ? el.selectedOptions[0].textContent.trim() : el.dataset.rot || [...el.childNodes].filter(x => x.nodeType === 3 || !x.classList || !x.classList.contains('cta')).map(x => x.textContent).join(' ').trim(); };
+function pasosDe(a, fin) {
+  const cambio = a.tab !== fin.tab, pasos = [], base = copia(fin), k = fin.tab, e = fin.s[k] || {}, e0 = a.s[k] || {};
+  for (const x of Object.keys(e)) {   // lo propio del tablero: pestaña interna, modo, listas
+    if (e[x] && typeof e[x] === 'object' || String(e[x] ?? '') === String(e0[x] ?? '')) continue;
+    if (x in e0) base.s[k][x] = e0[x]; else delete base.s[k][x];
+    const v = CSS.escape(String(e[x])), q = CSS.escape(x);
+    pasos.push({ sel: `#vista [data-a=pon][data-k="${q}"][data-val="${v}"], #vista .loc[data-k="${q}"]`, pon: v => { v.s[k] = { ...v.s[k], [x]: e[x] }; } });
+  }
+  for (const [id, y] of Object.entries(fin.t || {})) {
+    const y0 = cambio ? {} : a.t[id] || {}, f = y.f || {}, f0 = y0.f || {}, igual = x => String(f0[x] ?? '') === String(f[x]);
+    if (JSON.stringify(y) === JSON.stringify(a.t[id])) continue;
+    base.t[id] = { ...y, q: y.q && y.q === y0.q ? y.q : '', f: Object.fromEntries(Object.entries(f).filter(([x, v]) => v && igual(x))), col: y0.col ?? null, dir: y0.dir ?? 1 };
+    const t = base.t[id], pon = g => v => { v.t = { ...v.t, [id]: { ...v.t[id], ...g(v.t[id]) } }; };
+    if (y.q && y.q !== t.q) pasos.push({ filtro: 1, sel: `#q-${id}-c`, pon: pon(() => ({ q: y.q })) });
+    for (const x of Object.keys(f).filter(x => f[x] && !igual(x))) pasos.push({ filtro: 1, sel: `#f-${id}-${x}, #c-${id}-${x}`, pon: pon(z => ({ f: { ...z.f, [x]: f[x] } })) });
+    if (y.col && (y.col !== t.col || y.dir !== t.dir)) pasos.push({ orden: 1, sel: `[data-a=tor][data-t="${id}"][data-c="${y.col}"]`, pon: pon(() => ({ col: y.col, dir: y.dir })) });
+  }
+  return { pasos, base };
+}
+// Pone los filtros uno a uno, marcando cada control, y al final deja la respuesta. Otra acción en medio lo termina de una vez.
+function reproducir({ pasos, base }, fin, m, msg) {
+  const foco = S.ver.foco; let i = 0;
+  const dar = () => {
+    const p = pasos[i++];
+    S.ver = { ...S.ver, s: { ...S.ver.s } }; p.pon(S.ver); S.ver.pulso = p.sel; pintarVista();
+    const t = rotulo(p.sel); if (t) m.pasos.push(p.orden ? `Orden: ${t}` : t);
+  };
+  const acabar = () => {
+    clearTimeout(S.rep.t); S.rep = null;
+    try { while (i < pasos.length) dar(); } catch (e) { /* se queda con lo que alcanzó a mostrar */ }
+    poner(fin); S.ver.foco = foco; Object.assign(m, msg, { vivo: false });
+    try { pintarVista(); } finally { S.ver.foco = null; pintarChat(); }   // la respuesta se muestra aunque la pantalla falle
+  };
+  const paso = () => {
+    if (i >= pasos.length) return acabar();
+    try { dar(); } catch (e) { return acabar(); }
+    pintarChat(); S.rep.t = setTimeout(paso, 560);
+  };
+  Object.assign(m, { t: '', pasos: [], vivo: true });
+  poner(base); S.rep = { acabar, t: setTimeout(paso, 380) };
+  try { pintarVista(); } catch (e) { return acabar(); }
+  pintarChat();
+}
+const terminarPasos = () => { if (S.rep) S.rep.acabar(); };
+document.addEventListener('click', terminarPasos, true);
+document.addEventListener('input', e => { if (!e.target.closest || !e.target.closest('.asis')) terminarPasos(); }, true);
+// Los filtros puestos en la pantalla abierta, con el texto que ella muestra.
+const puestos = t => Object.keys(t).flatMap(id => [...document.querySelectorAll(`#vista .tf.on[data-t="${id}"], #vista .chip[aria-pressed=true][data-t="${id}"], #vista .chip.puesto[data-t="${id}"], #q-${id}-c`)].map(x => x.dataset.rot || '').filter(x => x && !/: $/.test(x)));
+
 async function preguntar(q) {
   q = String(q || '').trim();
   if (!q) return;
+  terminarPasos();
   if (!S.panel) A.panel();
   verSug(false);
-  const espera = { de: 'bot', t: 'Buscando…' };
-  S.chat.push({ de: 'yo', t: q }, espera);
+  const m = { de: 'bot', t: 'Buscando…' }, antes = foto();
+  S.chat.push({ de: 'yo', t: q }, m);
   pintarChat();
-  let r;
-  try { const m = await ASIS; if (m) r = { de: 'bot', html: (await m.responder(q, ctx())).html }; } catch (e) { console.warn('El asistente falló:', e.message); }
-  if (!r) try { await window.ATIP_ASK.load(); r = { de: 'bot', html: window.ATIP_ASK.responder(q) }; } catch (e) { r = { de: 'bot', t: `No se pudieron cargar los datos del buscador (${e.message}).` }; }
-  const i = S.chat.indexOf(espera);
-  if (i >= 0) S.chat[i] = r;
+  let r, motor, n = 0, habla = null;
+  try { motor = await ASIS; if (motor) { n = motor.historial.length; habla = motor.recuerdo(); r = await motor.responder(q, ctx()); } } catch (e) { r = null; console.warn('El asistente falló:', e.message); }
+  if (!r) { try { await window.ATIP_ASK.load(); r = { html: window.ATIP_ASK.responder(q) }; } catch (e) { r = { t: `No se pudieron cargar los datos del buscador (${e.message}).` }; } Object.assign(m, { t: r.t || '', html: r.html }); return pintarChat(); }
+  const fin = foto(), movio = huella(antes) !== huella(fin), msg = { t: '', html: r.html, hecho: '' };
+  if (!r.fue && !movio) { Object.assign(m, msg); return pintarChat(); }
+  let plan = null;
+  try { plan = pasosDe(antes, fin); } catch (e) { console.warn('Pasos del asistente:', e.message); }
+  const s = SECCIONES.find(x => x.clave === S.sec), t = tableroDe(S.tab), donde = !s ? '' : t && t.nombre !== s.nombre ? `${s.nombre} › ${t.nombre}` : s.nombre, ps = plan ? plan.pasos : [];
+  msg.hecho = r.accion === 'volver' ? '' : !movio ? `En pantalla: ${donde}` : `${ps.some(x => x.filtro) ? 'Filtró' : antes.tab === S.tab && ps.some(x => x.orden) ? 'Ordenó' : 'Abrió'} ${donde}`;
+  if (movio && r.accion !== 'volver') Object.assign(msg, { antes, n, habla });
+  const dlg = $('#dlg');
+  if (ps.length && r.accion !== 'volver' && !quieto() && !(dlg && dlg.open)) return reproducir(plan, fin, m, msg);
+  Object.assign(m, msg, { pasos: ps.length ? puestos(fin.t) : [] });
   pintarChat();
+}
+async function deshacer() {
+  const x = S.chat[S.chat.length - 1], motor = await ASIS;
+  if (!x || !x.antes) return;
+  if (motor) { motor.historial.length = Math.min(motor.historial.length, x.n); motor.recordarA(x.habla); }
+  poner(x.antes); mover(x.antes.sec, x.antes.tab);
+  S.chat.push({ de: 'bot', t: 'Deshecho: la pantalla volvió a como estaba.' }); pintarChat();
 }
 
 // --- Acciones ------------------------------------------------------------------
@@ -200,9 +278,10 @@ const A = {
   tema: () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; guardar('cse-tema2', t); verTema(t); },
   lado: () => { S.mini = !S.mini; guardar('cse-lado', S.mini ? '1' : '0'); ponerLado(); },
   plegar: () => { ui.plegada = !ui.plegada; guardar('cse-filtros', ui.plegada ? '1' : '0'); pintarVista(); },
-  panel: () => { S.panel = !S.panel; $('.app').classList.toggle('con-panel', S.panel); if (S.panel) { pintarChat(); $('#q').focus(); ASIS.then(m => m && m.calentar(ctx()).then(sugerir)); } },
+  panel: () => { S.panel = !S.panel; $('.app').classList.toggle('con-panel', S.panel); ponerLado(); apilar($('#vista')); if (S.panel) { pintarChat(); $('#q').focus(); ASIS.then(m => m && m.calentar(ctx()).then(sugerir)); } },
   versug: () => { const abre = $('#sug').hidden; verSug(abre); if (abre) sugerir(); },
   sug: d => preguntar(d.q),
+  deshacer,
   'ses-entrar': () => { verMenu(false); ingresar(ctx()); },
   'pag-salir': () => location.assign('/salir'),
   'ses-menu': () => verMenu($('#ses-m').hidden),

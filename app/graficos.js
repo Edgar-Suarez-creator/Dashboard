@@ -31,6 +31,15 @@ export function columnas(items) {
     </div></div>`;
 }
 
+// Línea de tiempo que cabe siempre en su tarjeta: un carril por recurso (taladro), sus visitas como barras y los hitos como rombos.
+// carriles: [{etiqueta, barras: [{ini, fin, texto, corto, tipo, tip, sel, attr}], hitos: [{f, tip, attr}]}]. Fechas AAAA-MM-DD.
+export function carriles(filas, { desde, hasta, hoy }) {
+  const d = f => Date.parse(f) / 864e5, a = d(desde), total = d(hasta) - a + 1, x = f => Math.max(0, Math.min(1, (d(f) - a) / total)), meses = [], M = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
+  for (let t = new Date(desde.slice(0, 7) + '-01T00:00:00Z'); t.toISOString().slice(0, 10) <= hasta; t.setUTCMonth(t.getUTCMonth() + 1)) { const f = t.toISOString().slice(0, 10); if (f >= desde) meses.push([x(f), M[t.getUTCMonth()] + (t.getUTCMonth() ? '' : ' ' + f.slice(0, 4))]); }
+  return `<div class="gca"><div class="gca-r"><div class="gca-m">${meses.map(([p, t]) => `<span style="left:${pct(p)}">${t}</span>`).join('')}<em style="left:${pct(x(hoy))}">Hoy</em></div>
+    ${filas.map(f => `<b class="gca-e">${h(f.etiqueta)}</b><div class="gca-t">${meses.map(([p]) => `<u style="left:${pct(p)}"></u>`).join('')}<u class="hoy" style="left:${pct(x(hoy))}"></u>${f.barras.filter(b => b.fin >= desde && b.ini <= hasta).map(b => `<div class="gca-b ${b.tipo || ''}${b.sel ? ' sel' : ''}" style="left:${pct(x(b.ini))};width:calc(${pct(x(b.fin) - x(b.ini))} - 2px)" data-tip="${h(b.tip || '')}"${accion(b)}><span>${h(b.texto)}</span><span class="co">${h(b.corto || b.texto)}</span></div>`).join('')}${(f.hitos || []).filter(b => b.f >= desde && b.f <= hasta).map(b => `<s style="left:${pct(x(b.f))}" data-tip="${h(b.tip || '')}"${accion(b)}></s>`).join('')}</div>`).join('')}</div></div>`;
+}
+
 // Dona de composición. item: {etiqueta, valor, texto, tip, c (número de color, si no es el de su orden)}
 // Columnas sobre una escala dada. Con `antes`, cada posición lleva dos: la que se mide y, en gris, la referencia.
 // item: {etiqueta, valor, antes, tipo: ''|'acento', tip, sel, attr}
