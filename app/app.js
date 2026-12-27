@@ -43,7 +43,9 @@ const quienEntro = () => { try { return decodeURIComponent((/(?:^|; )cse-usuario
 function pintarSesion() {
   const el = $('#ses'), u = usuario();
   if (!el) return;
-  const w = quienEntro();
+  const w = quienEntro(), cta = $('#cuenta');
+  el.classList.toggle('con-cuenta', !u && !!w);   // en pantalla ancha la cuenta va abajo a la izquierda, como en Orinoco; en teléfono, arriba
+  if (cta) { cta.hidden = !w; cta.innerHTML = w ? `<span class="avatar ses-av">${h(w.slice(0, 2).toUpperCase())}</span><p><b>${h(w)}</b></p><button class="icb" data-a="pag-salir" aria-label="Salir" data-tip="Salir">${ico('salir')}</button>` : ''; }
   el.innerHTML = !u && w ? `<button class="btn ses-b dentro" id="bses" data-a="ses-menu" aria-haspopup="true" aria-expanded="false" aria-controls="ses-m" aria-label="${h(`Sesión de ${w}`)}"><span class="avatar ses-av">${h(w.slice(0, 2).toUpperCase())}</span><span class="ses-t"><b>${h(w)}</b></span>${ico('abajo')}</button>
       <div class="ses-m" id="ses-m" hidden><div class="ses-a"><button data-a="ses-entrar">${ico('llave')}Clave para subir y editar</button><button data-a="pag-salir">${ico('salir')}Salir</button></div></div>`
     : !u ? `<button class="btn ses-b" data-a="ses-entrar">${ico('usuario')}<span>Ingresar</span></button>`
@@ -98,7 +100,7 @@ function pintarApp() {
     <aside class="lado">
       <div class="lado-c">${marca}<button class="icb" id="blado" data-a="lado">${ico('panel')}</button></div>
       <nav aria-label="Secciones">${SECCIONES.map(s => `<button data-a="ir" data-s="${s.clave}">${ico(s.icono)}<span${s.corto ? ` data-c="${h(s.corto)}"` : ''}>${h(s.nombre)}</span></button>`).join('')}</nav>
-      <div class="cuenta" id="publicado" hidden></div>
+      <div class="cuenta" id="cuenta" hidden></div>
     </aside>
     <div class="centro">
       <header class="tope"><p class="miga"><span class="solo-m"><b>ATIP CSE</b></span><b id="miga"></b></p>
@@ -134,8 +136,6 @@ function pintarVista() {
   else try { cuerpo = M.vista(c); } catch (e) { console.error(e); cuerpo = `<p class="cargando">No se pudo pintar esta pantalla · ${h(e.message)}</p>`; }
   el.innerHTML = cab + cuerpo;
   apilar(el);
-  const pub = $('#publicado');
-  if (S.P && pub && pub.hidden) { pub.hidden = false; pub.innerHTML = `<span class="avatar bot">${ico('reloj')}</span><p><b>Publicado</b><small>${h(fechaCorta(S.P.publicado))}</small></p>`; }
   const sug = $('#sug');
   if (S.P && sug && !sug.childElementCount) sug.innerHTML = S.P.ejemplos.map(q => `<button data-a="sug" data-q="${h(q)}">${h(q)}</button>`).join('');
   if (S.tab !== pintada) el.scrollTo({ top: 0, behavior: 'instant' });

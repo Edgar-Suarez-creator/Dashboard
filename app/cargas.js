@@ -10,7 +10,7 @@ import { datos, fechaCorta, ficha } from './comun.js';
 import { constante, portada, texto } from './datos.js';
 import { tableroDe } from './secciones.js';
 import * as S from './sesion.js';
-import { FUENTES, HORARIO, SIN_CARGA, TOPE, corteDe, ejemploDe, fechaTracking, fuentesDe, hoyLocal, malaTracking, parteTracking, reconocer, versionRuta } from './cargas_fuentes.js';
+import { FUENTES, HORARIO, TOPE, corteDe, ejemploDe, fechaTracking, fuentesDe, hoyLocal, malaTracking, parteTracking, reconocer, versionRuta } from './cargas_fuentes.js';
 
 const hay = typeof document !== 'undefined';
 const dlg = () => document.getElementById('dlg');
@@ -21,7 +21,6 @@ const lista = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')}
 
 // --- Botón de la cabecera -------------------------------------------------------------------
 export function botonCarga(c) {
-  if (SIN_CARGA[c.clave]) return `<button class="btn cg-b" data-a="cg-origen">${ico('info')}De dónde salen</button>`;
   const fs = fuentesDe(c.clave);
   if (!fs.length) return '';
   const u = S.usuario(), sube = !u || fs.some(f => S.puede('subir', f));
@@ -409,19 +408,9 @@ async function anular(id) {
   await historial(w);
 }
 
-// --- De dónde salen los datos de un tablero sin archivo propio -----------------------------------------
-function origen(c) {
-  const o = SIN_CARGA[c.clave];
-  if (!o) return;
-  c.dialogo(ficha({ titulo: 'De dónde salen los datos', sub: tableroDe(c.clave).nombre, cuerpo: `<div class="cg"><p>${h(o.de)}</p><h3>Para que cambien</h3><p>${h(o.cambia)}</p>
-    ${o.tableros.length ? `<h3>Tableros que lo alimentan</h3><div class="cg-f">${o.tableros.map(t => `<button class="chip" data-a="cg-ir" data-t="${t}">${h(tableroDe(t).nombre)}</button>`).join('')}</div>` : ''}</div>` }), 'cg-d');
-}
-
 // --- Acciones --------------------------------------------------------------------------------------------
 export const acciones = {
   'cg-abrir': async (d, c) => { if (!S.usuario() && !(await S.ingresar(c))) return; abrir(c); },
-  'cg-origen': (d, c) => origen(c),
-  'cg-ir': (d, c) => { const t = tableroDe(d.t); c.cerrar(); if (t) c.ir(t.seccion, t.clave); },
   'cg-fuente': d => {
     if (!W || !W.suben.includes(d.f)) return;
     const a = W.archivo; W.fuente = d.f; W.error = ''; W.rev = null; W.paso = 'elegir';

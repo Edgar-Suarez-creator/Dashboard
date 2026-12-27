@@ -69,3 +69,6 @@
   .tope-a .asis-b span, .tope-a .ses-b .ses-t small { white-space: nowrap; }
   #dlg .us-fs { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* La cuenta de quien entró a la página ya está en el menú de la izquierda; arriba solo se repite donde ese menú no cabe. */
+@media (min-width: 861px) { .ses.con-cuenta { display: none; } }

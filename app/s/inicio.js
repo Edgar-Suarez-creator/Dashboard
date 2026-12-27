@@ -32,7 +32,6 @@ async function corregir(P, clave) {
 let hecho = null;
 export const alDia = P => hecho || (hecho = Promise.all(Object.keys(PROPIAS).map(k => corregir(P, k))).then(() => P));
 export const cargar = ({ P }) => alDia(P);
-export const cabecera = c => `<span class="eti">${ico('reloj')}Publicado el ${h(fechaCorta(c.D.publicado))}</span>`;
 
 const hoy = (t, P) => !!t.actualizado && t.actualizado === P.publicado;
 const edad = (t, P) => t.corte ? diasEntre(t.corte, P.publicado) : null;
