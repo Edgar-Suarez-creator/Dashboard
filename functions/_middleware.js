@@ -31,6 +31,8 @@ export async function onRequest({ request, env, next }) {
   if (!clave || clave.length < 12) return pantalla(503, "Todavía no está habilitada.", false);
   const url = new URL(request.url), pase = leerCookie(request.headers.get("Cookie"));
   if (await paseValido(clave, pase, Date.now())) {
+    // la entrada abre la app nueva; index.html sigue disponible porque la app lee de ahí la portada
+    if (request.method === "GET" && url.pathname === "/" && request.headers.get("Sec-Fetch-Dest") === "document") return new Response(null, { status: 302, headers: { Location: "/nuevo" + url.search, "Cache-Control": "no-store" } });
     if (request.method === "POST") return new Response(null, { status: 303, headers: { Location: url.pathname + url.search } });
     const r = await next(), s = new Response(r.body, r);
     s.headers.set("Cache-Control", "private, no-cache"); s.headers.set("X-Robots-Tag", "noindex");

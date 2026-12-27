@@ -1,12 +1,12 @@
 """Arma la carpeta _sitio para Cloudflare Pages. No modifica los tableros originales.
 - Copia solo lo que usa la página (deja por fuera scripts y código fuente).
-- Cloudflare no acepta archivos de más de 25 MB: en los HTML pesados saca "const DATA = {...}" a varios archivos .js.
+- Cloudflare no acepta archivos de más de 25 MB: en los HTML de más de 24 MB saca "const DATA = {...}" a varios archivos .js.
 Uso: python3 build_cloudflare.py   ·   carpeta de salida: _sitio"""
 import os, re, json, shutil, subprocess, sys
 RAIZ = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(RAIZ, "_sitio")
 SIRVE = {".html", ".js", ".css", ".json", ".webp", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".woff", ".woff2", ".pdf", ".xlsx"}
-FUERA = ("Horas_Hombre/Ejecutable/Horas_Hombre_APP/",)          # código de la app de celular
-DIVIDIR, TOPE, PARTE = 15 * 2**20, 25 * 2**20, 8_000_000
+FUERA = ("Horas_Hombre/Ejecutable/Horas_Hombre_APP/", "app/inventario/", "app/servidor/", "app/prueba", "app/asis/prueba", "app/asis/recorridos.json")   # app de celular, notas y pruebas
+DIVIDIR, TOPE, PARTE = 24 * 2**20, 25 * 2**20, 8_000_000
 
 
 def dividir(html, nombre):
