@@ -1,0 +1,46 @@
+/* Organigrama: lo que solo usa este tablero. Todo va bajo .s-organigrama o dentro de la ventana. */
+/* Siete cifras en una línea: el total y una por área. */
+.s-organigrama .org-cifras { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
+.s-organigrama .org-cifras .kpi { padding: 16px 16px 14px; }
+.s-organigrama .org-cifras .kpi .m { margin: 8px 0 10px; }
+.s-organigrama .org-cifras .kpi .pie { margin-top: auto; justify-content: flex-start; gap: 2px 10px; line-height: 1.3; }
+.s-organigrama .org-cifras .kpi .pie span { white-space: normal; }
+/* Foto pequeña y redonda sobre las iniciales. */
+:is(.s-organigrama, #dlg) .org-a { position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: var(--track); color: var(--ink2); font-size: var(--f1); font-weight: 600; flex: none; }
+:is(.s-organigrama, #dlg) .org-a img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+:is(.s-organigrama, #dlg) .org-a img:not([src]) { display: none; }
+#dlg .org-a.grande { width: 104px; height: 104px; font-size: var(--f4); }
+#dlg .org-f { display: flex; align-items: flex-start; gap: 24px; }
+#dlg .org-f .fd-d { flex: 1; min-width: 0; }
+/* Una persona: foto, nombre y especialidad. */
+.s-organigrama .org-p { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 6px 8px; border-radius: 12px; text-align: left; transition: background .15s; }
+.s-organigrama .org-p:hover { background: var(--sub); }
+.s-organigrama .org-p.cabeza { background: var(--sub); }
+.s-organigrama .org-p.cabeza:hover { background: var(--track); }
+.s-organigrama .org-n { display: grid; min-width: 0; margin-right: auto; line-height: 1.3; }
+.s-organigrama .org-n b { overflow-wrap: anywhere; }
+.s-organigrama .org-n small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-organigrama .org-n small { color: var(--ink3); }
+.s-organigrama .org-p .ins { flex: none; }
+.s-organigrama .org-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin-inline: -8px; }
+.s-organigrama .org-g:not(.ancha) .cabeza { grid-column: 1 / -1; }
+.s-organigrama .org-g.ancha { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+/* Equipos por especialidad: columnas que se llenan sin dejar huecos. */
+.s-organigrama .org-eq { columns: 4 230px; column-gap: 16px; margin-bottom: -16px; }
+.s-organigrama .org-eq .card { break-inside: avoid; margin-bottom: 16px; padding: 16px 18px 10px; }
+.s-organigrama .org-eq .cab-c { min-height: 0; margin-bottom: 8px; }
+.s-organigrama .org-l { display: grid; gap: 2px; margin-inline: -8px; }
+.s-organigrama .org-c { display: inline-flex; align-items: center; gap: 10px; }
+.s-organigrama .tg td { vertical-align: middle; }
+.s-organigrama .tg td.ancha { min-width: 120px; }
+@container vista (max-width: 1000px) {
+  .s-organigrama .org-cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .s-organigrama .org-cifras > :first-child { grid-column: span 2; }
+}
+@container vista (max-width: 560px) {
+  .s-organigrama .org-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .s-organigrama .org-g { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  #dlg .org-f { flex-direction: column; align-items: center; }
+}

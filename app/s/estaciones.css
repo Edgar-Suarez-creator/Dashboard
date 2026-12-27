@@ -1,0 +1,92 @@
+/* Estaciones: lo que solo usa este tablero. Todo va bajo .s-estaciones o dentro de la ficha. */
+
+/* Resumen */
+.s-estaciones .hero .mal { color: var(--h-acc); }
+.s-estaciones .tabla .bl.mal { color: var(--acc-t); }
+.s-estaciones .est-ley .mu[data-a] { cursor: pointer; }
+.s-estaciones .est-ley .mu.sel { color: var(--ink); font-weight: 600; box-shadow: 0 2px 0 var(--acc); }
+.s-estaciones p.fichas.est-ley { gap: 6px 16px; margin-top: 14px; }
+.s-estaciones .mu i.lin, .s-estaciones .mu i.hoy { width: 2px; height: 12px; border-radius: 1px; }
+.s-estaciones .mu i.hoy { background: var(--acc); }
+.s-estaciones .mu i.rombo { width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); }
+.s-estaciones .mu i.par { background: repeating-linear-gradient(135deg, var(--ink3) 0 1px, transparent 1px 4px); box-shadow: inset 0 0 0 1px var(--line2); }
+.s-estaciones .rc { padding: 0 5px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line2); font-size: var(--f1); font-weight: 600; color: var(--ink2); flex: none; }
+.s-estaciones .pista, .est-h .pista { position: relative; overflow: visible; }
+.s-estaciones .pista i.acento, .est-h .pista i.acento { background: var(--acc); }
+.s-estaciones .pista u, .est-h .pista u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--card); }
+.s-estaciones .est-av { display: grid; grid-template-columns: 120px auto; column-gap: 12px; align-items: center; line-height: 1.25; }
+.s-estaciones .est-av .pista { grid-row: span 2; }
+.s-estaciones .est-av small { color: var(--ink3); }
+.s-estaciones .est-pe { display: grid; gap: 5px; min-width: 170px; }
+.s-estaciones .est-pe small { color: var(--ink3); }
+.s-estaciones #t-est-al tr.sel > :first-child { box-shadow: inset 3px 0 0 var(--acc); padding-left: 12px; }
+.s-estaciones .riesgo li b { font-weight: 500; color: var(--ink3); }
+.s-estaciones .riesgo em.n { color: var(--ink); }
+
+/* Línea de tiempo: columna de actividades más ancha, cabecera de semanas y rejilla */
+.s-estaciones .gg { --eti: 340px; }
+.s-estaciones .gg-r { width: calc(var(--eti) + var(--ancho)); }
+.s-estaciones .gg-f { grid-template-columns: var(--eti) var(--ancho); }
+.s-estaciones .gg-l { left: var(--eti); }
+.s-estaciones .gg-l u.sem, .s-estaciones .gg-l u.mes { width: 1px; margin-left: 0; background: var(--line); pointer-events: none; }
+.s-estaciones .gg-l u.mes { background: var(--line2); }
+.s-estaciones .gg-l u.parada { width: var(--px); margin-left: 0; background: repeating-linear-gradient(135deg, var(--ink3) 0 1px, transparent 1px 5px); box-shadow: inset 0 0 0 1px var(--line2); }
+.s-estaciones .gg-f.sem { position: sticky; top: 28px; z-index: 4; min-height: 24px; border-top: 0; background: var(--card); box-shadow: 0 1px 0 var(--line2); }
+.s-estaciones .gg-f.sem .gg-t { min-height: 24px; }
+.s-estaciones .gg-f.sem .gg-e b, .s-estaciones .gg-f.sem .gg-e small { font-weight: 500; color: var(--ink3); }
+.s-estaciones .gg-t i.sem { top: 0; height: 100%; margin-top: 0; border-radius: 0; background: none; border-left: 1px solid var(--line2); }
+.s-estaciones .gg-t i.sem b { padding: 0 4px; font-size: var(--f1); font-weight: 500; color: var(--ink3); }
+
+/* Etiqueta de cada fila: flecha para plegar, nombre que abre la ficha y, a la derecha, lo ejecutado */
+.s-estaciones .gg-e { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; }
+.s-estaciones .gg-e b { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: visible; font-weight: 500; }
+.s-estaciones .gg-e small { font-weight: 600; color: var(--ink2); }
+.s-estaciones .e-atr > .gg-e small { color: var(--acc-t); }
+.s-estaciones .e-pend > .gg-e small { font-weight: 500; color: var(--ink3); }
+.s-estaciones .gg-e .ds { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.s-estaciones .gg-e .ds:hover, .s-estaciones .gg-e .ds.sel { text-decoration: underline; text-underline-offset: 3px; }
+.s-estaciones .gg-e.n0 .ds, .s-estaciones .gg-e.n1 .ds { font-weight: 600; }
+.s-estaciones .gg-e.n3 .ds { color: var(--ink2); }
+.s-estaciones .gg-e .pl { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 6px; color: var(--ink3); }
+.s-estaciones .gg-e button.pl:not(:disabled):hover { background: var(--track); color: var(--ink); }
+.s-estaciones .gg-e button.pl:disabled { cursor: default; }
+.s-estaciones .gg-e .pl .ico { width: 14px; height: 14px; transition: transform .15s; }
+.s-estaciones .gg-e .pl[aria-expanded=false] .ico { transform: rotate(-90deg); }
+.s-estaciones .gg-e i.pl::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--g3); }
+.s-estaciones .gg-e .cta { flex: none; }
+.s-estaciones .gg-f.ali, .s-estaciones .gg-f.ali > .gg-e { background: var(--sub); }
+.s-estaciones .gg-f.hit > .gg-e { box-shadow: inset 3px 0 0 var(--acc); }
+.s-estaciones .gg-f.ctx .ds { color: var(--ink3); }
+
+/* Barras: lo programado al corte, el pronóstico, el atraso y los rótulos de fecha */
+.s-estaciones .gg-t i.av b { position: static; padding: 0; }
+.s-estaciones .gg-t .pm { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--card); box-shadow: 0 0 0 1px var(--ink); }
+.s-estaciones .gg-t i.atr { background: var(--acc-s); box-shadow: inset 0 0 0 1px var(--acc); }
+.s-estaciones .gg-t i.atr em { background: var(--acc); }
+.s-estaciones .gg-t i.pron { height: 6px; margin-top: -3px; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(135deg, var(--acc) 0 1.5px, transparent 1.5px 5px); box-shadow: inset 0 0 0 1px var(--acc); }
+.s-estaciones .gg-t s.pend { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--acc); }
+.s-estaciones .gg-t i.rot { width: 0 !important; background: none; overflow: visible; pointer-events: none; }
+.s-estaciones .gg-t i.rot b { padding: 0 0 0 8px; font-size: var(--f1); font-weight: 500; color: var(--ink3); }
+.s-estaciones .gg-t i.rot.izq b { position: absolute; right: 0; padding: 0 8px 0 0; }
+/* Lo que queda fuera de la ventana y la cabecera de cada aliado se quedan a la vista al desplazar */
+.s-estaciones .gg-t i.pega { position: sticky; top: auto; left: calc(var(--eti) + 8px) !important; display: inline-flex; width: max-content !important; height: 26px; margin: 4px 0 0 8px; padding: 0 10px; border-radius: 99px; background: var(--track); overflow: visible; cursor: pointer; }
+.s-estaciones .gg-t i.pega b { display: inline-flex; align-items: center; gap: 6px; padding: 0; font-size: var(--f1); font-weight: 500; color: var(--ink2); }
+.s-estaciones .gg-t i.pega.der { float: right; left: auto !important; right: 8px; margin: 4px 8px 0 0; }
+.s-estaciones .gg-t i.pega.cab { padding: 0; background: none; cursor: default; }
+.s-estaciones .gg-t .cab .chip { height: 24px; padding: 0 10px; background: var(--card); color: var(--ink); }
+.s-estaciones .gg-t .cab .chip[aria-pressed=true] { background: var(--ink); color: var(--card); }
+.s-estaciones .gg-t .cab .res { margin-left: 4px; font-size: var(--f1); font-weight: 500; color: var(--ink3); white-space: nowrap; }
+.s-estaciones .gg-t .cab .res strong { color: var(--ink); }
+.s-estaciones .gg-t .cab .res strong.mal { color: var(--acc-t); }
+.s-estaciones .gg-t .cab .res:hover { text-decoration: underline; text-underline-offset: 3px; }
+@container vista (max-width: 760px) { .s-estaciones .gg { --eti: 210px; } }
+
+/* Ficha: subactividades con su avance */
+.est-h { display: grid; gap: 2px; margin-inline: -8px; }
+.est-h li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 46px; gap: 14px; align-items: center; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
+.est-h li:hover { background: var(--sub); }
+.est-h li span { font-size: var(--f1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.est-h li b { font-size: var(--f1); text-align: right; white-space: nowrap; }
+#dlg .fd-d small.bl { display: block; font-weight: 500; color: var(--ink3); }
+#dlg .fd-d small.bl.mal { color: var(--acc-t); }
+#dlg .fd-g .fd-d { margin-top: 14px; }

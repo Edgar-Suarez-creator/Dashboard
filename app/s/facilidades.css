@@ -1,0 +1,72 @@
+/* Control de Dossieres (Exteriores y Facilidades): lo que solo usan estos dos tableros.
+   dossieres.css y facilidades.css llevan lo mismo: el armazón carga el de la clave que esté en pantalla. */
+
+/* Banda negra: indicadores de todo el tablero, sin filtros. Cada uno lleva a su pestaña. */
+:is(.s-dossieres, .s-facilidades) .dz-banda { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px 8px; }
+:is(.s-dossieres, .s-facilidades) .dz-g { position: relative; display: grid; gap: 6px; align-content: start; padding: 10px 20px 12px; border-radius: 16px; min-width: 0; transition: background .15s; }
+:is(.s-dossieres, .s-facilidades) .dz-g:hover { background: var(--h-sub); }
+:is(.s-dossieres, .s-facilidades) .dz-g + .dz-g::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--h-line); }
+:is(.s-dossieres, .s-facilidades) .dz-g p { line-height: 1.1; white-space: nowrap; }
+:is(.s-dossieres, .s-facilidades) .dz-g p b { font-size: var(--f4); font-weight: 600; letter-spacing: -.025em; }
+:is(.s-dossieres, .s-facilidades) .dz-g p small { font-size: var(--f2); color: var(--h-mut); margin-left: 5px; }
+:is(.s-dossieres, .s-facilidades) .dz-g > small { color: var(--h-mut); line-height: 1.35; }
+:is(.s-dossieres, .s-facilidades) .dz-p { height: 6px; border-radius: 99px; background: var(--h-sub); overflow: hidden; }
+:is(.s-dossieres, .s-facilidades) .dz-p i { display: block; height: 100%; min-width: 3px; border-radius: 99px; background: var(--h-fg); }
+:is(.s-dossieres, .s-facilidades) .dz-g.falta .dz-p i { background: var(--acc); }
+
+/* Matriz por módulo: grupos de columnas, cifra con su porcentaje debajo y fila de total. */
+:is(.s-dossieres, .s-facilidades) .dz-mx td { padding: 6px 8px; line-height: 1.3; }
+:is(.s-dossieres, .s-facilidades) .dz-mx small { display: block; font-weight: 500; color: var(--ink3); white-space: nowrap; }
+:is(.s-dossieres, .s-facilidades) .dz-mx td.osc small { color: inherit; opacity: .72; }
+:is(.s-dossieres, .s-facilidades) .dz-mx th b { color: var(--ink); font-weight: 600; }
+:is(.s-dossieres, .s-facilidades) .dz-mx tr.g th { text-align: center; padding-bottom: 4px; box-shadow: inset 0 -1px 0 var(--line2); }
+:is(.s-dossieres, .s-facilidades) .dz-mx tr.g th:first-child { box-shadow: none; }
+:is(.s-dossieres, .s-facilidades) .dz-mx thead .mu { justify-content: center; }
+:is(.s-dossieres, .s-facilidades) .dz-mx tfoot td, :is(.s-dossieres, .s-facilidades) .dz-mx tfoot th { border-top: 1px solid var(--line2); border-radius: 0; }
+
+/* Barras: filas más juntas cuando son muchas, rótulos de dos líneas y una tercera parte del total en gris claro. */
+:is(.s-dossieres, .s-facilidades) .dz-densa .gb-f { min-height: 30px; }
+:is(.s-dossieres, .s-facilidades) .dz-larga .gb-e { max-width: 230px; }
+:is(.s-dossieres, .s-facilidades) .dz-rot { display: grid; min-width: 0; }
+:is(.s-dossieres, .s-facilidades) .dz-rot b, :is(.s-dossieres, .s-facilidades) .dz-rot small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.s-dossieres, .s-facilidades) .gb-t i.resto { background: var(--track); box-shadow: inset 0 0 0 1px var(--line2); }
+
+/* Comparativa: cinco cifras en una fila y los movimientos de cada una en columnas. */
+:is(.s-dossieres, .s-facilidades) .dz-cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+:is(.s-dossieres, .s-facilidades) .dz-mov { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
+:is(.s-dossieres, .s-facilidades) .dz-mov section { min-width: 0; }
+:is(.s-dossieres, .s-facilidades) .dz-mov h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line2); font-size: var(--f1); font-weight: 600; color: var(--ink2); }
+:is(.s-dossieres, .s-facilidades) .dz-mov ul { display: grid; gap: 2px; margin: 6px -8px 0; max-height: 320px; overflow: auto; }
+:is(.s-dossieres, .s-facilidades) .dz-mov li { display: grid; gap: 1px; padding: 6px 8px; border-radius: 10px; min-width: 0; }
+:is(.s-dossieres, .s-facilidades) .dz-mov li:hover { background: var(--sub); }
+:is(.s-dossieres, .s-facilidades) .dz-mov li b, :is(.s-dossieres, .s-facilidades) .dz-mov li small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.s-dossieres, .s-facilidades) .dz-mov li b { font-size: var(--f1); }
+:is(.s-dossieres, .s-facilidades) .dz-mov li small { color: var(--ink3); }
+:is(.s-dossieres, .s-facilidades) .dz-mov .nada-g { min-height: 56px; font-size: var(--f1); }
+
+/* Cambios del corte: indicadores principales y, con sangría, los que dependen de ellos. */
+:is(.s-dossieres, .s-facilidades) .dz-comp th { font-weight: 500; color: var(--ink2); padding-left: 18px; }
+:is(.s-dossieres, .s-facilidades) .dz-comp thead th { padding-left: 10px; }
+:is(.s-dossieres, .s-facilidades) .dz-comp tr.pri th { font-weight: 600; color: var(--ink); padding-left: 0; }
+:is(.s-dossieres, .s-facilidades) .dz-comp tr.pri td { font-weight: 600; }
+
+@container vista (max-width: 940px) {
+  :is(.s-dossieres, .s-facilidades) .dz-banda { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.s-dossieres, .s-facilidades) .dz-g:nth-child(odd)::before { display: none; }
+  :is(.s-dossieres, .s-facilidades) .dz-cinco, :is(.s-dossieres, .s-facilidades) .dz-mov { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container vista (max-width: 520px) {
+  :is(.s-dossieres, .s-facilidades) .dz-banda, :is(.s-dossieres, .s-facilidades) .dz-cinco, :is(.s-dossieres, .s-facilidades) .dz-mov { grid-template-columns: minmax(0, 1fr); }
+  :is(.s-dossieres, .s-facilidades) .dz-g::before { display: none; }
+}
+
+/* Ventana: hitos del HC1 con su fecha y avance de certificación del AC1. */
+#dlg .dz-hitos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#dlg .dz-hitos li { position: relative; display: grid; gap: 2px; align-content: start; padding: 22px 10px 0 0; font-size: var(--f1); }
+#dlg .dz-hitos li::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: var(--track); }
+#dlg .dz-hitos li i { position: absolute; left: 0; top: 0; width: 14px; height: 14px; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 2px var(--g3); }
+#dlg .dz-hitos li.on i { background: var(--ink); box-shadow: none; }
+#dlg .dz-hitos li small { color: var(--ink3); }
+#dlg .dz-hitos li:not(.on) b { color: var(--ink3); font-weight: 500; }
+#dlg .dz-av { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+#dlg .dz-av b { color: var(--ink); }

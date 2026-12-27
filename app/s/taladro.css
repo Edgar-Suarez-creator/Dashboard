@@ -1,0 +1,95 @@
+/* Taladros: lo que solo usa este tablero. Todo va bajo .s-taladro. */
+
+/* Cabecera de una pieza: rótulo a la izquierda, estado a la derecha */
+.s-taladro .tl-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.s-taladro .tl-cab > b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-taladro .tl-cab .eti { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.s-taladro .chip.mini { height: 24px; padding: 0 9px; white-space: nowrap; flex: none; }
+
+/* Dónde está cada taladro */
+.s-taladro .tl-now .m { margin: 14px 0 6px; overflow-wrap: anywhere; }
+.s-taladro .tl-d { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: var(--f1); color: var(--ink2); line-height: 1.4; }
+.s-taladro .tl-d + .tl-d { margin-top: 6px; }
+.s-taladro .tl-d .ico { width: 14px; height: 14px; color: var(--ink3); flex: none; }
+.s-taladro .tl-now ul { margin-top: 12px; }
+.s-taladro .tl-now li b { color: var(--ink3); font-weight: 500; }
+.s-taladro .tl-now .nada-g { min-height: 56px; font-size: var(--f1); }
+.s-taladro .tl-now .pie { margin-top: auto; padding-top: 14px; }
+.s-taladro .tl-now > .gpa { margin-top: 8px; }
+
+/* Carriles: la ruta de cada taladro, al ancho de la tarjeta */
+.s-taladro .tl-car { position: relative; min-width: 680px; }
+.s-taladro .tl-cf { display: grid; grid-template-columns: 170px minmax(0, 1fr); min-height: 46px; border-top: 1px solid var(--line); }
+.s-taladro .tl-cf.cab { min-height: 24px; border-top: 0; }
+.s-taladro .tl-ce { display: grid; align-content: center; gap: 1px; padding-right: 12px; font-size: var(--f1); line-height: 1.25; min-width: 0; }
+.s-taladro .tl-ce b { font-weight: 600; }
+.s-taladro .tl-ce small { color: var(--ink3); }
+.s-taladro .tl-ct { position: relative; min-height: 46px; }
+.s-taladro .tl-cf.cab .tl-ct { min-height: 24px; }
+.s-taladro .tl-cf.cab .tl-ct span { position: absolute; top: 0; bottom: 0; display: grid; align-items: center; padding-left: 6px; font-size: var(--f1); color: var(--ink3); white-space: nowrap; overflow: hidden; }
+.s-taladro .tl-cf.cab.tri .tl-ct span { font-weight: 600; color: var(--ink2); }
+.s-taladro .tl-ct.gg-t i { height: 26px; margin-top: -13px; border-radius: 7px; cursor: pointer; }
+.s-taladro .tl-ct.gg-t i.sel { outline: 2px solid var(--ink); outline-offset: 2px; z-index: 1; }
+.s-taladro .tl-cv { position: absolute; left: 170px; right: 0; top: 0; bottom: 0; pointer-events: none; }
+.s-taladro .tl-cv u { position: absolute; top: 24px; bottom: 0; width: 1px; background: var(--line); }
+.s-taladro .tl-cv u.tri { top: 0; background: var(--line2); }
+.s-taladro .tl-cv u.marca { top: 0; background: var(--ink3); pointer-events: auto; }
+.s-taladro .tl-cv u.hoy { top: 0; width: 2px; margin-left: -1px; background: var(--acc); pointer-events: auto; }
+
+/* Clústeres en la ventana */
+.s-taladro .tl-cls { display: grid; grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); gap: 10px; }
+.s-taladro .tl-cz { display: grid; gap: 8px; align-content: start; padding: 12px 14px; border-radius: 14px; background: var(--sub); min-width: 0; transition: box-shadow .15s, opacity .15s; }
+.s-taladro .tl-cz:hover { box-shadow: 0 0 0 1.5px var(--line2); }
+.s-taladro .tl-cz.sel { background: var(--card); box-shadow: 0 0 0 2px var(--acc); }
+.s-taladro .tl-cls.con-sel .tl-cz:not(.sel) { opacity: .55; }
+.s-taladro .tl-cz small { color: var(--ink3); line-height: 1.35; }
+.s-taladro .tl-cz .tl-pie small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-taladro .tl-cz .gpa { height: 6px; }
+.s-taladro .tl-cz .tl-cab > b { flex: none; }
+.s-taladro .tl-cz .tl-pie small { flex: 1; min-width: 0; }
+
+/* Línea de tiempo: lo que se añade a la de comun.js */
+.s-taladro .tl-g .gg { margin-inline: 0; padding-inline: 0; cursor: grab; user-select: none; }
+.s-taladro .tl-g .gg.arr { cursor: grabbing; }
+.s-taladro .tl-g .gg-t i { outline: 1px solid var(--card); }
+.s-taladro .tl-g .gg-t i[data-a], .s-taladro .tl-g .gg-e[data-a] { cursor: pointer; }
+/* Fila de taladro: su resumen queda a la vista aunque se desplace la línea de tiempo */
+.s-taladro .gg-f.tl-tal { min-height: 42px; background: var(--sub); }
+.s-taladro .gg-f.tl-tal .gg-e { background: var(--sub); }
+.s-taladro .gg-f.tl-tal .gg-e b, .s-taladro .gg-f.tl-tal .gg-e small { overflow: visible; }
+.s-taladro .gg-f.tl-tal .gg-e b { font-size: var(--f2); }
+.s-taladro .gg-f.tl-tal .gg-e small { color: var(--ink2); }
+/* Lo que se pliega lleva su flecha */
+.s-taladro .tl-pl .gg-e b::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 9px 2px 2px; border: solid var(--ink3); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .15s; }
+.s-taladro .tl-pl.ab .gg-e b::before { transform: rotate(45deg); }
+.s-taladro .tl-clu .gg-e small { padding-left: 19px; }
+/* Fila de semanas: el día de cada lunes, fija bajo los meses */
+.s-taladro .gg-f.tl-sem { position: sticky; top: 28px; z-index: 4; min-height: 24px; border-top: 0; background: var(--card); box-shadow: 0 1px 0 var(--line2); }
+.s-taladro .tl-sem .gg-t { min-height: 24px; }
+.s-taladro .tl-sem .gg-e { grid-auto-flow: column; justify-content: space-between; align-items: center; }
+.s-taladro .tl-sem .gg-e b { font-weight: 500; color: var(--ink3); }
+.s-taladro .tl-sem .gg-t i { top: 0; height: 100%; margin-top: 0; border-radius: 0; background: none; outline: 0; overflow: visible; border-left: 1px solid var(--line2); }
+.s-taladro .tl-sem .gg-t i b { padding: 0 0 0 4px; font-weight: 500; color: var(--ink3); }
+/* El tipo de evento se lee en el alto de la barra: movilización, la más fina; perforación, la más alta */
+.s-taladro .gg-t i.ev-MOV { height: 8px; margin-top: -4px; border-radius: 3px; }
+.s-taladro .gg-t i.ev-COMP { height: 12px; margin-top: -6px; border-radius: 4px; }
+.s-taladro .gg-t i.tl-hit { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 1; }
+.s-taladro .gg-l u.tl-mes { width: 1px; margin-left: 0; background: var(--line); pointer-events: none; }
+.s-taladro .gg-l .tl-fuera, .s-taladro .tl-ley i.fuera { background: repeating-linear-gradient(135deg, var(--line2) 0 1px, transparent 1px 6px); }
+.s-taladro .gg-l .tl-fuera { position: absolute; top: 28px; bottom: 0; }
+
+/* Leyenda al pie de la línea de tiempo */
+.s-taladro .tl-ley { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.s-taladro .tl-ley i.h1 { height: 4px; border-radius: 2px; }
+.s-taladro .tl-ley i.h2 { height: 7px; border-radius: 2px; }
+.s-taladro .tl-ley i.lin { width: 2px; height: 12px; border-radius: 1px; background: var(--acc); }
+.s-taladro .tl-ley i.lin.marca { width: 1px; background: var(--ink3); }
+.s-taladro .tl-ley i.rombo { width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg); }
+.s-taladro .tl-ley i.fuera { box-shadow: inset 0 0 0 1px var(--line2); }
+.s-taladro .cab-c select.loc { max-width: 230px; height: 28px; }
+
+/* Tablas de la comparación: caben sin desplazamiento a lo ancho */
+.s-taladro .tg th, .s-taladro .tg td { padding-inline: 6px; }
+.s-taladro .tg td.tl-eq { white-space: normal; min-width: 120px; }
+.s-taladro .tg tr > :first-child { padding-left: 0; }
+.s-taladro .tg tr > :last-child { padding-right: 0; }
