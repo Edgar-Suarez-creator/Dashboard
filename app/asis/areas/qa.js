@@ -3,7 +3,7 @@ import { num } from '../../util.js';
 import { fechaCorta, mesCorto, diasEntre, masDias, plural, suma } from '../../comun.js';
 import { TRAMOS, NOM_TIPO, ROT_DO, ETAPAS } from '../../s/qa.js';
 import { U } from './dossieres.js';
-const { norma, plano, tiene, natural, frase, porc, y, grupos, filtros, cumple, plegar, R, SITIO, cubrir } = U;
+const { dobles, norma, plano, tiene, natural, frase, porc, y, grupos, filtros, cumple, plegar, R, SITIO, cubrir } = U;
 
 const SIN = '(sin dato)', corta = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n).trimEnd() + '…' : t; };
 const S = { as: { id: 'qa-as', n: 'aspectos relevantes', uno: 'aspecto', varios: 'aspectos', fem: 1 }, nc: { id: 'qa-nc', n: 'hallazgos (NCR, OBS y PNC)', uno: 'hallazgo', varios: 'hallazgos' }, do: { id: 'qa-do', n: 'dossieres', uno: 'dossier', varios: 'dossieres' }, st: { id: 'qa-st', n: 'solicitudes técnicas', uno: 'solicitud', varios: 'solicitudes', fem: 1 } };
@@ -103,7 +103,25 @@ const GLOS = [[/\bncrs?\b|no conformidad/, 'NCR', '*NCR* es un reporte de no con
   [/\btqs?\b|consulta tecnica/, 'TQ', '*TQ* es una consulta técnica (technical query): el ejecutor pregunta o pide aclarar la ingeniería.', 'st'], [/\bddrs?\b|desviacion/, 'DDR', '*DDR* es una solicitud de desviación frente a lo especificado.', 'st'], [/\bcrs?\b/, 'CR', '*CR* es una solicitud de cambio.', 'st'], [/\bmocs?\b|gestion del cambio/, 'MoC', '*MoC* es gestión del cambio (management of change).', 'st'],
   [/tiempo de ciclo|ciclo/, 'Ciclo', 'El *tiempo de ciclo* es la suma de los días promedio de autorización técnica, respuesta y aprobación. No cuentan los valores negativos ni los de más de 730 días.', 'st'], [/critico|moderado|en tiempo|avalado/, 'Estatus', 'Los estatus del dossier vienen de la base de QA: *avalado* (terminado), *en tiempo*, *moderado* y *crítico*, según su atraso.', 'do'], [/aspecto/, 'Aspecto', 'Un *aspecto relevante* es lo registrado en una visita de calidad. Puede tener o no hallazgo, y queda abierto hasta su cierre.', 'as'], [/hallazgo/, 'Hallazgo', 'En QA los *hallazgos* son de tres tipos: NCR (no conformidad), OBS (observación) y PNC (producto no conforme).', 'nc']];
 
+// Las partes de una pregunta doble: «¿cuántos aspectos hay y cuántos siguen abiertos?», «aspectos y hallazgos abiertos en M4».
+const NCS = ['NCR', 'OBS', 'PNC'], STS = ['TQ', 'CR', 'DDR', 'MoC'];
+const abre = t => !!t && (t.abierto || (!t.nombrado || t.nombrado === 'qa' ? (t.c && (t.c.S ? t.c.S.tab : t.c.clave)) || '' : '')) === 'qa';
+const PARTES = D => ({ obj: [['as', c => /aspecto|visita/.test(c)], ['NCR', c => /\bncrs?\b|no conformidad/.test(c)], ['OBS', c => /\bobs\b|observacion/.test(c)], ['PNC', c => /\bpncs?\b|producto no conforme/.test(c)], ['nc', c => /hallazgo/.test(c) && !/con hallazgo|\bncrs?\b|\bobs\b|\bpncs?\b/.test(c)], ['do', c => /dos+i+er/.test(c)],
+    ['TQ', c => /\btqs?\b|consultas? tecnica/.test(c)], ['CR', c => /\bcrs?\b/.test(c)], ['DDR', c => /\bddrs?\b|desviacion/.test(c)], ['MoC', c => /\bmocs?\b/.test(c)], ['st', c => /solicitud/.test(c) && !/\b(tqs?|crs?|ddrs?|mocs?)\b/.test(c)]],
+  est: [['hall', c => /con hallazgo/.test(c)], ['crit', c => /critic/.test(c)], ['falta', c => /abiert|pendient|falta|sin (cerr|aval)|por (cerr|aval)|\bno (se )?(han |ha |estan )?(cerr|aval)|siguen(?! cerr)|quedan(?! cerr)/.test(c)], ['hecho', c => /cerrad|cerraron|avalad|aprobad|finaliz/.test(c)]],
+  cruza: ['hall', 'crit'], lugar: c => { const o = {}; ['as', 'nc', 'do', 'st'].forEach(s => { const f = filtros(c.replace(/\bqa\b/g, ' '), camp(D, s, ['proy', 'ejec', 'disc', 'ubic'])); if (Object.keys(f).length) o[s] = f; }); return o; }, ajeno: /\bhc1\b|\bac1\b|garantia|reclam|\bida\b|taladro|material|persona|asistencia|pozo|equipo|preservacion|inventario/ });
+function mide(D, { o, e, f: F }) {
+  const s = NCS.includes(o) ? 'nc' : STS.includes(o) ? 'st' : o, tipo = s !== o ? o : '', f = F[s] || {}, C = camp(D, s, Object.keys(f)); if (Object.values(F).some(g => Object.keys(g).some(k => !(k in f)))) return null;
+  const T0 = D[s].filter(cumple(C, f)).filter(r => !tipo || r.tipo === tipo), fem = tipo ? tipo !== 'CR' && tipo !== 'MoC' : S[s].fem && s !== 'as', a = fem ? 'a' : 'o', ok = { total: () => true, falta: r => s === 'do' ? !r.aval : r.ab, hecho: r => s === 'do' ? r.aval : !r.ab, hall: s === 'as' && (r => r.hay), crit: s === 'do' && (r => r.pe === 3) }[e]; if (!ok) return null;
+  const n = T0.filter(ok).length, nom = tipo || S[s].varios, est = { total: '', falta: s === 'do' ? 'por avalar' : `abiert${a}s`, hecho: s === 'do' ? 'avalados' : `cerrad${a}s`, hall: 'con hallazgo', crit: 'críticos' }[e]; return { s, n, tot: T0.length, tipo, que: `${nom}${est ? ` ${est}` : ''}${deF(f)}`, f: { ...f, ...(tipo ? { tipo } : {}), ...(s !== 'do' && (e === 'falta' || e === 'hecho') ? { est: e === 'falta' ? 'Abierto' : 'Cerrado' } : {}) } };
+}
+
 const especiales = [
+  // Si las partes solo cambian de tipo («NCR y PNC abiertas»), la tabla ya da el total con su reparto.
+  { id: 'doble', puntaje: (qn, t) => { if (!t || !t.D || t.fecha || (t.comps || []).length || SITIO.test(norma(qn)) || ZONA(qn)) return 0; const ps = dobles(t.q || qn, PARTES(t.D)); return ps.length && (new Set(ps.map(p => p.e)).size > 1 || new Set(ps.map(p => (mide(t.D, p) || {}).s)).size > 1) && (/\bqa\b|calidad/.test(qn) || abre(t) || !ps.some(p => p.o === 'do')) && ps.every(p => mide(t.D, p)) ? 1.3 : 0; }, responde(q, { D }) {
+    const X = dobles(q, PARTES(D)).map(p => mide(D, p)); if (X.length < 2) return null;
+    return Rd(D, { dice: `Hay ${y(X.map(x => `*${num(x.n)}* ${x.que}`))}.`, lista: X.map(x => [x.que[0].toUpperCase() + x.que.slice(1), `*${num(x.n)}*${x.n !== x.tot ? ` de ${num(x.tot)} (${porc(x.n, x.tot)})` : ''}`]), valor: X[0].n, destino: verF(D, X[0].s, X[0].f) });
+  } },
   { id: 'glosario', puntaje: qn => /que (es|son|significa|quiere decir)|significado|definicion|explique|diferencia entre/.test(qn) && GLOS.some(g => g[0].test(qn)) && !/\bson (los|las) (que|mas)/.test(qn) ? .92 : 0, responde(q, { D }) { const gs = GLOS.filter(x => x[0].test(plano(q))).slice(0, /diferencia/.test(plano(q)) ? 3 : 1); return Rd(D, { dice: gs.map(g => g[2]), destino: ir(gs[0][3]) }); } },
   { id: 'codigo', puntaje: (qn, t) => t && t.D && porCodigo(t.D, qn).length ? .98 : 0, responde(q, { D }) {
     const L = porCodigo(D, q), [s, r] = L[0], fe = x => x ? fechaCorta(x) : '—', dos = L.length > 1;
@@ -211,6 +229,10 @@ function pruebas(D) {
     ['como va qa en la 9877', { contiene: ['No tengo'] }], ['como va qa en electrica', { valor: ['as', 'nc', 'st'].reduce((s, k) => s + n(k, r => r.disc === 'EL' && ab(r)), 0) }], ['como va qa con los marcianos', { sinDatos: true }],
     ['como va qa', { valor: p.as.ab + p.nc.ab + p.st.ab }], ['que es una ncr', { contiene: ['no conformidad'] }], ['que significa TQ', { contiene: ['consulta técnica'] }], ['lléveme a las solicitudes técnicas', { destino: dest }], ['abra el tablero de qa', { destino: dest }], ['muestreme los hallazgos abiertos', { destino: dest }], ['de cuando son los datos de qa', { contiene: [String(+D.hoy.slice(8, 10))] }], ['asepctos aviertos', { valor: p.as.ab }],
   ];
+  // Segunda ronda: preguntas de varias partes.
+  const nt = t => n('nc', r => r.tipo === t), na = t => n('nc', r => r.tipo === t && r.ab);
+  X.push(['¿Cuántos aspectos relevantes hay y cuántos siguen abiertos?', { contiene: [num(p.as.n), num(p.as.ab)] }], ['cuantas NCR OBS y PNC tenemos', { contiene: ['NCR', 'OBS', 'PNC'].map(t => num(nt(t))) }], ['ncr/obs/pnc abiertas', { valor: p.nc.ab, contiene: ['NCR', 'OBS', 'PNC'].map(t => num(na(t))) }], ['cuantos hallazgos hay, cuantos abiertos y cuantos cerrados', { contiene: [num(p.nc.n), num(p.nc.ab), num(p.nc.n - p.nc.ab)] }],
+    ['solicitudes tecnicas totales y pendientes', { contiene: [num(p.st.n), num(p.st.ab)] }], ['cuantos aspectos y cuantos hallazgos siguen abiertos en m4', { contiene: [num(n('as', r => m4(r) && r.ab)), num(n('nc', r => m4(r) && r.ab))] }], ['aspectos con hallazgo y abiertos', { valor: n('as', r => r.hay && r.ab) }]);
   return X.map(([q, espera]) => ({ q, espera }));
 }
 

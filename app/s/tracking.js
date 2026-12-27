@@ -44,15 +44,21 @@ function porColumnas(C, n) {
 }
 // ID de compra: «ID-1492», «ID1492», «ID 1492» y «1492» son el mismo.
 const idDe = x => { const v = String(x.exp || '').trim(), m = /^(?:ID\s*-?\s*(?=\d{3,5}$)|(?=\d{4}$))(\d+)$/i.exec(v); return !v ? 'Sin ID' : m ? 'ID ' + m[1] : v; };
-// Último seguimiento: desde la última fecha del texto seguida de «:» o «.»; si no hay, desde la última fecha.
-export function ultimo(av) {
+// Anotaciones: un renglón que empieza por día y «/» o «-» abre una nueva; los demás siguen a la anterior.
+export const notas = av => { const out = []; String(av || '').split('\n').forEach(l => { if (!l.trim()) return; if (!out.length || /^\W*\d{1,2}\s*[\/\-]/.test(l)) out.push(l); else out[out.length - 1] += '\n' + l; }); return out; };
+// El último comentario es el de fecha más reciente: en la celda, las prórrogas van al final aunque sean anteriores. Una fecha posterior al corte es un error de digitación y no cuenta.
+const MESC = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12, jan: 1, apr: 4, aug: 8, dec: 12 };
+const fechaNota = s => { const m = /^\W*(\d{1,2})\s*[\/-]\s*(\d{1,2}|[a-z]{3})[a-z]*\.?\s*[\/-]?\s*(\d{4}|\d{2})\b/.exec(plano(s)); if (!m) return ''; const me = /^\d/.test(m[2]) ? +m[2] : MESC[m[2]]; return me >= 1 && me <= 12 ? `${m[3].length === 2 ? '20' + m[3] : m[3]}-${String(me).padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
+export const notasDe = (av, corte) => { const ns = notas(av).map((t, i) => ({ t: t.trim(), i, f: fechaNota(t) })), ok = ns.filter(n => n.f && n.f <= corte).sort((x, y) => x.f === y.f ? y.i - x.i : x.f < y.f ? 1 : -1); return ok.length ? ok : ns.reverse(); };
+// Último seguimiento: { t: texto, i: posición en la lista de notas, o −1 si no es una nota completa }.
+const ultimo = (av, corte) => { const n = notasDe(av, corte)[0]; return n && n.f && n.f <= corte ? n : { t: ultimaFecha(av), i: -1 }; };
+// Sin notas con fecha: desde la última fecha del texto seguida de «:» o «.»; si no hay, desde la última fecha.
+function ultimaFecha(av) {
   const s = String(av || ''), busca = re => { let m, i = -1; while ((m = re.exec(s))) i = m.index; return i; };
   let i = busca(/\d{1,2}\s*[\/\-]\s*(?:\d{1,2}|[A-Za-zé]{3,4})\.?\s*[\/\-]?\s*\d{2,4}\s*[:.]/g);
   if (i < 0) i = busca(/\d{1,2}\s*[\/\-]\s*(?:\d{1,2}|[A-Za-zé]{3,4})\.?\s*[\/\-]?\s*\d{2,4}/g);
   return (i >= 0 ? s.slice(i) : s).trim();
 }
-// Anotaciones: un renglón que empieza por día y «/» o «-» abre una nueva; los demás siguen a la anterior.
-export const notas = av => { const out = []; String(av || '').split('\n').forEach(l => { if (!l.trim()) return; if (!out.length || /^\W*\d{1,2}\s*[\/\-]/.test(l)) out.push(l); else out[out.length - 1] += '\n' + l; }); return out; };
 // Posición de cada valor en orden alfabético: así las tablas ordenan números y no comparan 15.000 textos.
 function rango(filas, de, k) {
   const m = new Map([...new Set(filas.map(de).filter(v => v != null && v !== ''))].sort(COL.compare).map((v, i) => [v, i + 1]));
@@ -106,7 +112,7 @@ export async function cargar({ texto: leer, constante, tablero }) {
   const todas = porColumnas(D.cols, D.n), L = todas.filter(x => !x.dup);   // las líneas duplicadas se cuentan una vez: quedan fuera de todo
   const odb = D.odb || [], porClave = new Map(), grupos = new Map(), mrs = new Map();
   odb.forEach((o, i) => {
-    o.i = i; o.k = `${o.mod}|${o.odb}`; o.ult = ultimo(o.avance); o.nn = notas(o.avance).length; o.lin = [];
+    o.i = i; o.k = `${o.mod}|${o.odb}`; const u = ultimo(o.avance, D.hoy); o.ult = u.t; o.iu = u.i; o.nn = notas(o.avance).length; o.lin = [];
     o.ab = o.n_ab > 0 || (o.est !== 'CERRADA' && o.est !== 'CANCELADA');   // ODB principal: con líneas pendientes o sin cerrar
     o.ei = Math.max(0, OBE.findIndex(e => e[0] === o.est)); o.bq = plano([o.odb, o.tipo, o.prov, o.sp, o.mod, o.insp, o.avance].join(' '));
     o.n_ent = fnum(o.f_ent); o.n_req = fnum(o.f_req); o.n_proy = fnum(o.f_proy);
@@ -431,9 +437,9 @@ function fichaLinea(x) {
     ${grupo('Recibo e inspección', [['Recibido en SAP', f(x.fsap)], ['Cant. recibida', x.rec == null ? '' : num(x.rec, 1)], ['Cant. pendiente', x.pen == null ? '' : num(x.pen, 1)], ['Inspección', v(x.ins)], ['Liberación', f(x.flib)],
       ['Taladro (clúster)', x.tal ? `${v(x.tal)}${x.tin ? ` · llega ${f(x.tin)}` : ''}` : '']])}` });
 }
-const listaNotas = o => { const ns = notas(o.avance); return ns.length ? `<ul class="trk-nt">${ns.map((t, i) => `<li${i === ns.length - 1 ? ' class="ult"' : ''}>${h(t)}</li>`).join('')}</ul>` : '<p class="nada-g corta">La celda no tiene comentarios</p>'; };
+const listaNotas = o => { const ns = notas(o.avance); return ns.length ? `<ul class="trk-nt">${ns.map((t, i) => `<li${i === (o.iu < 0 ? ns.length - 1 : o.iu) ? ' class="ult"' : ''}>${h(t)}</li>`).join('')}</ul>` : '<p class="nada-g corta">La celda no tiene comentarios</p>'; };
 function fichaOdb(o) {
-  const f = s => s ? h(fechaCorta(s)) : '', p = n => n == null || n === '' ? '' : typeof n === 'number' ? `${num(n)} %` : h(n), rs = o.lin, ns = notas(o.avance);   // el último seguimiento va resaltado en la lista; aparte, solo si empieza a mitad de un renglón
+  const f = s => s ? h(fechaCorta(s)) : '', p = n => n == null || n === '' ? '' : typeof n === 'number' ? `${num(n)} %` : h(n), rs = o.lin, ns = notas(o.avance);   // el último seguimiento va resaltado en la lista; aparte, si no es el del final
   return { clase: 'ancha', html: ventana({ titulo: `ODB ${o.odb} · ${o.prov}`, sub: `${o.mod} · ${o.sp} · ${o.tipo}`, insignias: `${insOdb(o)}${o.eq ? '<span class="ins">Equipo</span>' : ''}`, cuerpo: `
     ${datos([['Fecha de entrega ODB', f(o.f_ent)], ['Fecha requerida por el proyecto', f(o.f_req)], ['Fecha proyectada', f(o.f_proy)], ['Desviación', o.dv == null ? '' : `<span class="${o.dv < 0 ? 'mal' : ''}">${signo(o.dv)} días</span>`], ['Inspección', h(o.insp || '')], ['Liberación', f(o.f_lib)],
       ['Avance de ingeniería', p(o.p_ing)], ['Avance de materiales', p(o.p_mat)], ['Avance de producción', p(o.p_prod)], ['Avance de ensayos', p(o.p_ens)], ['Líneas', `${num(o.n)} (${plural(o.n_ab, 'pendiente', 'pendientes')})`]])}

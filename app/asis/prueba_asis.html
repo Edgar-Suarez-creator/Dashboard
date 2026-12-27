@@ -73,7 +73,7 @@ if (P.get('q')) {
   for (const f of RES.fallos) di(`\n✗ [${f.area}] ${f.q}\n   esperaba ${f.espera}\n   dio ${f.dio}`);
 }
 RES.errores = errores; window.RESULTADO = RES; window.responder = responder; window.olvidar = olvidar;
-di(`\nms ${JSON.stringify(RES.ms)}\n${RES.bien} de ${RES.total} · ${errores.length} avisos de consola${errores.length ? '\n' + errores.slice(0, 30).join('\n') : ''}`);
+di(`\nms ${JSON.stringify(RES.ms)}\n${RES.bien} de ${RES.total} · ${errores.length} avisos de consola${errores.length ? '\n' + errores.slice(0, 60).join('\n') : ''}`);
 document.title = `FIN ${RES.bien}/${RES.total}`;
 </script>
 </body>

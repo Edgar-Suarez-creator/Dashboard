@@ -3,7 +3,7 @@
 import { num } from '../../util.js';
 import { fechaCorta, diasEntre, masDias, plural, suma } from '../../comun.js';
 import { NIVEL, REGLA, SEC, PLAZO, LLEGA, cumple, abierto } from '../../s/panorama.js';
-import { nor, PIDE, periodo, area, canon, locsEn, talEn, arma, lst, filtrosDe, hoyDe, hoyReal, enDias } from './ruta.js';
+import { nor, DATO_DE, enPantalla as abierta, umbral, PIDE, periodo, area, canon, locsEn, talEn, arma, lst, filtrosDe, hoyDe, hoyReal, enDias } from './ruta.js';
 
 const TAB = 'Panorama 3 meses';
 const ir = (tab = 'clusters', tabla, ficha) => ({ sec: 'planeacion', tab: 'panorama', e: { tab }, ...(tabla ? { tabla, foco: true } : {}), ...(ficha ? { ficha } : {}) });
@@ -54,7 +54,31 @@ function hitosDe(D, a, b) {
   return xs.filter(x => x.f && x.f >= a && x.f <= b).sort((p, q) => p.f.localeCompare(q.f));
 }
 
+// Una locación con código que la frase nombra, esté o no en la ventana.
+const TODA = { get: k => ({ k }) };
+const fuera = (q, D) => { const n = nor(q); if (locs(q, D).length || !/\b(panorama|3 meses|tres meses)\b/.test(n)) return ''; const x = locsEn(q, TODA).filter(y => /^(?:CASE|CUMA|EMBR|WDCS)-/.test(y.k))[0]; return x && !(/\basistencias?\b/.test(n) && mapaO(D).has(x.k)) ? x.k : ''; };
+const ESTADO = n => /\bbodega\b/.test(n) ? 'bodega' : /\b(comprar|sin compra|sin comprar)\b/.test(n) ? 'comprar' : /\bodb\b|\bsin llegar\b|\bpor llegar\b/.test(n) ? 'odb' : /\bentregad\w*\b/.test(n) && !/\b(sin|no|falta\w*)\b/.test(n) ? 'entregado' : '';
 const ESPECIALES = [
+  { id: 'fuera',
+    puntaje: (q, t) => fuera(q, t.D) ? 2.2 : 0,
+    responde: async (q, t) => {
+      const D = t.D, k = fuera(q, D), [p, d] = k.split('-'), nom = `${p}-${d.padStart(4, '0')}`, h0 = hoyDe(t, D), a = t.area && await t.area('taladro'), g = a && (a.tablas || []).filter(X => X.T.id === 'clusteres').flatMap(X => X.T.filas).find(x => canon(x.cluster) === k), r = t.area && await t.area('ruta'), l = r && r.D.locs.find(x => canon(x.loc) === k);
+      return R(D, { t: `**${nom}** no está en la ventana del panorama, que tiene ${plural(D.clusters.length, 'clúster', 'clústeres')} con taladro entre el ${fechaCorta(D.meta.hoy)} y el ${fechaCorta(D.meta.fin)}.`, sinDatos: true, mas: [g ? `En el RyC, el taladro ${g.fin < h0 ? 'terminó allí' : g.ini > h0 ? 'entra allí' : 'está allí hasta'} el **${fechaCorta(g.fin < h0 || g.ini <= h0 ? g.fin : g.ini)}**.` : l ? '' : 'Tampoco aparece en el RyC ni en la ruta al arranque.', l ? `En la ruta al arranque ${l.ready == null ? 'no tiene preparación calculada' : `va en **${num(l.ready)} %** de preparación`}, con ${plural(l.al.length, 'alerta', 'alertas')}.` : ''], destino: irCl(), sugerencias: [...(l ? [`¿Qué le falta a ${l.loc} para arrancar?`] : []), '¿Qué clústeres hay en el panorama?'] });
+    } },
+  { id: 'extremo',   // el clúster con más (o sin) pendientes, asistencias, certificados…
+    puntaje: (q, t) => { const n = nor(q); return (abierta(t, 'panorama') || /\b(panorama|3 meses|tres meses)\b/.test(n)) && /\b(clusters?|clusteres|locacion(es)?|entradas?)\b/.test(n) && !locs(q, t.D).length && !fuera(q, t.D) && !PIDE.explica.test(n) && !umbral(q) && (/\b(mas|mayor|menos|menor)\b/.test(n) && /\b(pendientes?|motivos?|comprometid\w*|problemas?)\b|\bmas\b/.test(n) && (detalleEn(n) || /\b(pendientes?|motivos?|comprometid\w*|problemas?)\b/.test(n)) || /\b(sin|no (tienen?|hay|traen?)|nunca|ningun\w*)\b/.test(n) && detalleEn(n)) ? 1.9 : 0; },
+    responde: (q, t) => {
+      const D = t.D, n = nor(q), key = detalleEn(n), s = SEC.find(x => x[0] === key), nom = s ? bajo(s[1]) : 'pendientes', fr = k => SEC.filter(([x]) => ['r', 'y'].includes(k.cta[x].col)).length;
+      if (/\b(sin|no (tienen?|hay|traen?)|nunca|ningun\w*)\b/.test(n) && key) { const o = D.clusters.filter(k => !renglones(k, key, D).length && !k.cta[key].n), w = D.clusters.filter(k => !k.cta[key].n); const xs = o.length ? o : w; return R(D, { t: `${o.length ? `**${num(o.length)} de ${num(D.clusters.length)}** clústeres del panorama no tienen registros de ${nom}: ${lst(o.map(k => k.tit))}` : `Ninguno: los **${num(D.clusters.length)}** clústeres del panorama tienen registros de ${nom}`}.${w.length > o.length ? ` ${num(w.length)} no tienen nada pendiente de ${nom}: ${lst(w.map(k => k.tit))}.` : ''}`, valor: o.length, filas: xs.length, lista: xs.map(k => ({ t: k.tit, d: k.cta[key].txt, s: `${entrada(k)} · ${nivel(k)}` })), destino: irCl() }); }
+      const mot = /\bmotivos?\b/.test(n), v = k => key ? k.cta[key].n : mot ? k.motivos.length : fr(k), men = /\b(menos|menor)\b/.test(n), o = [...D.clusters].sort((a, b) => (v(b) - v(a) || b.motivos.length - a.motivos.length) * (men ? -1 : 1)), g = o.filter(k => v(k) === v(o[0])), que = key ? `pendientes de ${nom}` : mot ? 'motivos' : 'frentes con pendientes';
+      return R(D, { t: `**${lst(g.slice(0, 3).map(k => k.tit))}** ${g.length > 1 ? 'son los que' : 'es el que'} ${men ? 'menos' : 'más'} ${g.length > 1 ? 'tienen' : 'tiene'}: **${num(v(o[0]))}** ${que}${g.length > 1 ? ' cada uno' : key || mot ? '' : `, por ${plural(o[0].motivos.length, 'motivo', 'motivos')}`}.`, valor: g[0].tit, filas: o.length, lista: o.map(k => ({ t: k.tit, d: num(v(k)), s: `${nivel(k)} · ${entrada(k)}` })), destino: irCl() });
+    } },
+  { id: 'equipos-ruta',   // «cuántos equipos de la ruta están en bodega», con el dato de Taladros al lado para que no se confundan
+    puntaje: (q, t) => { const n = nor(q); return /\bequipos?\b/.test(n) && ESTADO(n) && (abierta(t, 'panorama') || /\b(la ruta|panorama|3 meses|contratista)\b/.test(n)) && !/\b(construccion|arranque|mayor(es)?|valor|materiales|taladros?|ryc|criticos?)\b/.test(n) && !locs(q, t.D).length && !fuera(q, t.D) && !PIDE.explica.test(n) ? 1.7 : 0; },
+    responde: async (q, t) => {
+      const D = t.D, n = nor(q), st = ESTADO(n), reqs = D.clusters.flatMap(k => k.req.map(r => ({ ...r, k }))), xs = reqs.filter(r => r.est === st), v = st === 'bodega' ? D.kpi.bodega : xs.length, a = t.area && await t.area('taladro'), eq = a && a.D.ruta.todo.filter(r => r.tipo !== 'cl' && r.fin >= a.D.hoy && r.st === st).length, dice = { bodega: ['está', 'están', 'en bodega por entregar al contratista'], comprar: ['está', 'están', 'pendientes de comprar'], odb: ['tiene', 'tienen', 'ODB sin llegar a campo'], entregado: ['ya se entregó', 'ya se entregaron', 'al contratista'] }[st];
+      return R(D, { t: `**${num(v)} de ${num(reqs.length)}** equipos de la ruta ${v === 1 ? dice[0] : dice[1]} ${dice[2]}, en los ${num(D.clusters.length)} clústeres de la ventana de 3 meses.`, valor: v, filas: xs.length, lista: xs.map(r => ({ t: r.eq, d: r.k.tit, s: junta(r.pozo && `pozo ${r.pozo}`, r.prov) })), mas: [eq != null && eq !== v ? `La ruta de Construcción completa, de hoy en adelante, tiene ${num(eq)} en ese estado.` : ''], destino: st === 'bodega' ? ir('clusters', null, { id: 'bodega', tipo: 'lista' }) : ir('clusters', null, { id: 'todos', tipo: 'req' }) });
+    } },
   { id: 'comparar',
     puntaje: (q, t) => { const L = locs(q, t.D), n = nor(q); return L.length >= 2 ? (/\b(panorama|riesgo|asistencias?|pendientes)\b/.test(n) && PIDE.compara.test(n) ? .96 : .58) : 0; },
     responde: (q, t) => {
@@ -70,8 +94,8 @@ const ESPECIALES = [
         lista: xs.map(x => ({ t: x.t, d: fechaCorta(x.f), s: `${x.c} · ${enDias(diasEntre(h0, x.f))}` })), mas: [p.b > D.meta.fin ? `La ventana del panorama llega hasta el ${fechaCorta(D.meta.fin)}.` : ''], destino: ir(), sugerencias: ['Hitos del taladro en los próximos 30 días', 'Actividades de estaciones que vencen en 30 días'] });
     } },
   { id: 'falta',
-    puntaje: (q, t) => { const n = nor(q), L = locs(q, t.D); if (L.length !== 1) return 0; const d = detalleEn(n), f = PIDE.falta.test(n), w = PIDE.quien.test(n);
-      return PIDE.porque.test(n) && /\briesgo\b/.test(n) || /\bmotivos?\b/.test(n) ? .96 : w && !d ? .955 : f && /\b(panorama|taladro)\b/.test(n) && !d ? .93 : f && w ? .955 : f && !d ? .86 : 0; },
+    puntaje: (q, t) => { const n = nor(q), L = locs(q, t.D); if (L.length !== 1 || /\bconstru\w*/.test(n)) return 0; const d = detalleEn(n), f = PIDE.falta.test(n), w = PIDE.quien.test(n);
+      return PIDE.porque.test(n) && /\briesgo\b/.test(n) || /\bmotivos?\b/.test(n) ? .96 : w && !d ? (/\b(responden?|responsables?|encargad[oa]s?|a cargo)\b/.test(n) ? 1.76 : .955) : f && /\b(panorama|taladro)\b/.test(n) && !d ? .93 : f && w ? .955 : f && !d ? .86 : 0; },
     responde: (q, t) => {
       const D = t.D, n = nor(q), k = locs(q, D)[0], pend = SEC.filter(([key]) => ['r', 'y'].includes(k.cta[key].col)).sort((a, b) => (k.cta[b[0]].col === 'r') - (k.cta[a[0]].col === 'r')), porque = PIDE.porque.test(n);
       if (porque) return R(D, { t: `**${k.tit}** está ${nivel(k)} por ${plural(k.motivos.length, 'motivo', 'motivos')}; ${entrada(k)}.`, valor: k.motivos.length, filas: k.motivos.length, lista: k.motivos.map(m => ({ t: m })), destino: irK(k), sugerencias: [`¿Quién responde por ${k.tit}?`] });
@@ -80,7 +104,7 @@ const ESPECIALES = [
         lista: pend.map(([key, c]) => { const w = quienes(k, key, D); return { t: c, d: k.cta[key].col === 'r' ? 'en riesgo' : 'pendiente', s: junta(k.cta[key].tip, w.length ? `responde ${lst(w.slice(0, 4))}${w.length > 4 ? ' y otros' : ''}` : 'sin responsable en los datos') }; }), destino: irK(k), sugerencias: [`¿Por qué está en riesgo ${k.tit}?`, `Asistencias de ${k.tit}`, `Equipos que faltan en ${k.tit}`] });
     } },
   { id: 'detalle',
-    puntaje: (q, t) => { const n = nor(q), L = locs(q, t.D), d = detalleEn(n); return L.length === 1 && d && !PIDE.explica.test(n) ? (/\bpanorama\b/.test(n) ? 1.3 : PIDE.quien.test(n) ? .93 : d === 'at' ? .74 : d === 'req' ? (PIDE.falta.test(n) ? .86 : .7) : d === 'cert' ? (/\bcertificados?\b/.test(n) && PIDE.falta.test(n) ? 1.1 : .74) : d === 'inv' && /\bvalor\b/.test(n) ? .8 : PIDE.quien.test(n) ? .93 : .6) : 0; },
+    puntaje: (q, t) => { const n = nor(q), L = locs(q, t.D), d = detalleEn(n); return L.length === 1 && d && !PIDE.explica.test(n) ? (d === 'req' && abierta(t, 'panorama') ? 1.9 : /\bpanorama\b/.test(n) ? 1.3 : PIDE.quien.test(n) ? .93 : d === 'at' ? .74 : d === 'req' ? (PIDE.falta.test(n) ? .86 : .7) : d === 'cert' ? (/\bcertificados?\b/.test(n) && PIDE.falta.test(n) ? 1.1 : .74) : d === 'inv' && /\bvalor\b/.test(n) ? .8 : PIDE.quien.test(n) ? .93 : .6) : 0; },
     responde: (q, t) => {
       const D = t.D, n = nor(q), k = locs(q, D)[0], key = detalleEn(n), s = SEC.find(x => x[0] === key), F = renglones(k, key, D), pend = F.filter(x => x.mal), todos = /\b(todos|todas|listado|entregados|cerrad\w+)\b/.test(n), quien = PIDE.quien.test(n), w = quienes(k, key, D), xs = todos || !pend.length ? F : pend;
       if (!F.length && !k.cta[key].n) return R(D, { t: `**${k.tit}** no tiene registros de ${bajo(s[1])} en el panorama.`, valor: 0, destino: irK(k, key) });
@@ -113,9 +137,9 @@ const ESPECIALES = [
   { id: 'riesgo',
     puntaje: q => { const n = nor(q); return /\bcuando (un|el) cluster\b/.test(n) ? 0 : /\b(clusters?|clusteres|locacion(es)?|plataformas?|entradas?)\b/.test(n) && /\b(riesgo|con pendientes|listos?|listas|panorama)\b/.test(n) && !/\basistencias?\b/.test(n) && !PIDE.explica.test(n) ? (/\b(riesgo|panorama)\b/.test(n) ? .93 : /\blist[oa]s\b/.test(n) && !/\btaladro\b/.test(n) ? .84 : .6) : 0; },
     responde: (q, t) => {
-      const D = t.D, n = nor(q), v = /\briesgo\b/.test(n) ? 2 : /\bcon pendientes\b/.test(n) ? 1 : /\blist[oa]s?\b/.test(n) ? 0 : null, ks = talEn(q), xs = D.clusters.filter(k => (v == null || k.nivel === v) && (!ks.length || ks.some(x => k.taladro.replace(/\D/g, '').includes(x.replace(/\D/g, '')))));
+      const D = t.D, n = nor(q), vs = [[2, /\briesgo\b/], [1, /\b(con )?pendientes\b/], [0, /\blist[oa]s?\b/]].filter(x => x[1].test(n)).map(x => x[0]), v = vs.length === 1 ? vs[0] : null, ks = talEn(q), xs = D.clusters.filter(k => (v == null || k.nivel === v) && (!ks.length || ks.some(x => k.taladro.replace(/\D/g, '').includes(x.replace(/\D/g, '')))));
       if (locs(q, D).length === 1) { const k = locs(q, D)[0]; return R(D, { t: `**${k.tit}** está **${nivel(k)}**: ${plural(k.motivos.length, 'motivo', 'motivos')}; ${entrada(k)}.`, valor: NIVEL[k.nivel], filas: k.motivos.length, lista: k.motivos.map(m => ({ t: m })), destino: irK(k) }); }
-      return R(D, { t: `**${num(xs.length)} de ${num(D.clusters.length)}** clústeres con entrada de taladro ${v == null ? 'en la ventana' : v === 0 ? 'están listos' : `están ${bajo(NIVEL[v])}`}.`, valor: xs.length, filas: xs.length, lista: xs.map(k => ({ t: k.tit, d: k.dentro ? 'en sitio' : fechaCorta(k.ini), s: `${k.taladro} · ${v == null ? `${nivel(k)} · ` : ''}${plural(k.motivos.length, 'motivo', 'motivos')}${k.motivos[0] ? `: ${k.motivos[0]}` : ''}` })), destino: irCl(v == null ? {} : { nivel: String(v) }) });
+      return R(D, { t: `**${num(xs.length)} de ${num(D.clusters.length)}** clústeres con entrada de taladro ${vs.length > 1 ? `en la ventana: ${lst(vs.map(x => `${num(D.clusters.filter(k => k.nivel === x).length)} de ellos ${x ? bajo(NIVEL[x]) : 'listos'}`))}` : v == null ? 'en la ventana' : v === 0 ? 'están listos' : `están ${bajo(NIVEL[v])}`}.`, valor: xs.length, filas: xs.length, lista: xs.map(k => ({ t: k.tit, d: k.dentro ? 'en sitio' : fechaCorta(k.ini), s: `${k.taladro} · ${v == null ? `${nivel(k)} · ` : ''}${plural(k.motivos.length, 'motivo', 'motivos')}${k.motivos[0] ? `: ${k.motivos[0]}` : ''}` })), destino: irCl(v == null ? {} : { nivel: String(v) }) });
     } },
   { id: 'persona',
     puntaje: (q, t) => personaEn(q, t.D) ? (/\b(panorama|clusters?|locacion(es)?)\b/.test(nor(q)) ? .85 : .5) : 0,
@@ -133,7 +157,7 @@ const ESPECIALES = [
       return R(D, { t: '**Estado de un clúster** en el panorama:', lista: [2, 1, 0].map(i => ({ t: NIVEL[i], s: REGLA[i] })), destino: ir('clusters', null, { id: 'fuentes', tipo: 'info' }) });
     } },
   { id: 'fuentes',
-    puntaje: q => { const n = nor(q); return /\bpanorama\b/.test(n) && /\b(corte|fuentes?|de cuando|actualizad\w+|ventana)\b/.test(n) ? .97 : 0; },
+    puntaje: (q, t) => { const n = nor(q); return /\bpanorama\b/.test(n) && !locsEn(q, TODA).length && DATO_DE.test(n) ? 1.8 : (/\bpanorama\b/.test(n) || abierta(t, 'panorama') && /\bventana\b/.test(n)) && /\b(corte|fuentes?|de cuando|actualizad\w+|ventana|hasta (que|cual) (fecha|dia|mes)|hasta cuando|que (fechas|periodo|meses) (cubre|abarca|mira|trae))\b/.test(n) && !locsEn(q, TODA).length ? .97 : 0; },
     responde: (q, t) => { const D = t.D, F = D.meta.fuentes; return R(D, { t: `El panorama tiene corte **${fechaCorta(D.meta.hoy)}** y mira hasta el **${fechaCorta(D.meta.fin)}**.`, valor: D.meta.hoy, lista: [['Fechas de entrada (RyC)', F.ruta], ['Equipos (ruta de construcción)', F.ruta_eq], ['Tracking', fechaCorta(F.tracking)], ['Inventarios', fechaCorta(F.inventarios)], ['Asistencias técnicas', fechaCorta(F.asistencias)], ['Consolidado QA', fechaCorta(F.qa)]].map(([a, b]) => ({ t: a, s: b })), destino: ir('clusters', null, { id: 'fuentes', tipo: 'info' }) }); } },
   { id: 'cluster',
     puntaje: (q, t) => { const n = nor(q), L = locs(q, t.D); return L.length !== 1 ? 0 : /\b(riesgo|panorama)\b/.test(n) ? .94 : /\b(como va|estado|situacion|resumen)\b/.test(n) ? .7 : .32; },
@@ -185,7 +209,7 @@ const tablas = D => [
 const destinos = D => {
   const d = (nombres, texto, x) => ({ nombres, texto, ir: x }), pl = s => nor(s).trim();
   return [
-    d(['panorama 3 meses', 'panorama', 'panorama de los proximos tres meses', 'fichas por cluster'], 'Panorama 3 meses', ir()), d(['proximas 13 semanas', 'linea de tiempo del panorama', 'proximas semanas'], 'Próximas semanas', ir()), d(['tabla de clusteres del panorama'], 'Clústeres del panorama', irCl()),
+    d(['panorama 3 meses', 'panorama', 'panorama de los proximos tres meses', 'fichas por cluster'], 'Panorama 3 meses', ir()), d(['proximas 13 semanas', 'linea de tiempo del panorama', 'linea de tiempo', 'cronograma', 'gantt', 'proximas semanas'], 'Próximas semanas', ir()), d(['tabla de clusteres del panorama'], 'Clústeres del panorama', irCl()),
     d(['asistencias cercanas', 'asistencias tecnicas cercanas'], 'Asistencias cercanas', ir('ats')), d(['equipos que faltan', 'pestana de equipos que faltan'], 'Equipos que faltan', ir('equipos')), d(['equipos mayores por llegar', 'equipos mayores con odb abierta'], 'Equipos mayores con ODB abierta', irLl()),
     d(['lista de equipos en bodega del panorama'], 'Equipos en bodega', ir('clusters', null, { id: 'bodega', tipo: 'lista' })), d(['fuentes y reglas del panorama', 'reglas del panorama', 'fuentes del panorama'], 'Fuentes y reglas', ir('clusters', null, { id: 'fuentes', tipo: 'info' })),
     ...NIVEL.map((t, i) => d([`clusteres ${pl(t)}`, `panorama ${pl(t)}`], `Clústeres: ${t.toLowerCase()}`, irCl({ nivel: String(i) }))), ...unicos(D.clusters.map(k => k.taladro)).map(t => d([`panorama del ${pl(t)}`], `Panorama · ${t}`, irCl({ taladro: t }))),
@@ -239,6 +263,16 @@ function pruebas(D) {
     { q: '¿Qué significa en riesgo en el panorama?', espera: { contiene: ['Listo', 'En riesgo'] } },
     { q: 'que es un punch', espera: { contiene: ['punch'] } },
     { q: 'de cuando es el panorama, cual es el corte', espera: { valor: D.meta.hoy } },
+    ...['cuantos equipos de la ruta estan en bodega', 'equipos de la ruta que siguen en bodega', 'equipos en bodega por entregar al contratista'].map(q => ({ q, espera: { valor: K.bodega } })),
+    { q: 'cuantos equipos de la ruta estan por comprar segun el panorama', espera: { valor: C.flatMap(k => k.req).filter(x => x.est === 'comprar').length } },
+    ...['como esta el CASE-9999 en el panorama', 'que le falta al CASE-9999 segun el panorama', 'el panorama tiene el CASE-9999?'].map(q => ({ q, espera: { sinDatos: true, contiene: ['CASE-9999', 'no está'] } })),
+    ...['quiero ver las asistencias cercanas del panorama', 'muestreme las asistencias cercanas'].map(q => ({ q, espera: { valor: D.ats.length, destino: PL } })),
+    { q: 'cuantos clusteres en riesgo y con pendientes hay en el panorama', espera: { contiene: [`${num(n(2))} de`, `${num(n(1))} de`] } },
+    ...['hasta que fecha va el panorama', 'hasta que fecha va el panorama y cual es su corte', 'que fechas cubre el panorama'].map(q => ({ q, espera: { contiene: [fechaCorta(D.meta.fin), fechaCorta(D.meta.hoy)] } })),
+    { q: 'y en que estado estan', antes: [`equipos que faltan en ${C[0].tit}`], espera: { contiene: [C[0].tit] } },
+    { q: 'que cluster del panorama tiene mas pendientes', espera: { valor: [...C].sort((x, y) => frentes(y) - frentes(x) || y.motivos.length - x.motivos.length)[0].tit } },
+    { q: 'que cluster del panorama tiene mas certificados pendientes', espera: { valor: [...C].sort((x, y) => y.cta.cert.n - x.cta.cert.n)[0].tit } },
+    { q: 'que clusteres del panorama no tienen asistencias', espera: { contiene: ['clústeres del panorama', 'asistencias'] } },
     { q: 'lleveme al panorama', espera: { destino: PL } },
     { q: 'abra las asistencias cercanas', espera: { destino: PL } },
     { q: 'muestreme las fuentes y reglas del panorama', espera: { destino: PL } },
@@ -247,7 +281,7 @@ function pruebas(D) {
 }
 
 export default area({
-  clave: 'panorama', nombre: TAB, sinonimos: ['panorama', 'panorama 3 meses', 'proximos tres meses', 'clusteres en riesgo', 'en riesgo', 'hitos', 'asistencias cercanas', 'equipos mayores', 'equipos mayores por llegar', 'proxima entrada', 'clusteres listos', 'locaciones listas'],
+  clave: 'panorama', nombre: TAB, sinonimos: ['panorama', 'panorama 3 meses', 'proximos tres meses', 'clusteres en riesgo', 'en riesgo', 'hitos', 'asistencias cercanas', 'equipos mayores', 'equipos mayores por llegar', 'proxima entrada', 'linea de tiempo', 'equipos de la ruta', 'clusteres listos', 'locaciones listas'],
   tablas, cifras, destinos, pruebas, especiales: ESPECIALES,
   ejemplos: ['¿Qué clústeres están en riesgo?', '¿Quién responde por lo que le falta a CASE-0384?', 'Hitos de los próximos 30 días', '¿Por qué está en riesgo CASE-0566?', 'Asistencias cercanas sin ODS', '¿Cuál es la próxima entrada de taladro?'],
 });

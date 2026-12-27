@@ -12,6 +12,14 @@
    ["ordénelas por fecha", { "t": "orden" }],
    ["la segunda", { "t": "Reporte" }],
    ["lléveme allá", { "hash": "garantias" }] ] },
+ { "nombre": "Ir a la respuesta", "desde": "inicio", "pasos": [
+   ["¿Cuánto vale el inventario?", { "hash": "inicio", "t": "inventario" }],
+   ["muéstremelo", { "hash": "suministro/inventarios", "t": "Abrí" }],
+   ["cómo va DIATECO en estaciones", { "hash": "suministro/inventarios", "t": "DIATECO" }],
+   ["¿y MTZ?", { "t": "MTZ" }],
+   ["¿cuál va mejor de los dos?", { "t": "entre" }],
+   ["lléveme ahí", { "hash": "planeacion/estaciones", "t": "Abrí" }],
+   ["quiero ver la evolución del inventario", { "hash": "suministro/inventarios", "t": "inventario" }] ] },
  { "nombre": "Todos los tableros", "desde": "inicio", "pasos": [
    ["lléveme a la ruta al arranque", { "hash": "ruta" }], ["vamos a taladros", { "hash": "planeacion/taladro" }], ["abra el panorama", { "hash": "planeacion/panorama" }], ["lleveme a estaciones", { "hash": "planeacion/estaciones" }],
    ["abra inventarios", { "hash": "suministro/inventarios" }], ["muéstreme preservación", { "hash": "suministro/preservacion" }], ["ir a asistencias técnicas", { "hash": "asistencias" }], ["lléveme a dossieres exteriores", { "hash": "certificacion/dossieres" }],

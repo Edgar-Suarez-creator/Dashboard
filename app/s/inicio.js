@@ -3,9 +3,35 @@ import { h, ico, num, mu } from '../util.js';
 import { partida, minicols } from '../graficos.js';
 import { tarjetaTabla, barraFiltros, filtrar, opciones, estadoTabla } from '../tabla.js';
 import { cifra, fechaCorta, plural, diasEntre } from '../comun.js';
-import { porHref } from '../secciones.js';
+import { porHref, tableroDe } from '../secciones.js';
+import { texto, constante } from '../datos.js';
 
-export const cargar = async ({ P }) => P;
+// Dos tarjetas de la portada traen cifras que no son las de su tablero: Estaciones promedia solo los aliados con resumen oficial
+// (6 de 8) y la de Panorama se escribió a mano y nadie la renueva. Aquí se calculan con el tablero; si no abre, queda lo publicado.
+const PROPIAS = {
+  estaciones: D => {
+    const S = D.aliados.map(a => D.A[a]), pct = k => num(S.reduce((t, s) => t + s[k], 0) / S.length * 100, 1);
+    return { con: /^Ejec/i, por: [`Ejec ${pct('ej')} % · Prog ${pct('pg')} %`] };
+  },
+  panorama: D => ({
+    con: /entradas? de taladro|en riesgo|sin ODS/i, corte: D.meta.hoy,
+    por: [plural(D.kpi.entradas, 'entrada de taladro', 'entradas de taladro'), `${plural(D.kpi.rojo, 'clúster', 'clústeres')} en riesgo`, `${plural(D.kpi.at_sin, 'asistencia', 'asistencias')} sin ODS`],
+  }),
+};
+async function corregir(P, clave) {
+  try {
+    const t = P.tableros.find(x => (porHref(x.href) || {}).clave === clave);
+    if (!t) return;
+    const M = await import(`./${clave}.js`), r = PROPIAS[clave](await M.cargar({ texto, constante, P, tablero: tableroDe(clave) })), i = t.indicadores.findIndex(x => r.con.test(x));
+    t.indicadores = t.indicadores.filter(x => !r.con.test(x));
+    t.indicadores.splice(Math.max(i, 0), 0, ...r.por);
+    if (r.corte > t.corte) t.corte = r.corte;
+    if (r.corte > t.actualizado) t.actualizado = r.corte;
+  } catch (e) { console.warn(`Portada: ${clave} queda como está publicado:`, e.message); }
+}
+let hecho = null;
+export const alDia = P => hecho || (hecho = Promise.all(Object.keys(PROPIAS).map(k => corregir(P, k))).then(() => P));
+export const cargar = ({ P }) => alDia(P);
 export const cabecera = c => `<span class="eti">${ico('reloj')}Publicado el ${h(fechaCorta(c.D.publicado))}</span>`;
 
 const hoy = (t, P) => !!t.actualizado && t.actualizado === P.publicado;

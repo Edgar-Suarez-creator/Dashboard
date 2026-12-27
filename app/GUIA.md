@@ -104,4 +104,21 @@ await revisar(['ruta', 'planeacion/panorama', 'garantias']);
 
 Devuelve lo que se sale de su tarjeta, las tablas con desplazamiento lateral, las tarjetas vacías y los textos cortados o rotos. No sustituye mirar la pantalla: un texto montado sobre otro dentro de su tarjeta no lo detecta.
 
+## Ingreso, carga de datos y asistente
+
+**Ingreso y roles** (`sesion.js`, `usuarios.js`). Una sola sesión para toda la app. Ver los tableros no pide clave; ingresar habilita lo que diga el rol: `administrador` (todo), `editor` (Schedule y sus fuentes), `encargado` (solo sus fuentes), `consulta` (historial). `puede(accion, fuente)` solo decide qué botones se ven: **el permiso lo impone la base** (`app/servidor/usuarios_y_cargas.sql`). Ninguna clave, dirección ni correo va en el código. Un tablero que dependa de la sesión se suscribe con `alCambiar`.
+
+**Subir datos** (`cargas.js`, `cargas_fuentes.js`). El armazón pone el botón en la cabecera de cada pestaña; el módulo no hace nada. La página revisa el archivo y lo deja en un depósito privado: **no publica**. `app/servidor/recibir_cargas.py` lo recoge en el computador y la actualización automática lo valida y publica. Los nombres, hojas y fechas aceptados están en `cargas_fuentes.js` y deben ser los mismos de la actualización automática: si cambia una regla allá, se cambia aquí. Puesta en marcha: `app/servidor/LEEME.md`.
+
+**Asistente** (`asis/`). No usa inteligencia artificial: interpreta la pregunta y calcula con los datos del navegador. `motor.js` decide y conversa, `lenguaje.js` normaliza, y `areas/<clave>.js` declara lo que sabe cada tablero (`tablas`, `cifras`, `destinos`, `especiales`, `ejemplos`, `pruebas`). Tres reglas: la cifra es la misma que muestra la pantalla; una palabra que no entendió se dice, nunca se ignora en silencio; lo que no existe se dice. **Un tablero que gane una función, un filtro o una pestaña la declara en su área, con su prueba.**
+
+| Prueba | Qué comprueba |
+|---|---|
+| `python app/prueba_sesion.py` | ingreso, roles, usuarios y sesión de Schedule, contra una base falsa |
+| `python app/prueba_cargas.py` | botón y validaciones de cada pestaña, envío, fallos y reintentos (`?sim=1`) |
+| `python app/servidor/prueba_servidor.py` | la recogida de archivos contra una base falsa, y revisión estática del SQL |
+| `python app/prueba_asistente.py` | las preguntas de cada área y la navegación real desde el panel |
+
+Ninguna toca la base real ni el buzón. Con `?sim=1` hay usuarios ficticios y todo queda en memoria.
+
 **Schedule** es el único tablero que escribe en una base en línea con gente usándola. Para probarlo, abrir siempre con `?sinbase=1` (no hace ninguna petición a la base) o con `?sim=1` (sesión y escrituras simuladas, solo en memoria). Nunca probar una escritura contra la base real.

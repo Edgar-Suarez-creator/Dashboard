@@ -15,7 +15,7 @@ const VOC = new Set(`locacion locaciones plataforma cluster clusters clusteres t
   responsable responsables responde aliado aliados avance avanza ejecutado ejecutada programado programada pronostico actividad actividades hito hitos semana semanas trimestre equipo equipos bodega asistencia asistencias tracking
   enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre manana inventario materiales certificados tolerancia planeacion exteriores tecnitanques diateco petrolabin biocampamentos discon andinos
   hitachi schneider slacol vendors vendor cercana cercanas cercano cercanos abierta abiertas abierto abiertos cerrada cerradas cerrado cerrados transformador transformadores variador variadores frente frentes riesgo sigue siguen terminan termina termino terminaron motivo motivos significa calcula criterio reglas fuentes corte panorama`.split(/\s+/));
-const CORTAS = new Set('entero cuento cuenta cuanto cuantos cuanta cuantas cuando donde desde hasta entre sobre todos todas tiene tienen estan estado estados falta faltan mayor menor lista listo listos listas lugar punto puntos dias meses quien quienes cuales mejor nuevo nueva ahora mucho muestre muestreme lleveme dame deme cerca estar esta este estos estas hacer puede pueden menos terminado terminada terminados terminadas integrada integrado llego entro salio estaba estuvo entra llega sale salen programa programas adelanta material semanal minimo maximo ultimo ultima ultimos ultimas antes despues primero primera pasado pasada tengo quedan queda hechos hecho fecha fechas llevar llevo lleva llevan puedo podemos podria puedan mandar enviar corta cortas corto poca pocas orden linea nivel plazo tarde tardes nada'.split(' '));
+const CORTAS = new Set('perforando completando movilizando partir perforo perforaron completo completaron movilizo movilizaron llegaron considera criterio vigente vigentes muestrame primo entero cuento cuenta cuanto cuantos cuanta cuantas cuando donde desde hasta entre sobre todos todas tiene tienen estan estado estados falta faltan mayor menor lista listo listos listas lugar punto puntos dias meses quien quienes cuales mejor nuevo nueva ahora mucho muestre muestreme lleveme dame deme cerca estar esta este estos estas hacer puede pueden menos terminado terminada terminados terminadas integrada integrado llego entro salio estaba estuvo entra llega sale salen programa programas adelanta material semanal minimo maximo ultimo ultima ultimos ultimas antes despues primero primera pasado pasada tengo quedan queda hechos hecho fecha fechas llevar llevo lleva llevan puedo podemos podria puedan mandar enviar corta cortas corto poca pocas orden linea nivel plazo tarde tardes nada'.split(' '));
 const cerca = (a, b, max) => {   // distancia de edición con intercambio de letras vecinas
   if (Math.abs(a.length - b.length) > max) return false;
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -36,7 +36,17 @@ function corrige(p) {
   return r;
 }
 // La pregunta en minúsculas, sin tildes ni signos, con los errores corregidos y un espacio a cada lado: así \b y ' palabra ' funcionan igual en todas partes.
-export const nor = s => ` ${plano(s).replace(/(\d)[.,](\d)/g, '$1.$2').replace(/[^a-z0-9%.]+|\.(?!\d)/g, ' ').trim().split(/\s+/).map(corrige).join(' ')} `;
+// El subjuntivo se lee como el presente: «antes de que entregue construcción» es «entrega».
+const LEMA = new Map(Object.entries({ entregue: 'entrega', entreguen: 'entregan', entrego: 'entregaron', llegue: 'llega', lleguen: 'llegan', termine: 'termina', terminen: 'terminan', empiece: 'empieza', empiecen: 'empiezan', salga: 'sale', salgan: 'salen', venza: 'vence', venzan: 'vencen', inicie: 'inicia', inicien: 'inician', acabe: 'acaba', acaben: 'acaban',
+  perfore: 'perfora', perforen: 'perforan', complete: 'completa', completen: 'completan', falte: 'falta', falten: 'faltan', responda: 'responde', respondan: 'responden', siga: 'sigue', sigan: 'siguen', bloquee: 'bloquea', bloqueen: 'bloquean' }));
+export const nor = s => ` ${plano(s).replace(/(\d)[.,](\d)/g, '$1.$2').replace(/[^a-z0-9%.]+|\.(?!\d)/g, ' ').trim().split(/\s+/).map(p => LEMA.get(p) || corrige(p)).join(' ')} `;
+export const conocida = p => VOC.has(p) || CORTAS.has(p);
+// «más de 20 puntos», «por debajo del 90 %», «menos de 15 días» → { op: '>' | '<', v, dice }
+export function umbral(q) {
+  const m = nor(q).match(/\b(?:(mas|mayor(?:es)?|superior(?:es)?|por encima|arriba|supera\w*|pasa\w*)|(menos|menor(?:es)?|inferior(?:es)?|por debajo|debajo|no llega\w*))(?: (?:de|del|que|a|al|los|las|el))* (\d+(?:\.\d+)?|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta|sesenta|noventa)\b/);
+  return m ? { op: m[1] ? '>' : '<', v: cifraDe(m[3]), dice: `${m[1] ? 'más' : 'menos'} de ${num(cifraDe(m[3]))}` } : null;
+}
+export const cumpleU = (u, x) => !u || (x != null && (u.op === '>' ? x > u.v : x < u.v));
 
 // Qué se está pidiendo, con independencia del tablero.
 export const PIDE = {
@@ -45,7 +55,7 @@ export const PIDE = {
   compara: /\b(compar\w+|versus|vs|contra|diferencias? entre|frente a)\b|\bcual (va|esta|es|tiene|llega|entra|termina)\b.*\b(o|u)\b/,
   cuando: /\b(cuando|que dia|que fecha|en que mes|fecha de|cuanto falta|cuantos dias)\b/,
   porque: /\bpor ?que\b|\bmotivos?\b|\brazon(es)?\b|\bcausa\b/,
-  explica: /\b(que (significa|es|son|quiere decir)|como se (calcula|calculan|saca|mide|lee|define)|de donde sale|reglas?|criterios?|formula|definicion|explique|expliqueme)\b/,
+  explica: /\b(que (significa|es|son|quiere decir)|como se (calcula|calculan|saca|mide|lee|define)|cuando se (considera|dice|cuenta|toma|marca|da por)|a partir de (cuando|cuanto|que|cuantos)|a que se (le )?llama|que se entiende|con que criterio|como (se sabe|saben|se decide)|cuando (un|una) \w+( de \w+)? (esta|va|tiene|queda|cuenta)|de donde sale|reglas?|criterios?|formula|definicion|explique|expliqueme)\b/,
   cuantos: /\b(cuant[oa]s?|numero de|cantidad|total)\b/,
   peor: /\b(mas|mayor|peor|peores|criticas?|criticos?|menos|menor|top)\b/,
 };
@@ -64,6 +74,12 @@ const anioDe = (m, hoy) => { const a = +hoy.slice(0, 4), k = +hoy.slice(5, 7), d
 const lunes = f => masDias(f, -((new Date(`${f}T00:00:00Z`).getUTCDay() + 6) % 7));
 // El período del que habla la pregunta → { a, b, t } con a y b en AAAA-MM-DD y t escrito para la respuesta; null si no nombra ninguno.
 export function periodo(q, hoy) {
+  const p = enPeriodo(q, hoy), n = nor(q), m = p && !(/\b(desde|entre)\b/.test(n) && /\bhasta\b/.test(n)) && n.match(new RegExp(`\\b(antes|despues|a partir|luego|desde|hasta) (?:(?:de|del|el|la|los|las|que|termine|acabe|empiece) )*(?:\\d{1,2} (?:de )?)?(?:${RM}|20\\d\\d|proxim[oa] (?:mes|semana)|este (?:mes|ano)|esta semana|hoy|manana)\\b`)); if (!m) return p;
+  // «antes de marzo», «después del 15 de abril», «hasta enero»: el período queda abierto por un lado.
+  const dia = p.a === p.b, cual = dia ? `el ${fechaCorta(p.a)}` : p.t.replace(/^en (?:el )?/, ''), del = dia ? `del ${fechaCorta(p.a)}` : `de ${cual}`, por = /\b(vencen?|entran?|entradas?|salen?|salidas?|llegan?|llegadas?|terminan?|empiezan?|inician?|perforan?|completan?|quedan?|faltan?|hitos?)\b/.test(n) && hoy < p.b;
+  return m[1] === 'antes' ? { a: por && hoy < p.a ? hoy : '2000-01-01', b: masDias(p.a, -1), t: `antes ${del}` } : m[1] === 'hasta' ? { a: por ? hoy : '2000-01-01', b: p.b, t: `hasta ${cual}` } : m[1] === 'desde' || m[1] === 'a partir' ? { a: p.a, b: '2099-12-31', t: `desde ${dia ? cual : `el ${fechaCorta(p.a)}`}` } : { a: masDias(p.b, 1), b: '2099-12-31', t: `después ${del}` };
+}
+function enPeriodo(q, hoy) {
   const n = nor(q), P = (a, b, t) => ({ a, b, t: t || (a === b ? `el ${fechaCorta(a)}` : `del ${fechaCorta(a)} al ${fechaCorta(b)}`) });
   let m;
   if ((m = n.match(new RegExp(`\\b(?:entre )?(?:el |del )?(\\d{1,2})(?: de)? ${RM}(?:(?: de| del)? (20\\d\\d))? (?:y|al|a|hasta)(?: el)? (\\d{1,2})(?: de)? ${RM}(?:(?: de| del)? (20\\d\\d))?`)))) {
@@ -182,18 +198,93 @@ export const filtrosDe = f => Object.fromEntries(Object.entries(f || {}).filter(
 // Un área lista para el motor: sus reglas leen la pregunta tal como se escribió, que ya corrige `nor`. Una regla segura (0,8 o más) pasa por encima de la consulta genérica de las tablas.
 // «¿Y a la 391?» después de preguntar por otra locación: la misma pregunta con la locación nueva.
 const LOCQ = /\b(?:(?:case|cumanday|cuma|cluster|clúster|embrujo|wdcs)[\s-]*)?\d{2,4}\b/i;
-const otraLoc = (q, t, m) => { const n = nor(q), v = t.conv, x = n.match(/^ (?:y|e|ahora) (?:(?:que tal|para|en|a|de|con|la|el|del|al|case|cluster|locacion|cumanday|cuma) )*0*(\d{1,4}) $/); return x && v && v.q && v.clave === m.clave && LOCQ.test(v.q) ? v.q.replace(LOCQ, /\bcuma/.test(n) ? `CUMA-${x[1]}` : `la ${x[1].padStart(4, '0')}`) : ''; };
+const otraLoc = (q, t, m) => { const n = nor(q), v = t.conv, x = n.match(/^ (?:(?:y|e|ahora|no|perdon|disculpe|digo|mejor|era|es|quise decir|queria decir|me equivoque|corrijo|corrija) )+(?:(?:que tal|para|en|a|de|con|la|el|del|al|case|cluster|locacion|cumanday|cuma) )*0*(\d{1,4}) $/); return x && v && v.q && v.clave === m.clave && LOCQ.test(v.q) ? v.q.replace(LOCQ, /\bcuma/.test(n) ? `CUMA-${x[1]}` : `la ${x[1].padStart(4, '0')}`) : ''; };
 // Órdenes sobre la vista del tablero abierto o nombrado: «zoom por semana», «despliegue todo».
 export const PASO = n => (n.match(/\b(?:zoom|escala|vista|vea|ver|pongal[oa]?|cambie\w*|muestrel[oa]s?)\b.*\b(mes|quincena|semana)\b|^ por (mes|quincena|semana) $/) || []).slice(1).find(Boolean) || '';
 // ¿Está en pantalla este tablero? Las órdenes sobre la vista («zoom por semana») valen para el que esté abierto.
 export const enPantalla = (t, k) => t.abierto === k || !!t.c && (t.c.S ? t.c.S.tab === k : t.c.clave === k);
-const seguida = (q, t, m) => { const n = nor(q), v = t.conv, x = v && v.q && v.clave === m.clave && /^ (?:y |e )?(?:quien (?:responde|es el responsable|es el encargado|esta a cargo)|quienes (?:responden|son los responsables)|el responsable) $/.test(n) && v.q.match(LOCQ); return x ? `quien responde por ${/^\d/.test(x[0]) ? 'la ' : ''}${x[0]}` : otraLoc(q, t, m); };
+const locQ = n => LOCQ.test(n);
+// La locación de la última respuesta, para «¿y qué le falta?» cuando la pregunta anterior no la nombró («el próximo clúster»).
+const ULTIMA = { q: '', loc: '' };
+const seguida = (q, t, m) => { const n = nor(q), v = t.conv, dicho = v && v.q && String(v.q), pe = dicho ? ` ${n.replace(LOCQ, ' ').replace(/\b(?:petroworks|iesco|t ?645|147|157|645|case|cuma)\b/g, ' ').replace(/\s+/g, ' ').replace(/ (?:(?:de|del|en|a|al|la|el|para) )*$/, ' ').trim()} ` : n;
+  // «¿y en qué estado están?» tras una lista: la misma lista, que ya lo trae. «¿qué le falta?» tras una locación: la ruta al arranque lo sabe.
+  if (dicho && v.clave === m.clave && / (?:y |e )?(?:en que (?:estado|va|van)|como (?:estan?|van?))(?: estan?| van?)? $|^ estado que $/.test(pe) && pe.trim().split(' ').length <= 5 && (pe === n || locQ(nor(dicho)) && !/^ (?:y |e )?como/.test(pe))) return /^ ?(?:y |e )/.test(nor(dicho)) ? '' : dicho;
+  if (dicho && v.clave === m.clave && /^ (?:y |e )?(?:(?:cual|de cuando) (?:es|son) )?(?:su |el |sus |los )?(?:corte|fecha de corte|datos)(?: tiene)? $/.test(n)) return `corte de ${m.nombre}`;
+  const l = dicho && m.clave === 'ruta' && !LOCQ.test(n.replace(/\b(?:t ?645|147|157|645)\b/g, ' ')) && ['ruta', 'taladro', 'panorama'].includes(v.clave) && / (?:y |e )?(?:que|cuanto) (?:le |les )?(?:falta|faltan|queda pendiente)(?: para (?:arrancar|el arranque|estar list[oa]))? $/.test(pe) && (nor(dicho).match(LOCQ) || (ULTIMA.loc && nor(ULTIMA.q) === nor(dicho) ? [ULTIMA.loc] : null)); if (l) return `que le falta a ${/^\d/.test(l[0]) ? 'la ' : ''}${l[0]}`;
+  const x = v && v.q && v.clave === m.clave && /^ (?:y |e )?(?:quien (?:responde|es el responsable|es el encargado|esta a cargo)|quienes (?:responden|son los responsables)|el responsable) $/.test(n) && v.q.match(LOCQ); return x ? `quien responde por ${/^\d/.test(x[0]) ? 'la ' : ''}${x[0]}` : otraLoc(q, t, m); };
 // Preguntas de Taladros que suenan a otro tablero: se responden con su misma regla.
 export const deTaladro = (id, re) => ({ id: `taladro-${id}`, puntaje: q => re(nor(q)) ? 1.7 : 0, responde: async (q, t) => { const a = t.area && await t.area('taladro'), e = a && a.m.especiales.find(x => x.id === id), t2 = a && { ...t, D: a.D }; return e && e.puntaje(q, t2) > .5 ? e.responde(q, t2) : null; } });
-export const area = m => {
+// --- «Quiero ver…», «muéstreme…», «abra…»: además de responder, se va a la pantalla -------
+const VER = /^ (?:(?:por favor|quiero|necesito|puede|podria|dejeme|deje|me|yo|quisiera|ahora) )*(?:ver|vea|veamos|muestr\w+|mostr\w+|ensen\w+|abra\w*|abrir|abre\w*|presente\w*|visuali[cz]\w+|ponga\w*|lleveme|ir|vaya)\b/;
+// «¿Con qué fecha de estaciones está armada la ruta?»: el corte de una fuente.
+export const DATO_DE = /\b(?:con|de|a) (?:que|cual) (?:fecha|corte|datos|dia|version|informacion|archivo)\b.*\b(?:armad|hech|construid|alimentad|basad|calculad|generad|trabaja|usa|toma|trae|esta|va|sale)\w*|\bque (?:fecha|corte|version) (?:de|del) \w+( \w+)? (?:usa|tiene|toma|trae)\b/;
+const VACIAS = new Set('numero cantidad a al de del el la los las un una lo en por para con y e o que se es son hay tiene tienen me mi quiero necesito favor puede podria ver vea veamos ahora hoy actual actualmente cual cuales cuanto cuantos cuanta cuantas total como donde cuando quien estan esta este ya su sus todo todos toda todas lleveme ir vaya'.split(' '));
+const miga = p => p.length > 4 ? p.replace(/(?:es|s)$/, '') : p;
+const claves = s => [...new Set(nor(s).trim().split(' ').filter(p => p && !VACIAS.has(p) && !/^(?:muestr|mostr|ensen|abra|abri|abre|presente|visuali|ponga)/.test(p)).map(miga))];
+const LUG = new WeakMap(), CIF = new WeakMap();
+const guarda = (M, D, f) => M.get(D) || (M.set(D, f()), M.get(D));
+const suyas = m => new Set([...claves(m.nombre), miga(m.clave), 'tablero', 'pestana', 'pantalla', 'grafica', 'grafico', 'vista', 'planeacion', ...(m.clave === 'taladro' ? ['ryc', 'taladro'] : [])]);
+// La pestaña, tabla o gráfica del tablero que la frase nombra completa.
+function pantallaDe(q, D, m) {
+  if (!VER.test(nor(q))) return null;
+  const mias = suyas(m), k0 = claves(q), k = k0.filter(x => !mias.has(x)); if (!k.length) return null;
+  const x = guarda(LUG, D, () => m.destinos(D).flatMap(x => x.nombres.map(n => ({ x, ks: claves(n).filter(y => !mias.has(y)) }))).sort((a, b) => !!b.x.primero - !!a.x.primero)).find(y => y.ks.length === k.length && y.ks.every(z => k.includes(z)));
+  return x ? { x: x.x, nombra: k0.length > k.length } : null;
+}
+// --- Preguntas dobles: «cuántos pozos hay y cuántos eventos», «equipos por comprar y en bodega» ---
+const Y_PREG = / (?:y|e|ademas|tambien)(?: tambien| ademas)? (?=(?:(?:a|de|en|con|por|para|desde|hasta) )?(?:cuant[oa]s?|cual|cuales|quien|quienes|donde|cuando|como|que|adonde)\b)/;
+const EDO = '(?:vencid[oa]s?|pendientes?(?: de comprar| por comprar)?|complet[oa]s?|completad[oa]s?|terminad[oa]s?|atrasad[oa]s?|con atraso|en curso|en progreso|en ejecucion|proyectad[oa]s?|ejecutad[oa]s?|en bodega|por comprar|entregad[oa]s?|con odb|perforad[oa]s?|por perforar|en riesgo|list[oa]s?|con pendientes|critic[oa]s?|de atencion|por llegar|recibid[oa]s?|proxim[oa]s?)';
+const Y_EDO = new RegExp(`\\b(${EDO}) y (?:(?:cuant[oa]s|los|las|estan|van|que) )*(${EDO})\\b`);
+const COSA = /\b(actividad(?:es)?|pozos?|clusters?|clusteres|eventos?|locacion(?:es)?|equipos?|asistencias?|alertas?|aliados?|hitos?|taladros?|dossieres|garantias?|certificados?)\b/;
+const SUELTA = /^ ?(?:en que (?:estado|fecha|va\w*)(?: estan?)?|cual(?:es)?(?: es| son)?|quien(?:es)?(?: es| son)?|para cuando(?: es| son)?|como (?:esta|estan|va|van)|que (?:es|son)) ?$/;
+const PERS = new RegExp(`\\b(?:en |de )?${RM}(?: (?:de )?20\\d\\d)?\\b|\\b(?:este|esta|proximo|proxima) (?:mes|semana|ano)\\b|\\b(?:en )?(?:los )?proximos \\d+ (?:dias|semanas|meses)\\b`);
+function partesDe(q) {
+  const n = nor(q), e = n.match(Y_EDO);
+  if (e && !Y_PREG.test(n.replace(e[0], e[1]))) return { edo: true, ps: [e[1], e[2]].map(x => n.replace(e[0], x).trim()) };
+  let ps = String(q).split(/[?;]\s*(?:y\s+)?¿?/).flatMap(x => nor(x).split(Y_PREG)).map(x => x.trim()).filter(Boolean);
+  if (ps.length < 2 || ps.length > 3 || ps.some(p => SUELTA.test(p) || !claves(p).length)) return null;
+  // Lo que una parte calla se toma de la otra: la cosa que se cuenta, la locación, el taladro y el período.
+  const de = re => { for (const p of ps) { const m = p.match(re); if (m) return m[0]; } return ''; }, cosa = de(COSA), una = cosa.replace(/^clusteres$/, 'cluster').replace(/(?:(d|n)es|s)$/, '$1'), loc = (ps.map(p => p.replace(PERS, ' ').replace(/\b20[23]\d\b|\b\d+ (?:dias?|semanas?|mes|meses|puntos?|kva|hp|%)/g, ' ').match(LOCQ)).find(Boolean) || [''])[0], tal = de(/\b(?:petroworks|iesco|pw) ?\d*\b/), per = de(PERS);
+  ps = ps.map((p, i) => { let r = p; if (cosa && /^cuant[oa]s?\b/.test(r) && !COSA.test(r)) r = r.replace(/^cuant[oa]s?/, `$& ${cosa}`); if (una && !COSA.test(r)) r = r.replace(/^cual (?=va|esta|tiene|lleva|es (?:el|la) (?:mas|menos|peor|mejor|que))/, `cual ${una} `); if (i && per && !HACE.test(r) && PERS.test(r)) r = r.replace(/^cuant[oa]s? \w+/, `$& se ${(ps[0].match(HACE) || ['hay'])[0]}`); if (i && loc && !tal && !LOCQ.test(r)) r += ` de ${/^\d/.test(loc) ? 'la ' : ''}${loc}`; if (i && tal && !/\b(?:petroworks|iesco|pw)/.test(r)) r += ` del ${tal}`; if (per && !PERS.test(r) && /\b(?:perfora|completa|movili|vence|termina|empieza|entra|sale|llega)/.test(r)) r += ` ${per.trim()}`; return r; });
+  return { ps };
+}
+const HACE = /\b(?:perforan?|completan|movilizan|vencen?|terminan?|empiezan?|entran?|salen?|llegan?|hay)\b/;
+const LIBRES = new Set(['ruta', 'ryc', 'ventana', 'proyecto', 'cano', 'sur']);
+function cifraDe2(p, D, m) {
+  const k = claves(p), mias = suyas(m); let r = null;
+  for (const { x, ks } of guarda(CIF, D, () => m.cifras(D).flatMap(x => x.nombres.map(n => ({ x, ks: claves(n) }))))) if (ks.length && ks.every(z => k.includes(z)) && k.every(z => ks.includes(z) || LIBRES.has(z) || mias.has(z)) && (!r || ks.length > r.n)) r = { x, n: ks.length };
+  return r && r.x;
+}
+const PLANEA = ['ruta', 'taladro', 'panorama', 'estaciones'], frase = r => (r.html.match(/^<p class="as-d">.*?<\/p>/) || [''])[0];
+async function resuelve(p, t, m, mejor) {
+  const t2 = { ...t, q: p, conv: null }, v = [];
+  for (const k of [m.clave, ...PLANEA.filter(x => x !== m.clave)]) {
+    const a = k === m.clave ? { D: t.D, m } : t.area && await t.area(k); if (!a) continue;
+    const t3 = { ...t2, D: a.D, abierto: k === m.clave ? t.abierto : '' }, c = cifraDe2(p, a.D, a.m), e = a.m.especiales.map(x => [x.id === 'doble' || x.id === 'pantalla' ? 0 : k === m.clave ? 0 : x.puntaje(p, t3), x]).sort((x, y) => y[0] - x[0])[0], [s, x] = k === m.clave ? mejor(p, t3) : e;
+    if (s >= .95) v.push({ s: s + (k === m.clave ? .04 : 0), id: x.id, da: () => x.responde(p, t3) });
+    if (c) v.push({ s: 1.02 + (k === m.clave ? .04 : 0), id: `${k}:${c.id}`, da: () => arma({ t: c.texto, valor: c.valor, destino: c.destino, tablero: a.m.nombre }) });
+  }
+  v.sort((a, b) => b.s - a.s);
+  if (v[0]) return { id: v[0].id, r: await v[0].da() };
+  const T = t.consultar && await t.consultar(m.clave, p); if (!T || T.C.no.length || T.C.cubre < .93 || !(T.C.filtros.length || T.C.nombrada)) return null;
+  return { id: `tabla:${p}`, r: arma({ t: `**${num(T.filas.length)}** ${T.filas.length === 1 ? T.C.X.T.uno : T.C.X.T.varios}${T.C.filtros.length ? ` (${p.replace(/^(?:cuant[oa]s?|cual(?:es)?|que)(?: (?:estan?|son|es))? /, '').replace(/ (?:hay|tenemos|van)\b/, '')})` : ''}.`, valor: T.filas.length, tablero: m.nombre }) };
+}
+export const area = m0 => {
+  // Toda respuesta a «muéstreme…» lleva a su pantalla; las que abren una ficha encima solo si se pide la ficha.
+  const m = { ...m0, especiales: m0.especiales.map(e => ({ ...e, responde: async (q, t) => { const r = await e.responde(q, t), n = nor(t.q || q); if (r && !r.sinDatos) { ULTIMA.q = t.q || q; ULTIMA.loc = /^(?:CASE|CUMA|EMBR|WDCS)-\d+$/.test(r.valor) ? r.valor : ''; } if (r && r.destino && !r.sinDatos && VER.test(n) && (!r.destino.ficha || /\b(?:ficha|detalles?)\b/.test(n))) r.mover = true; return r; } })) };
   const regla = (e, q, t) => { const p = e.puntaje(q, t); return p >= .8 ? .95 + (p - .8) / 4 : p; }, mejor = (q, t) => m.especiales.map(e => [regla(e, q, t), e]).sort((a, b) => b[0] - a[0])[0];
   return { ...m, especiales: [...m.especiales.map(e => ({ ...e, puntaje: (q, t) => regla(e, t.q || q, t) })),
-    { id: 'sigue', puntaje: (q, t) => { const q2 = seguida(t.q || q, t, m); return q2 && mejor(q2, t)[0] > .5 ? .99 : 0; }, responde: (q, t) => { const q2 = seguida(t.q || q, t, m); return mejor(q2, t)[1].responde(q2, { ...t, q: q2 }); } }] };
+    { id: 'pantalla', puntaje: (q, t) => { const p = pantallaDe(t.q || q, t.D, m); return !p ? 0 : enPantalla(t, m.clave) ? 2 : p.nombra ? 1.3 : p.x.primero ? .94 : .9; },
+      responde: async (q, t) => { const { x } = pantallaDe(t.q || q, t.D, m), [s, e] = mejor(t.q || q, t), r = s >= .95 ? await e.responde(q, t) : null, d = x.ir || {}, w = claves(q).filter(y => !suyas(m).has(y)), n = x.nombres.find(y => { const z = claves(y).filter(v => !suyas(m).has(v)); return z.length === w.length && z.every(v => w.includes(v)); }), dice = n && !w.some(y => nor(x.texto).includes(y)) ? ` (${n.replace('linea', 'línea')})` : ''; return r && r.destino && r.destino.tab === d.tab && (r.destino.e || {}).tab === (d.e || {}).tab ? { ...r, mover: true } : arma({ t: `**${x.texto}**${dice}, en ${m.nombre}.`, tablero: m.nombre, destino: d, mover: true, sugerencias: x.otras || [] }); } },
+    { id: 'doble', puntaje: (q, t) => { const x = partesDe(t.q || q); return x && x.ps.some(p => cifraDe2(p, t.D, m) || mejor(p, { ...t, q: p, conv: null })[0] >= .95) ? 1.5 : 0; },
+      responde: async (q, t) => {
+        const x = partesDe(t.q || q), rs = []; for (const p of x.ps) { const y = await resuelve(p, t, m, mejor); if (!y || !y.r) return null; rs.push({ ...y, p }); }
+        // La misma regla para las dos partes: ya las contesta juntas.
+        if (rs.some((a, i) => rs.some((b, j) => j < i && a.r.texto === b.r.texto))) return null;
+        const f = rs[0].r.fuente || {};
+        return { html: rs.map(y => /^(?:que|cuales|quien|quienes)\b/.test(y.p) && (y.r.filas || 0) <= 8 ? y.r.html : frase(y.r)).join(''), texto: rs.map(y => y.r.texto.split('\n')[0]).join('\n'), valor: rs[0].r.valor, fuente: { tablero: [...new Set(rs.map(y => (y.r.fuente || {}).tablero).filter(Boolean))].join(' y '), corte: f.corte }, destino: (rs.find(y => y.r.destino) || rs[0]).r.destino, seguir: false, sugerencias: rs.map(y => y.p[0].toUpperCase() + y.p.slice(1)) };
+      } },
+    { id: 'sigue', puntaje: (q, t) => { const q2 = seguida(t.q || q, t, m); return q2 && mejor(q2, t)[0] > .5 ? (/\b(?:falta|estado|como|corte)\b/.test(nor(q2 === t.q ? '' : t.q || q)) ? 1.6 : .99) : 0; }, responde: (q, t) => { const q2 = seguida(t.q || q, t, m); return mejor(q2, t)[1].responde(q2, { ...t, q: q2 }); } }] };
 };
 
 // ==========================================================================================
@@ -207,7 +298,7 @@ const mapa = D => MAPA.get(D) || (MAPA.set(D, new Map(D.locs.map(r => [canon(r.l
 const etapa = k => ETAPAS.find(s => s.k === k);
 // Palabras que nombran cada etapa.
 const PAL = {
-  trk: /\b(compras?|comprar|comprados?|tracking|por llegar|sin llegar|llegan tarde|eta|equipos?( \w+){0,2} (faltan?|pendientes?)|faltan? (los |que )?equipos?)\b/, inv: /\b(en campo|en sitio|recibidos en sitio|en bodega)\b/, pre: /\b(preservacion|rutinas?)\b/,
+  trk: /\b(compras?|comprar|comprados?|tracking|por llegar|sin llegar|equipos?( \w+){0,3} (llegad\w*|llegaron|recibid\w*|recibieron)|(llegad\w*|llegaron|recibid\w*|recibieron)( \w+){0,2} equipos?|llegan tarde|eta|equipos?( \w+){0,2} (faltan?|pendientes?)|faltan? (los |que )?equipos?)\b/, inv: /\b(en campo|en sitio|recibidos en sitio|en bodega)\b/, pre: /\b(preservacion|rutinas?)\b/,
   cons: /\b(construccion|construid[oa]s?|obra|contratistas?)\b/, prog: /\b(etapa del? taladro|ruta del taladro)\b/, ac1: /\bac ?1\b|\bmecanico\b/, hc1: /\bhc ?1\b/, dos: /\b(dossier|dossieres)\b/, gar: /\bgarantias?\b/, ida: /\b(ida|rbi|rcm)\b/,
   qa: /\b(qa|ncr|no conformidad(es)?|aspectos?|hallazgos?|solicitud(es)? tecnicas?|calidad)\b/,
 };
@@ -271,6 +362,8 @@ const REGLAS = [
   [/\b(ruta|tablero|locacion)\b/, 'La **ruta al arranque** reúne por locación (clúster, centro de maniobra o sistema de estación) lo que pasa en 11 etapas, desde la compra hasta QA, y cruza sus alertas.'],
 ];
 
+// «¿Dónde llega el taladro antes de que esté lista la obra?», con cualquiera de sus palabras.
+export const ANTES_DE = n => /\btaladros?\b/.test(n) && /\b(antes|primero|sin que|sin estar|todavia|aun|no (ha|han|este|esta))\b/.test(n) && /\b(construccion|obras?|aliados?|contratistas?|locacion(es)?|plataformas?|clusters?|clusteres|sitios?)\b/.test(n) && /\b(entreg\w*|list[oa]s?|termin\w*|acab\w*|construccion)\b/.test(n) && !/\b(ryc|pozos?|vendors?|perfora\w*)\b/.test(n);
 const ESPECIALES = [
   { id: 'comparar',
     puntaje: (q, t) => { const n = nor(q), L = locsEn(q, mapa(t.D)); return L.length >= 2 ? (PIDE.compara.test(n) ? .93 : .72) : 0; },
@@ -282,7 +375,7 @@ const ESPECIALES = [
         destino: ir({}, { q: '', f: { alc: 'todas' } }), sugerencias: L.map(r => `¿Qué le falta a ${r.loc}?`) });
     } },
   { id: 'falta',
-    puntaje: (q, t) => { const n = nor(q), L = locsEn(q, mapa(t.D)); if (L.length !== 1) return 0; if (/\basistencias?\b/.test(n)) return PIDE.quien.test(n) ? .95 : 0; return /\b(esta|estan|estara|queda|quedo) (ya )?list[oa]\b/.test(n) ? 1.2 : PIDE.falta.test(n) || (PIDE.quien.test(n) && !etapaEn(n)) || (PIDE.porque.test(n) && /\b(no arranca|atrasad|roja?|bloquea|alerta)/.test(n)) ? (etapaEn(n) && !/\barran/.test(n) ? .5 : .9) : 0; },
+    puntaje: (q, t) => { const n = nor(q), L = locsEn(q, mapa(t.D)); if (L.length !== 1) return 0; if (/\basistencias?\b/.test(n)) return PIDE.quien.test(n) ? .95 : 0; return /\b(esta|estan|estara|queda|quedo) (ya )?list[oa]\b/.test(n) ? 1.9 : /\b(responden?|responsables?|encargad[oa]s?|a cargo)\b/.test(n) && !etapaEn(n) ? 1.7 : PIDE.falta.test(n) || (PIDE.quien.test(n) && !etapaEn(n)) || (PIDE.porque.test(n) && /\b(no arranca|atrasad|roja?|bloquea|alerta)/.test(n)) ? (etapaEn(n) && !/\barran/.test(n) ? .5 : .9) : 0; },
     responde: async (q, t) => {
       const D = t.D, r = locsEn(q, mapa(D))[0], n = nor(q), quien = PIDE.quien.test(n), at = /\basistencias?\b/.test(n);
       // Las personas a cargo están en el Panorama: si la locación está en su ventana, responde él o se suman aquí.
@@ -299,7 +392,7 @@ const ESPECIALES = [
         destino: irLoc(r), sugerencias: [`¿Cuántos días de ventana tiene ${r.loc}?`, ...(r.S.trk.pend ? [`¿Qué equipos faltan por llegar a ${r.loc}?`] : []), `¿Quién responde por las asistencias de ${r.loc}?`] });
     } },
   { id: 'ventana',
-    puntaje: q => /\b(eventos?|pozos?|ryc|panorama|taladros)\b/.test(nor(q)) ? 0 : /\bventanas?\b/.test(nor(q)) && !PIDE.explica.test(nor(q)) ? .88 : /\b(cuando|ya) (se )?(puedo|puede|podemos|pueden) (llevar|mandar|enviar)\b|\b(llevar|mandar) (los )?equipos\b/.test(nor(q)) ? .86 : 0,
+    puntaje: q => /\b(eventos?|pozos?|ryc|panorama|taladros)\b/.test(nor(q)) ? 0 : /\bventanas?\b/.test(nor(q)) && !PIDE.explica.test(nor(q)) ? .88 : /\b(cuando|ya) (se )?(puedo|puede|podemos|pueden) (llevar|mandar|enviar)\b|\b(llevar|mandar) (los )?equipos\b/.test(nor(q)) ? 1.9 : 0,
     responde: (q, t) => {
       const D = t.D, n = nor(q), r = locsEn(q, mapa(D))[0];
       if (r) {
@@ -309,13 +402,13 @@ const ESPECIALES = [
           mas: [c.st === 'na' ? 'Sin cronograma de construcción.' : c.done ? `Construcción la entregó el ${fechaCorta(c.pron)}: ya se pueden llevar equipos.` : `Construcción (${(c.al || []).join(', ')}) la entrega el ${fechaCorta(c.pron)} y va en ${num(c.ejec)} %: hasta entonces no se llevan equipos.`,
             p ? `Taladro: llega el ${fechaCorta(p.ini)}${p.comp1 ? ` y hace el 1.er completamiento el ${fechaCorta(p.comp1)}` : ''}.` : 'Sin taladro en la ventana.', r.S.trk.pend ? `Equipos en campo: ${num(r.S.inv.n || 0)}; por llegar: ${num(r.S.trk.pend)}.` : ''], destino: { ...irLoc(r), e: { tab: 'pg' } } });
       }
-      const todas = D.locs.filter(x => x.S.cons.st !== 'na' || (x.ruta && x.S.prog.ini)), cortas = /\b(corta|cortas|menos|30|poca|poco|apretada)\b/.test(n), listas = /\b(listas?|ya)\b/.test(n) && !cortas;
-      const xs = (cortas ? todas.filter(x => x.vt.dias != null && x.vt.dias < 30) : listas ? todas.filter(x => [4, 5].includes(x.vt.r)) : todas.filter(x => x.vt.dias != null)).sort((a, b) => (a.vt.dias ?? 1e4) - (b.vt.dias ?? 1e4));
-      return R(D, { t: xs.length ? `**${plural(xs.length, 'locación', 'locaciones')}** ${cortas ? 'con menos de 30 días de ventana' : listas ? 'donde ya se pueden llevar equipos' : 'con la ventana de preparación abierta'}.` : cortas ? 'Ninguna locación tiene menos de 30 días de ventana.' : 'No hay ventanas abiertas.', valor: xs.length, filas: xs.length,
+      const todas = D.locs.filter(x => x.S.cons.st !== 'na' || (x.ruta && x.S.prog.ini)), u = umbral(q), cortas = !!u || /\b(corta|cortas|menos|30|poca|poco|apretada)\b/.test(n), listas = /\b(listas?|ya)\b/.test(n) && !cortas;
+      const xs = (cortas ? todas.filter(x => x.vt.dias != null && (u ? cumpleU(u, x.vt.dias) : x.vt.dias < 30)) : listas ? todas.filter(x => [4, 5].includes(x.vt.r)) : todas.filter(x => x.vt.dias != null)).sort((a, b) => (a.vt.dias ?? 1e4) - (b.vt.dias ?? 1e4));
+      return R(D, { t: xs.length ? `**${plural(xs.length, 'locación', 'locaciones')}** ${cortas ? `con ${u ? u.dice : 'menos de 30'} días de ventana` : listas ? 'donde ya se pueden llevar equipos' : 'con la ventana de preparación abierta'}.` : cortas ? `Ninguna locación tiene ${u ? u.dice : 'menos de 30'} días de ventana.` : 'No hay ventanas abiertas.', valor: xs.length, filas: xs.length,
         lista: xs.map(x => ({ t: x.loc, d: x.vt.dias == null ? '' : plural(x.vt.dias, 'día', 'días'), s: `${x.vt.t}${taladroDe(x) ? ` · taladro ${fechaCorta(x.S.prog.ini)}` : ''}` })), destino: { ...ir({ tab: 'pg' }), tabla: { id: 'ruta-vt', col: 'dias', dir: 1 }, foco: true } });
     } },
   { id: 'detalle',
-    puntaje: (q, t) => { const n = nor(q), L = locsEn(q, mapa(t.D)), k = etapaEn(n); if (L.length !== 1 || !k || PIDE.explica.test(n)) return 0; return k === 'prog' ? .4 : k === 'trk' && /\bequipos?\b/.test(n) && PIDE.falta.test(n) ? 1.5 : .8; },
+    puntaje: (q, t) => { const n = nor(q), L = locsEn(q, mapa(t.D)), k = etapaEn(n); if (L.length !== 1 || !k || PIDE.explica.test(n)) return 0; return k === 'prog' ? .4 : k === 'trk' && !enPantalla(t, 'panorama') && /\bequipos?\b/.test(n) && (PIDE.falta.test(n) || /\b(llegad\w*|llegaron|recib\w*)\b/.test(n)) && !/\btracking\b/.test(n) ? 1.8 : .8; },
     responde: async (q, t) => {
       const D = t.D, n = nor(q), r = locsEn(q, mapa(D))[0], k = etapaEn(n), pan = PIDE.quien.test(n) && ['hc1', 'ac1', 'gar'].includes(k) ? await enPanorama(t, r) : null;
       if (pan) return pan.a.m.especiales.find(e => e.id === 'detalle').responde(q, { ...t, D: pan.a.D });
@@ -334,22 +427,22 @@ const ESPECIALES = [
         mas: [responde(r, k) ? `Responde: ${responde(r, k)}.` : ''], destino: irEtapa(r, k), sugerencias: [`¿Qué le falta a ${r.loc} para arrancar?`] });
     } },
   { id: 'bloquea',
-    puntaje: (q, t) => { const n = nor(q), k = etapaEn(n); return k && !locsEn(q, mapa(t.D)).length && MAL.test(n) && /\b(locacion|locaciones|clusters?|clusteres|donde|cuales|que|plataformas?|cuantas)\b/.test(n) && !/\b(equipos?|proveedor|tags?)\b/.test(n) && !PIDE.explica.test(n) ? (/\b(locacion|locaciones|clusters?|clusteres|plataformas?|arranque|bloque\w+)\b/.test(n) ? .84 : .45) : 0; },
+    puntaje: (q, t) => { const n = nor(q), k = etapaEn(n); return k && !locsEn(q, mapa(t.D)).length && MAL.test(n) && /\b(locacion|locaciones|clusters?|clusteres|donde|cuales|que|plataformas?|cuantas)\b/.test(n) && !/\b(equipos?|proveedor|tags?)\b/.test(n) && !PIDE.explica.test(n) ? (/\b(locacion|locaciones|clusters?|clusteres|plataformas?|arranque|bloque\w+)\b/.test(n) ? (/\b(ruta|arranque)\b/.test(n) ? 1.5 : .84) : .45) : 0; },
     responde: (q, t) => {
-      const D = t.D, n = nor(q), k = etapaEn(n), s = etapa(k), todas = !/\b(ruta|taladro)\b/.test(n), xs = (todas ? D.locs : D.locs.filter(r => r.ruta)).filter(r => r.S[k].st === 'bad').sort((a, b) => b.nb - a.nb || (a.clave || '9').localeCompare(b.clave || '9'));
+      const D = t.D, n = nor(q), k = etapaEn(n), s = etapa(k), todas = !/\b(ruta del taladro|con taladro|taladro)\b/.test(n), xs = (todas ? D.locs : D.locs.filter(r => r.ruta)).filter(r => r.S[k].st === 'bad').sort((a, b) => b.nb - a.nb || (a.clave || '9').localeCompare(b.clave || '9'));
       if (s.off) return R(D, { t: 'El IDA aún no está integrado en la ruta: no hay locaciones marcadas.', sinDatos: true, destino: ir({ tab: 'gd' }) });
       return R(D, { t: xs.length ? `**${plural(xs.length, 'locación', 'locaciones')}** ${todas ? '' : 'de la ruta del taladro '}con ${s.t.toLowerCase().replace(/\b(ac1|hc1|ncr|qa)\b/g, x => x.toUpperCase())} bloqueando el arranque.` : `Ninguna locación está bloqueada por ${s.t.toLowerCase()}.`, valor: xs.length, filas: xs.length,
         lista: xs.map(r => ({ t: r.loc, d: r.tx[k].c, s: r.tx[k].l })), destino: ir({}, { f: { etapa: k, alc: 'todas' } }) });
     } },
   { id: 'alertas',
-    puntaje: q => { const n = nor(q); return /\balertas?\b/.test(n) && !PIDE.explica.test(n) ? .9 : /\bque (nos )?(bloquea|frena|impide)\b/.test(n) && /\b(arranque|arrancar)\b/.test(n) ? .75 : 0; },
+    puntaje: (q, t) => { const n = nor(q); return /\balertas?\b/.test(n) && !PIDE.explica.test(n) ? (/\b(cruzadas?|locacion(es)?|clusters?|clusteres|frentes?|etapas?|estaciones|exteriores|arranque|ruta|taladros?|bloquean?)\b/.test(n) || locsEn(q, mapa(t.D)).length ? 1.9 : .9) : /\bque (nos )?(bloquea|frena|impide)\b/.test(n) && /\b(arranque|arrancar)\b/.test(n) ? .75 : 0; },
     responde: (q, t) => {
       const D = t.D, n = nor(q), L = locsEn(q, mapa(D)), fr = /\bexterior/.test(n) ? 'Exteriores' : /\bestacion/.test(n) && !L.length ? 'Estaciones' : '', enRuta = /\b(ruta del taladro|con taladro)\b/.test(n);
       const cat = /\bpreparacion\b/.test(n) ? 'Preparación' : /\bhc ?1\b/.test(n) ? 'HC1 / Dossier' : { trk: 'Compras', pre: 'Preservación', cons: 'Construcción', ac1: 'Certificación', dos: 'Dossier', gar: 'Garantías', qa: 'QA' }[etapaEn(n)] || (/\bcertificacion\b/.test(n) ? 'Certificación' : '');
       const sev = /\b(bloquea\w*|critic\w+|graves?|rojas?|urgentes?)\b/.test(n) ? 'bad' : /\b(atencion|leves?|amarillas?)\b/.test(n) ? 'warn' : '';
       const pasa = a => (!cat || a[1] === cat) && (!sev || a[0] === sev), base = (L.length ? L : D.locs).filter(r => (!fr || r.fr === fr) && (!enRuta || r.ruta));
-      const xs = base.map(r => ({ r, al: r.al.filter(pasa) })).filter(x => x.al.length).sort((a, b) => b.al.filter(y => y[0] === 'bad').length - a.al.filter(y => y[0] === 'bad').length || b.al.length - a.al.length);
-      const total = xs.reduce((s, x) => s + x.al.length, 0), nb = xs.reduce((s, x) => s + x.al.filter(a => a[0] === 'bad').length, 0), de = [cat ? `de ${cat.toLowerCase().replace('hc1', 'HC1').replace(/^qa$/, 'QA')}` : '', sev === 'bad' ? 'que bloquean el arranque' : sev ? 'de atención' : '', fr ? `en ${fr}` : enRuta ? 'en la ruta del taladro' : ''].filter(Boolean).join(' ');
+      const u = L.length || !/\balertas\b/.test(n) ? null : umbral(q), xs = base.map(r => ({ r, al: r.al.filter(pasa) })).filter(x => x.al.length && cumpleU(u, x.al.length)).sort((a, b) => b.al.filter(y => y[0] === 'bad').length - a.al.filter(y => y[0] === 'bad').length || b.al.length - a.al.length);
+      const total = xs.reduce((s, x) => s + x.al.length, 0), nb = xs.reduce((s, x) => s + x.al.filter(a => a[0] === 'bad').length, 0), de = [cat ? `de ${cat.toLowerCase().replace('hc1', 'HC1').replace(/^qa$/, 'QA')}` : '', sev === 'bad' ? 'que bloquean el arranque' : sev ? 'de atención' : '', fr ? `en ${fr}` : enRuta ? 'en la ruta del taladro' : '', u ? `en las locaciones con ${u.dice}` : ''].filter(Boolean).join(' ');
       const f = { alc: enRuta ? '' : 'todas', ...(fr ? { fr } : {}), ...(cat ? { cat } : {}) };
       if (L.length === 1) { const r = L[0], al = xs.length ? xs[0].al : [];
         return R(D, { t: al.length ? `**${r.loc}** tiene **${plural(al.length, 'alerta', 'alertas')}** ${de ? de + ' ' : ''}${nb && !sev ? `(${plural(nb, 'bloquea', 'bloquean')} el arranque)` : ''}`.trim() + '.' : `**${r.loc}** no tiene alertas${de ? ' ' + de : ''}.`, valor: al.length, filas: al.length, lista: al.map(a => ({ t: a[1], d: a[0] === 'bad' ? 'bloquea' : 'atención', s: a[2] })), destino: irLoc(r), sugerencias: [`¿Quién responde por ${r.loc}?`] }); }
@@ -357,6 +450,16 @@ const ESPECIALES = [
         const porFr = /\bfrente\b/.test(n), g = (porFr ? ['Exteriores', 'Estaciones'] : CATS).map(k => { const as = xs.flatMap(x => x.al.filter(a => (porFr ? x.r.fr : a[1]) === k)), l = xs.filter(x => x.al.some(a => (porFr ? x.r.fr : a[1]) === k)).length; return { k, n: as.length, b: as.filter(a => a[0] === 'bad').length, l }; }).filter(x => x.n || porFr).sort((a, b) => b.n - a.n);
         return R(D, { t: `**${plural(total, 'alerta', 'alertas')}** en ${plural(xs.length, 'locación', 'locaciones')}; ${plural(nb, 'bloquea', 'bloquean')} el arranque. ${porFr ? 'Por frente' : 'Por etapa'}:`, valor: total, filas: g.length, tope: 9, lista: g.map(x => ({ t: x.k, d: num(x.n), s: `${plural(x.b, 'bloquea', 'bloquean')} · en ${plural(x.l, 'locación', 'locaciones')}` })), destino: { ...ir({ tab: 'al' }, { f: { alc: 'todas' } }), foco: false } });
       }
+      if (!L.length && /\b(sin|ningun[oa]?|nunca|no (tienen?|hay|han tenido|presentan?|traen?)|libres? de)\b[^,]*\balertas?\b/.test(n) && /\b(locacion(es)?|clusters?|clusteres|plataformas?|cuales|donde)\b/.test(n)) {
+        const o = base.filter(r => !r.al.some(pasa)); return R(D, { t: `**${num(o.length)} de ${num(base.length)}** locaciones no tienen alertas${de ? ` ${de}` : ''} en este corte.`, valor: o.length, filas: o.length, lista: o.map(r => ({ t: r.loc, d: r.ready == null ? '' : `${num(r.ready)} %`, s: r.ruta ? 'en la ruta del taladro' : '' })), mas: [/\bnunca\b/.test(n) ? 'Solo tengo el corte actual: no sé si las tuvieron antes.' : ''], destino: ir({}, { f, col: 'al', dir: 1 }) });
+      }
+      const mas = xs.length && /\b(mas|mayor|top) (cantidad de |numero de )?(alertas|\d+|criticas)\b/.test(n);
+      if (mas && !L.length && /\b(cual|que|cada|por) (es el |de los )?taladros?\b/.test(n)) {
+        const g = new Map(); xs.forEach(x => (x.r.S.prog.taladro || []).forEach(k => g.set(k, [...(g.get(k) || []), x]))); const o = [...g].map(([k, v]) => ({ k, n: v.reduce((s, x) => s + x.al.length, 0), v })).sort((a, b) => b.n - a.n);
+        const g1 = o.filter(x => x.n === o[0].n); if (o.length) return R(D, { t: g1.length > 1 ? `**${lst(g1.map(x => x.k))}** empatan con **${num(o[0].n)}** alertas${de ? ` ${de}` : ''} cada uno.` : `Las locaciones de **${o[0].k}** son las que más alertas suman: **${num(o[0].n)}**${de ? ` ${de}` : ''}.`, valor: o[0].k, filas: o.length, lista: o.map(x => ({ t: x.k, d: num(x.n), s: `en ${lst(x.v.map(y => y.r.loc).slice(0, 6))}` })), destino: ir({}, { f: { ...f, alc: '' }, col: 'al', dir: -1 }) });
+      }
+      const cu = mas && (n.match(/\b(?:las|los|top) (\d{1,2}|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\b/) || n.match(/\b(\d{1,2}|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez) (?:locaciones|clusteres|plataformas)\b/) || (/\b(cuales|locaciones|clusteres)\b/.test(n) ? [0, '5'] : null));
+      if (cu) { const o = [...xs].sort((a, b) => b.al.length - a.al.length).slice(0, cifraDe(cu[1])); return R(D, { t: `Las ${num(o.length)} locaciones con más alertas${de ? ` ${de}` : ''}: ${lst(o.map(x => `**${x.r.loc}** (${num(x.al.length)})`))}.`, valor: o[0].r.loc, filas: o.length, tope: 10, lista: o.map(x => ({ t: x.r.loc, d: num(x.al.length), s: x.al.map(a => a[2]).join(' · ') })), destino: ir({}, { f, col: 'al', dir: -1 }) }); }
       const top = xs.length && /\b(cual|que|locacion|cluster)\b/.test(n) && /\b(mas|mayor) (cantidad de |numero de )?alertas\b/.test(n) ? [...xs].sort((a, b) => b.al.length - a.al.length) : null;
       if (top) { const g = top.filter(x => x.al.length === top[0].al.length); return R(D, { t: `**${lst(g.slice(0, 4).map(x => x.r.loc))}** ${g.length === 1 ? 'es la que más tiene' : 'son las que más tienen'}: **${plural(top[0].al.length, 'alerta', 'alertas')}**${de ? ' ' + de : ''}${g.length > 1 ? ' cada una' : ''}.`, valor: g[0].r.loc, filas: top.length, lista: top.map(x => ({ t: x.r.loc, d: num(x.al.length), s: x.al.map(a => a[2]).join(' · ') })), destino: ir({}, { f, col: 'al', dir: -1 }) }); }
       return R(D, { t: total ? `**${plural(total, 'alerta', 'alertas')}** ${de ? de + ' ' : ''}en **${plural(xs.length, 'locación', 'locaciones')}**${sev ? '' : `; ${plural(nb, 'bloquea', 'bloquean')} el arranque`}.` : `No hay alertas ${de || 'en las locaciones'}.`, valor: total, filas: xs.length,
@@ -380,32 +483,39 @@ const ESPECIALES = [
       const D = t.D, A = D.tot.prog.aliados || [], p = x => Math.round(x * 100);
       return R(D, { t: `**${plural(A.length, 'aliado entrega', 'aliados entregan')}** locaciones con equipos. El más avanzado es **${[...A].sort((a, b) => b.ejec - a.ejec)[0].al}**.`, valor: A.length, filas: A.length, lista: A.map(a => ({ t: a.al, d: `${p(a.ejec)} %`, s: `programado ${p(a.prog)} % · ${a.alcance || ''} · fin ${fechaCorta(a.fin)}${a.pron && a.pron !== a.fin ? ` · pronóstico ${fechaCorta(a.pron)}` : ''}` })), destino: ir({ tab: 'pg' }) });
     } },
-  { id: 'construccion',
-    puntaje: (q, t) => { const n = nor(q), L = locsEn(q, mapa(t.D)); return L.length === 1 && PIDE.quien.test(n) && /\b(construccion|obra|obras civiles)\b/.test(n) && !PIDE.falta.test(n) ? .97 : L.length === 1 && /\b(entrega\w*|quien (construye|la construye)|construye)\b/.test(n) && !/\b(taladro|dossier|hc ?1|equipo)/.test(n) ? .83 : !L.length && /\b(entrega\w*|sin entregar)\b/.test(n) && /\b(construccion|locaciones?)\b/.test(n) ? /\bconstruccion\b/.test(n) && /\blocacion/.test(n) ? 1.3 : .8 : 0; },
+  { id: 'aliado-locaciones',
+    puntaje: (q, t) => { const n = nor(q); return /\b(aliados?|contratistas?)\b/.test(n) && /\b(mas|mayor|menos|cuantas|por aliado|cada)\b/.test(n) && /\b(locacion(es)?|clusters?|clusteres|plataformas?)\b/.test(n) && !/\b(atras\w*|avance|avanz\w*|actividad\w*|alertas?)\b/.test(n) && !locsEn(q, mapa(t.D)).length ? 1.5 : 0; },
+    responde: (q, t) => {
+      const D = t.D, men = /\bmenos\b/.test(nor(q)), g = new Map(); D.locs.forEach(r => (r.S.cons.al || []).forEach(a => g.set(a, [...(g.get(a) || []), r]))); const o = [...g].sort((a, b) => (b[1].length - a[1].length) * (men ? -1 : 1)); if (!o.length) return null;
+      return R(D, { t: `**${o[0][0]}** es el aliado con ${men ? 'menos' : 'más'} locaciones: **${num(o[0][1].length)}**.`, valor: o[0][0], filas: o.length, lista: o.map(([a, v]) => ({ t: a, d: num(v.length), s: v.slice(0, 5).map(r => r.loc).join(', ') + (v.length > 5 ? '…' : '') })), mas: [`${num(D.locs.filter(r => !(r.S.cons.al || []).length).length)} de ${num(D.locs.length)} locaciones no traen aliado de construcción.`], destino: ir({}, { f: { alc: 'todas', etapa: 'cons' } }) });
+    } },
+  { id: 'construccion',   // entrega de una locación, y dónde el taladro llega primero
+    puntaje: (q, t) => { const n = nor(q), L = locsEn(q, mapa(t.D)); return !L.length && ANTES_DE(n) ? 1.8 : L.length === 1 && PIDE.quien.test(n) && /\b(construccion|obra|obras civiles|constru[iy]\w*)\b/.test(n) && !PIDE.falta.test(n) ? .97 : L.length === 1 && /\b(entrega\w*|quien (construye|la construye)|construye)\b/.test(n) && !/\b(taladro|dossier|hc ?1|equipo)/.test(n) ? .83 : !L.length && /\b(entrega\w*|sin entregar)\b/.test(n) && /\b(construccion|locaciones?)\b/.test(n) ? /\bconstruccion\b/.test(n) && /\blocacion/.test(n) ? 1.3 : .8 : 0; },
     responde: (q, t) => {
       const D = t.D, n = nor(q), r = locsEn(q, mapa(D))[0];
       if (r) { const c = r.S.cons; if (c.st === 'na') return R(D, { t: `**${r.loc}** no tiene cronograma de construcción en la ruta.`, sinDatos: true, destino: irLoc(r) });
-        return R(D, { t: c.done ? `Construcción entregó **${r.loc}** el **${fechaCorta(c.pron)}** (${lst(c.al || [])}).` : `Construcción entrega **${r.loc}** el **${fechaCorta(c.pron)}** (${lst(c.al || [])}); va en ${num(c.ejec)} %.`, valor: c.pron, mas: [c.st === 'bad' ? '**El taladro llega antes de esa entrega.**' : ''], destino: irEtapa(r, 'cons') }); }
-      const C = D.locs.filter(x => x.S.cons.st !== 'na'), per = periodo(q, hoyDe(t, D)), antes = /\b(taladro|antes)\b/.test(n), sin = /\b(sin|no|faltan?|pendientes?|por entregar)\b/.test(n);
+        const ob = PIDE.quien.test(n) && (c.al || []).length ? `**${lst(c.al)}** ${c.done ? 'construyó' : c.al.length > 1 ? 'construyen' : 'construye'} ${r.loc}. ` : '';
+        return R(D, { t: ob + (c.done ? `Construcción entregó **${r.loc}** el **${fechaCorta(c.pron)}**${ob ? '' : ` (${lst(c.al || [])})`}.` : `Construcción entrega **${r.loc}** el **${fechaCorta(c.pron)}**${ob ? '' : ` (${lst(c.al || [])})`}; va en ${num(c.ejec)} %.`), valor: c.pron, mas: [c.st === 'bad' ? '**El taladro llega antes de esa entrega.**' : ''], destino: irEtapa(r, 'cons') }); }
+      const C = D.locs.filter(x => x.S.cons.st !== 'na'), per = periodo(q, hoyDe(t, D)), antes = /\b(taladro|antes)\b/.test(n), sin = /\b(sin|no|faltan?|pendientes?|por entregar)\b/.test(n) && !/\bya\b.*\by cuant/.test(n);
       const xs = (antes ? C.filter(x => x.S.cons.st === 'bad') : per ? C.filter(x => x.S.cons.pron >= per.a && x.S.cons.pron <= per.b) : sin ? C.filter(x => !x.S.cons.done) : C.filter(x => x.S.cons.done)).sort((a, b) => String(a.S.cons.pron).localeCompare(b.S.cons.pron));
-      return R(D, { t: antes ? `**${plural(xs.length, 'locación', 'locaciones')}** con el taladro antes de la entrega de construcción.` : per ? `**${plural(xs.length, 'locación', 'locaciones')}** con entrega de construcción ${per.t}.` : `**${num(xs.length)} de ${num(C.length)}** locaciones ${sin ? 'siguen sin entregar' : 'ya las entregó construcción'}.`, valor: xs.length, filas: xs.length,
+      return R(D, { t: antes ? `**${plural(xs.length, 'locación', 'locaciones')}** con el taladro antes de la entrega de construcción.` : per ? `**${plural(xs.length, 'locación', 'locaciones')}** con entrega de construcción ${per.t}.` : `**${num(xs.length)} de ${num(C.length)}** locaciones ${sin ? 'siguen sin entregar' : 'ya las entregó construcción'}; ${num(C.length - xs.length)} ${sin ? 'ya están entregadas' : 'siguen sin entregar'}.`, valor: xs.length, filas: xs.length,
         lista: xs.map(x => ({ t: x.loc, d: fechaCorta(x.S.cons.pron), s: `${(x.S.cons.al || []).join(', ')} · ${num(x.S.cons.ejec)} %${taladroDe(x) ? ` · taladro ${fechaCorta(x.S.prog.ini)}` : ''}` })), destino: antes ? ir({}, { f: { etapa: 'cons', alc: 'todas' } }) : { ...ir({ tab: 'pg' }), tabla: { id: 'ruta-vt', col: 'ent', dir: 1 }, foco: true } });
     } },
   deTaladro('vendors', n => /\b(hitachi|schneider|slacol|vendors?)\b/.test(n) && /\b(cuando|fecha|dia)\b/.test(n) && /\b(entra\w*|llega\w*)\b/.test(n) && !/\b(equipos?|odb|trafos?|transformador\w*|skids?|compras?|materiales|garantias?)\b/.test(n)),
   { id: 'totales',
-    puntaje: (q, t) => { const n = nor(q), k = etapaEn(n); return /\b(ruta al arranque|la ruta|del arranque)\b/.test(n) && !/\b(taladro|construccion|critica)\b/.test(n) && !locsEn(q, mapa(t.D)).length && !PIDE.explica.test(n) && (/\bequipos? en campo\b/.test(n) || k && ['inv', 'pre', 'dos', 'ac1', 'hc1'].includes(k)) && !/\b(alertas?|locacion\w*|clusters?|clusteres|bloque\w*|frena\w*|sin entregar)\b/.test(n) ? 1.2 : 0; },
+    puntaje: (q, t) => { const n = nor(q), k = etapaEn(n); return !(/\bbodega\b/.test(n) && !/\barranque\b/.test(n)) && /\b(ruta al arranque|la ruta|del arranque)\b/.test(n) && !/\b(taladro|construccion|critica)\b/.test(n) && !locsEn(q, mapa(t.D)).length && !PIDE.explica.test(n) && (/\bequipos? en campo\b/.test(n) || k && ['inv', 'pre', 'dos', 'ac1', 'hc1'].includes(k)) && !/\b(alertas?|locacion\w*|clusters?|clusteres|bloque\w*|frena\w*|sin entregar)\b/.test(n) ? 1.2 : 0; },
     responde: (q, t) => {
       const D = t.D, T = D.tot, n = nor(q), k = /\bequipos? en campo\b/.test(n) ? 'inv' : etapaEn(n), pc = (a, b) => `${num(b ? 100 * a / b : 0)} %`;
       const [v, tx] = { inv: () => [T.inv.trk + T.inv.bod, `**${num(T.inv.trk + T.inv.bod)}** equipos en campo: ${num(T.inv.trk)} recibidos en sitio según el tracking y ${num(T.inv.bod)} en bodega según el inventario.`], pre: () => [/\bvencid/.test(n) ? T.pre.venc : /\bpendient/.test(n) ? T.pre.pend : T.pre.n - T.pre.hc1, `**${num(T.pre.n - T.pre.hc1)}** equipos en preservación, con **${plural(T.pre.venc, 'rutina vencida', 'rutinas vencidas')}** y ${num(T.pre.pend)} pendientes. Otros ${num(T.pre.hc1)} ya se entregaron a operaciones.`],
-        dos: () => [T.dos.ok, `**${num(T.dos.ok)} de ${num(T.dos.n)}** dossieres entregados o avalados (${pc(T.dos.ok, T.dos.n)}); ${num(T.dos.dev)} devueltos y ${num(T.dos.crit)} QA críticos.`], ac1: () => [T.ac1.ok, `**${num(T.ac1.ok)} de ${num(T.ac1.n)}** AC1 cerrados (${pc(T.ac1.ok, T.ac1.n)}).`], hc1: () => [T.hc1.ok, `**${num(T.hc1.ok)} de ${num(T.hc1.n)}** HC1 entregados (${pc(T.hc1.ok, T.hc1.n)}).`] }[k]();
+        dos: () => /\bdevuelt/.test(n) ? [T.dos.dev, `**${num(T.dos.dev)} de ${num(T.dos.n)}** dossieres devueltos; ${num(T.dos.ok)} entregados o avalados.`] : /\bcritic/.test(n) ? [T.dos.crit, `**${num(T.dos.crit)}** dossieres con QA crítico, de ${num(T.dos.n)}.`] : [T.dos.ok, `**${num(T.dos.ok)} de ${num(T.dos.n)}** dossieres entregados o avalados (${pc(T.dos.ok, T.dos.n)}); ${num(T.dos.dev)} devueltos y ${num(T.dos.crit)} QA críticos.`], ac1: () => [T.ac1.ok, `**${num(T.ac1.ok)} de ${num(T.ac1.n)}** AC1 cerrados (${pc(T.ac1.ok, T.ac1.n)}).`], hc1: () => [T.hc1.ok, `**${num(T.hc1.ok)} de ${num(T.hc1.n)}** HC1 entregados (${pc(T.hc1.ok, T.hc1.n)}).`] }[k]();
       return R(D, { t: tx, valor: v, mas: ['Total de todas las locaciones de la ruta.'], destino: ir({}, { f: { etapa: k } }) });
     } },
   { id: 'explica',
     puntaje: q => { const n = nor(q); return /\bida\b/.test(n) && /\b(integra\w*|ruta|arranque)\b/.test(n) && !/\bquien/.test(n) ? 1.8 : /\b(que|cuales|cuantas)( son)?( las)?( \d+)? etapas\b/.test(n) && /\b(ruta|arranque|tiene|son)\b/.test(n) && !MAL.test(n) ? 1.1 : PIDE.explica.test(n) && REGLAS.slice(0, -1).some(([re]) => re.test(n)) ? (/\b(preparacion|ventana|fecha clave|semaforo|etapas?|bloquea|rutina semanal|ruta al arranque|alertas?|integrar)\b/.test(n) ? .88 : .42) : /\b(rutina semanal|falta (por )?integrar|cuando (una etapa )?bloquea|cuales son las (11 )?etapas)\b/.test(n) ? .87 : 0; },
     responde: (q, t) => { const n = nor(q), x = REGLAS.find(([re]) => re.test(n)) || REGLAS.at(-1); return R(t.D, { t: x[1], destino: ir({ tab: 'gd' }) }); } },
   { id: 'fuentes',
-    puntaje: q => { const n = nor(q); return /\b(fuentes?|corte|actualizad[oa]s?|de cuando)\b/.test(n) && /\b(ruta|arranque)\b/.test(n) ? .88 : 0; },
-    responde: (q, t) => { const D = t.D; return R(D, { t: `La ruta al arranque está actualizada al **${fechaCorta(D.hoy)}**. Corte de cada fuente:`, valor: D.hoy, filas: FUENTES.length, tope: 9, lista: FUENTES.map(([k, n]) => ({ t: n, d: fechaFuente(D.meta.fuentes[k]) })), destino: ir({ tab: 'gd' }) }); } },
+    puntaje: q => { const n = nor(q); return /\bruta de construccion\b/.test(n) || !/\b(ruta|arranque)\b/.test(n) ? 0 : DATO_DE.test(n) ? 2.4 : /\b(fuentes?|corte|actualizad[oa]s?|de cuando)\b/.test(n) ? .88 : 0; },
+    responde: (q, t) => { const D = t.D, ks = claves(q), una = FUENTES.filter(([, n]) => claves(n).some(x => ks.includes(x))).sort((a, b) => a[1].length - b[1].length)[0]; return R(D, { t: una ? `La ruta al arranque usa **${una[1]}** con corte **${fechaFuente(D.meta.fuentes[una[0]])}**. La ruta está actualizada al ${fechaCorta(D.hoy)}; corte de cada fuente:` : `La ruta al arranque está actualizada al **${fechaCorta(D.hoy)}**. Corte de cada fuente:`, valor: una ? D.meta.fuentes[una[0]] : D.hoy, filas: FUENTES.length, tope: 9, lista: FUENTES.map(([k, n]) => ({ t: n, d: fechaFuente(D.meta.fuentes[k]) })), destino: ir({ tab: 'gd' }) }); } },
   { id: 'locacion',
     puntaje: (q, t) => { const n = nor(q), L = locsEn(q, mapa(t.D)); return L.length !== 1 ? 0 : /\bavance\b/.test(n) && L[0].fr === 'Estaciones' ? 1.6 : /^ (y )?como (va|esta|vamos|anda) (en |con )?(el |la |los )?/.test(n) && n.trim().split(' ').length <= 6 && !/\b(taladro|panorama|pozos?|dossier\w*|garantias?|preservacion|compras?|inventario)\b/.test(n) ? 1.5 : /\b(estado|status|como (va|esta|vamos|anda)|situacion|resumen|ficha|preparacion|preparad[oa]|avance|informacion|que pasa|arranque|arranca\w*|etapas?|todo (de|lo de|sobre))\b/.test(n) ? .82 : n.trim().split(' ').length <= 3 || /\bque (hay|tiene|sabe)\b/.test(n) ? .85 : .35; },
     responde: async (q, t) => {
@@ -474,7 +584,7 @@ const destinos = () => {
     d(['alertas cruzadas', 'alertas', 'alertas por etapa', 'grafica de alertas'], 'Alertas cruzadas', ir({ tab: 'al' })),
     d(['alertas por locacion', 'lista de alertas'], 'Alertas por locación', { ...ir({ tab: 'al' }), tabla: { id: 'ruta-al' }, foco: true }),
     d(['preparacion de la ruta del taladro'], 'Preparación de la ruta del taladro', ir({ tab: 'al' })),
-    d(['programacion de la ruta', 'programacion', 'entrega de construccion y ruta del taladro', 'avance de construccion por aliado'], 'Programación', ir({ tab: 'pg', zoom: '2' })),
+    d(['programacion de la ruta', 'programacion', 'linea de tiempo', 'cronograma', 'gantt', 'linea de tiempo de la ruta', 'cronograma de la ruta', 'gantt de la ruta', 'entrega de construccion y ruta del taladro', 'avance de construccion por aliado'], 'Programación', ir({ tab: 'pg', zoom: '2' })),
     d(['programacion en detalle', 'zoom de la programacion'], 'Programación, en detalle', ir({ tab: 'pg', zoom: '4' })),
     d(['ventana de preparacion por locacion', 'ventana de preparacion', 'ventanas de preparacion'], 'Ventana de preparación por locación', { ...ir({ tab: 'pg' }), tabla: { id: 'ruta-vt', col: 'dias', dir: 1 }, foco: true }),
     d(['reglas y fuentes', 'reglas de la ruta', 'fuentes de la ruta', 'como usar la ruta', 'rutina semanal'], 'Reglas y fuentes', ir({ tab: 'gd' })),
@@ -543,6 +653,21 @@ function pruebas(D) {
     { q: 'que falta por integrar en la ruta al arranque', espera: { contiene: ['IDA'] } },
     { q: 'de cuando son los datos de la ruta al arranque', espera: { valor: D.hoy } },
     { q: 'cuantas locaciones hay en la ruta al arranque', espera: { valor: L.length } },
+    ...['en que locaciones el taladro llega antes de que entregue construccion', 'donde llega el taladro primero que la entrega de construccion', 'a que clusteres llega el taladro sin que la obra este lista'].map(q => ({ q, espera: { valor: D.tot.cons.tarde, contiene: [tarde.loc] } })),
+    ...['que locacion tiene rutinas de preservacion vencidas en la ruta', 'locaciones de la ruta con rutinas vencidas', 'en cuales locaciones de la ruta al arranque hay rutinas vencidas'].map(q => ({ q, espera: { valor: bad('pre') } })),
+    ...['cuantos equipos han llegado a centauros', 'equipos recibidos en centauros', 'cuantos equipos llegaron a la estacion centauros'].map(q => ({ q, espera: { contiene: [`${num(cent.S.trk.ok)} de ${num(cent.S.trk.n)}`] } })),
+    ...['muestrame las alertas cruzadas', 'quiero ver las alertas de la ruta al arranque'].map(q => ({ q, espera: { valor: al(() => true), destino: mx } })),
+    ...['con que fecha de estaciones esta armada la ruta al arranque', 'que corte de estaciones usa la ruta al arranque', 'con que datos de estaciones esta hecha la ruta al arranque'].map(q => ({ q, espera: { contiene: ['Estaciones', fechaFuente(D.meta.fuentes[FUENTES.find(f => /estaciones/i.test(f[1]))[0]])] } })),
+    { q: `quien construye ${tarde.loc}`, espera: { contiene: ['Construcción', tarde.loc] } },
+    { q: 'cuantas locaciones ya entrego construccion y cuantas faltan', espera: { contiene: [`${num(D.locs.filter(r => r.S.cons.st !== 'na' && r.S.cons.done).length)} de`, num(D.locs.filter(r => r.S.cons.st !== 'na' && !r.S.cons.done).length)] } },
+    { q: 'que locaciones no tienen alertas', espera: { valor: L.filter(r => !r.al.length).length } },
+    { q: 'cuantos dossieres devueltos hay en la ruta al arranque', espera: { valor: D.tot.dos.dev } },
+    { q: 'que aliado tiene mas locaciones', espera: { contiene: ['es el aliado con más locaciones'] } },
+    { q: 'cuales son las tres locaciones con mas alertas', espera: { filas: 3, contiene: [[...L].sort((a, b) => b.al.length - a.al.length)[0].al.length + ')'] } },
+    { q: 'que le falta?', antes: [`cuando entra el taladro a ${tarde.loc}`], espera: { contiene: [tarde.loc] } },
+    { q: 'locaciones con ventana de menos de 15 dias', espera: { valor: de(r => r.vt.dias != null && r.vt.dias < 15).length } },
+    { q: 'cuantas locaciones hay en la ruta al arranque y cuantas alertas', espera: { contiene: [num(L.length), num(al(() => true))] } },
+    { q: 'cuantas alertas criticas y de atencion hay en la ruta al arranque', espera: { contiene: [num(al(a => a[0] === 'bad')), num(al(a => a[0] !== 'bad'))] } },
     { q: 'lleveme a las alertas cruzadas', espera: { destino: mx } },
     { q: 'abra la ventana de preparación por locación', espera: { destino: mx } },
     { q: 'muestreme las reglas y fuentes de la ruta', espera: { destino: mx } },
@@ -551,11 +676,11 @@ function pruebas(D) {
 }
 
 export default area({
-  clave: 'ruta', nombre: TAB, sinonimos: ['ruta al arranque', 'avance de construccion', 'entrega de construccion', 'que le falta', 'falta para arrancar', 'arranque', 'arrancar', 'preparacion', 'alertas', 'alerta', 'ventana de preparacion', 'locacion', 'locaciones', 'matriz por locacion'],
+  clave: 'ruta', nombre: TAB, sinonimos: ['ruta al arranque', 'avance de construccion', 'entrega de construccion', 'que le falta', 'falta para arrancar', 'arranque', 'arrancar', 'preparacion', 'alertas', 'alerta', 'ventana de preparacion', 'locacion', 'locaciones', 'matriz por locacion', 'linea de tiempo', 'llevar equipos', 'mandar equipos'],
   tablas, cifras, destinos, pruebas,
   especiales: [...ESPECIALES,
     // Un código de locación que no existe: se dice, con las más parecidas, en vez de responder por otra.
-    { id: 'no-existe', puntaje: (q, t) => pideLoc(q) && !locsEn(q, mapa(t.D)).length && !/\bpozos?\b/.test(nor(q)) ? .58 : 0,
+    { id: 'no-existe', puntaje: (q, t) => pideLoc(q) && !locsEn(q, mapa(t.D)).length && !/\bpozos?\b/.test(nor(q)) ? (/\b(ruta|arranque|arrancar|estado|preparacion|alertas?|falta|como (va|esta))\b/.test(nor(q)) && !/\b(ryc|panorama|taladro)\b/.test(nor(q)) ? .9 : .58) : 0,
       responde: (q, t) => { const D = t.D, d = (pideLoc(q).match(/\d+/) || [''])[0], ps = D.locs.filter(r => r.loc.includes(d.slice(0, 2)) && /^(CASE|CUMA)/.test(r.loc)).slice(0, 4).map(r => r.loc); return R(D, { t: `No tengo la locación «${pideLoc(q)}» en la ruta al arranque.`, sinDatos: true, mas: [ps.length ? `Las más parecidas: ${lst(ps)}.` : ''], sugerencias: ps.map(x => `¿Cómo va ${x}?`) }); } }],
   ejemplos: ['¿Qué le falta a CASE-0384 para arrancar?', 'Alertas por frente', '¿Qué locaciones no ha entregado construcción?', 'Compare CASE-0566 con CASE-0384', '¿Cuántos días de ventana tiene CASE-0391?', '¿Cómo se calcula la preparación?'],
 });

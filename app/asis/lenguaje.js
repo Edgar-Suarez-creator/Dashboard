@@ -8,6 +8,7 @@ const juntar = s => s.replace(/\b([ah]c)[\s-]1\b/g, '$11');   // «HC-1», «hc 
 // --- Raíz de una palabra: iguala plural y género («vencidas», «vencido» → «vencid») -----------
 const FIJAS = { dias: 'dia', mes: 'mes', meses: 'mes', tres: 'tres', gas: 'gas', bus: 'bus', mas: 'mas', menos: 'menos', atras: 'atras', lunes: 'lunes', martes: 'martes', miercoles: 'miercoles', jueves: 'jueves', viernes: 'viernes', dossieres: 'dossier', dossiers: 'dossier', dosier: 'dossier', dosieres: 'dossier', dosiers: 'dossier', dossierres: 'dossier', status: 'estad', estatus: 'estad', tags: 'tag', clusters: 'cluster', clousters: 'cluster', clouster: 'cluster', kits: 'kit', skids: 'skid', pads: 'pad', ncrs: 'ncr', odbs: 'odb', odss: 'ods' };
 const memoR = new Map();
+Object.setPrototypeOf(FIJAS, null);   // se consulta con palabras del usuario: «constructora» (raíz «constructor») no puede dar con lo propio de los objetos
 export function raiz(p) {
   if (FIJAS[p]) return FIJAS[p];
   let r = memoR.get(p);
@@ -30,10 +31,11 @@ export const RELLENO = new Set('de del la el los las lo en a al un una unos unas
 // VACIAS: palabras de la pregunta que no cambian el resultado. Las que sí lo cambian (sin, no, por, y, o…) no están aquí.
 export const VACIAS = new Set((`cual cuales cuando donde quien quienes como hay habra hubo haber ha han he esta estan estaba estaban estar este esto estos estas ese esa eso esos esas aquel aquella
  tiene tienen tengo tenemos tenia tenian tener lleva llevan llevamos queda quedan sigue siguen existe existen son es era eran sea sean ser fue fueron va van vamos voy ir puede pueden puedo podria quiero quisiera necesito deseo
- favor porfa porfavor gracias hola buenas buenos tardes noches oiga oye mire usted digame diga dime decir decirme dame deme deje me mi mis nos nuestra nuestro nuestros nuestras para pues ya aun todavia tambien ahora entonces actualmente actual actuales momento
+ favor porfa porfavor gracias hola buenas buenos tardes noches oiga oye mire usted digame diga dime decir decirme dame deme deje me mi mis nos nuestra nuestro nuestros nuestras para pues responde responden ya aun todavia tambien ahora entonces actualmente actual actuales momento
  informacion info dato datos relacion respecto sobre acerca general exactamente ahi alli alla aca aqui asi si tal saber conocer sabe revisar consultar consulta indique indiqueme muestre muestreme mostrar muestra muestrame ver veamos vea lista liste listar listado listeme lista listame enumere
  registrado registrada registrados registradas total totales todo toda todos todas cada cuyo cuya cuyos cuyas cosa cosas parte tipo cuanto cuanta cuantos cuantas cantidad numero
  plataforma tablero tableros dashboard pantalla seccion pestana sistema actualidad encuentra encuentran hace hacer hizo haga tocan toca debe deben deberia mismo misma mismos mismas solo solamente unicamente esten sean nada algo alguien alguno alguna algunos algunas algun ningun ninguna ninguno
+ tan sepa sepan sepamos sabemos haya hayan tenga tengan exista existan publicados publicadas publicado publicada
  aparece aparecen figura figuran corresponde corresponden pertenece pertenecen situacion quedo caso paso pasa pasan calcula calculan calculado significa mas menos asignado asignados asignada asignadas`).split(/\s+/));
 
 // --- Errores de escritura ------------------------------------------------------------------------
@@ -56,9 +58,15 @@ export function distancia(a, b, max = 2) {
   return p[m];
 }
 const tope = n => n < 4 ? 0 : n < 8 ? 1 : 2;
+// Palabras corrientes, bien escritas: nunca son el error de otra («plata» no es «plate», «desde» no es «sede»).
+const CORRIENTES = new Set(`desde hasta antes despues luego nunca siempre jamas veces cada otro otra mejor peor tenido tenida hecho hecha bien mal mucho mucha poco poca varios varias plata dinero vale valen valor costo cuesta cuestan precio encima debajo arriba abajo dentro fuera cerca lejos entre durante mientras aunque porque
+ gente persona personas nombre lugar lado manera forma vez dia dias semana mes meses ano anos fecha hora horas hoy ayer manana tarde noche ahora corte cortes anterior siguiente pasado pasada proximo proxima primero primera segundo segunda tercero ultimo ultima mitad doble
+ llega llegan llego llegado llegaron sale salen salio entra entran entro viene vienen vino pone ponen puso queda quedan falta faltan falto sobra sobran abre abren abrio cierra cierran cerro cerraron empieza empiezan empezo termina terminan termino paga pagan pago compra compran compraron vende debe deben hacer haciendo hecho dice dicen dijo pide piden pidio mando mandan mandado manda aprobo aprobado envia envian envio subio bajo bajaron subieron cambio cambiaron cambia
+ nuevo nueva nuevos nuevas viejo vieja grande grandes pequeno chico alto alta altos altas bajos bajas medio media ultimos claro rapido lento listo lista sigue siguen van vamos ninguno alguna alguno cualquier cualquiera quiero quisiera puedo podemos necesito ayuda gracias favor clima perdon digo mejor cuenta cuentan costos salario sueldo telefono`.split(/\s+/).map(raiz));
 // ¿`a` (de la pregunta) quiso decir `b`? Nunca con números ni códigos. Devuelve 0 (igual), 1, 2 o -1.
 export function parecido(a, b) {
   if (a === b) return 0;
+  if (CORRIENTES.has(a)) return -1;
   const la = a.length, lb = b.length;
   if (la - lb > 2 || lb - la > 2) return -1;
   const t = Math.min(tope(la), tope(lb));
@@ -70,6 +78,7 @@ export function parecido(a, b) {
 // --- Números -------------------------------------------------------------------------------------
 const UNI = { cero: 0, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiuno: 21, veintiun: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100, doscientos: 200, trescientos: 300, cuatrocientos: 400, quinientos: 500, seiscientos: 600, setecientos: 700, ochocientos: 800, novecientos: 900 };
 const UNO9 = { un: 1, uno: 1, una: 1, ...Object.fromEntries(Object.entries(UNI).filter(([, v]) => v > 0 && v < 10)) };
+for (const d of [UNI, UNO9]) Object.setPrototypeOf(d, null);
 // «treinta y cinco» → 35, «ciento veinte» → 120. «uno/una» sueltos no se tocan: casi siempre son artículos.
 export function numerosEnPalabras(q) {
   const ps = q.split(' '), out = [];
@@ -162,7 +171,8 @@ const REGLAS = [
   [/\b(?:del? )?(?:el )?(?:mes pasado|pasado mes|mes anterior|anterior mes)\b/, (m, hoy) => mes(sumaMeses(hoy.slice(0, 7), -1))],
   [/\b(?:del? )?(?:el )?(?:proximo mes|mes que viene|mes entrante|siguiente mes|mes proximo|mes siguiente|otro mes)\b/, (m, hoy) => mes(sumaMeses(hoy.slice(0, 7), 1))],
   [/\b(?:de )?(?:este mes|mes actual|en el mes|mes en curso|lo que va del mes)\b/, (m, hoy) => mes(hoy.slice(0, 7))],
-  [/\b(?:para |a )?(?:el )?(?:fin(?:al|ales)? de(?: este)? mes|cierre de mes)\b/, (m, hoy) => ({ desde: hoy, hasta: finMes(hoy.slice(0, 7)), texto: 'lo que queda del mes' })],
+  [/\b(?:(?:para )?antes de(?: que acabe| terminar)? |hasta |para |a |de aqui a )?(?:el )?(?:fin(?:al|ales)? de(?:l)?(?: este)? ano|(?:que )?(?:acab|termin)(?:e|ar) el ano)\b/, (m, hoy) => ({ desde: hoy, hasta: `${hoy.slice(0, 4)}-12-31`, texto: 'lo que queda del año' })],
+  [/\b(?:(?:para )?antes de |hasta |para |a |de aqui a )?(?:el )?(?:fin(?:al|ales)? de(?:l)?(?: este)? mes|cierre de mes)\b/, (m, hoy) => ({ desde: hoy, hasta: finMes(hoy.slice(0, 7)), texto: 'lo que queda del mes' })],
   [/\b(?:del? )?(?:el )?(?:ano pasado|pasado ano|ano anterior)\b/, (m, hoy) => anio(+hoy.slice(0, 4) - 1)],
   [/\b(?:del? )?(?:el )?(?:proximo ano|ano que viene|ano entrante|siguiente ano|otro ano)\b/, (m, hoy) => anio(+hoy.slice(0, 4) + 1)],
   [/\b(?:de )?(?:este ano|ano actual|ano en curso|en el ano|lo que va del ano)\b/, (m, hoy) => anio(+hoy.slice(0, 4))],
@@ -189,7 +199,7 @@ export function leerFecha(q, hoy = hoyIso()) {
 // --- Códigos ----------------------------------------------------------------------------------------
 // Cada uno: [tipo, expresión, m => código escrito como en los datos].
 const CODIGOS = [
-  ['loc', /\b(?:cluster |locacion |clouster )?(case|cuma|embr|wdcs|cmo)[\s\-_]*0*(\d{1,4})(?!\d|-?[a-z]{0,2}-?\d)/, m => `${m[1].toUpperCase()}-${String(+m[2]).padStart(m[1] === 'cmo' ? 2 : 4, '0')}`],
+  ['loc', /\b(?:cluster |locacion |clouster )?(case|cuma(?=nday\b|[\s\-_]*\d)|embr|wdcs|cmo)(?:nday)?[\s\-_]*0*(\d{1,4})(?!\d|-?[a-z]{0,2}-?\d)/, m => `${m[1].toUpperCase()}-${String(+m[2]).padStart(m[1] === 'cmo' ? 2 : 4, '0')}`],
   ['loc', /\b(?:cluster|clouster|locacion)\s+(?:numero |no\.? ?|# ?)?0*(\d{1,4})\b(?![/.-]\d)/, m => `CASE-${String(+m[1]).padStart(4, '0')}`],
   ['loc', /\b(?:pad[\s\-]+)?mito[\s\-]*2\b/, () => 'PAD MITO 2'],
   ['loc', /\bmito[\s\-]*1\b/, () => 'MITO 1'],
@@ -209,7 +219,10 @@ const NUM = '(\\d+(?:[.,]\\d+)*|un|una)', UNID = '(?:\\s*(mil millones|millones|
 const COMPARA = [
   [`\\bentre\\s+(?:los\\s+|las\\s+)?${NUM}\\s+y\\s+(?:los\\s+|las\\s+)?${NUM}${UNID}`, m => ({ op: 'entre', a: m[1], b: m[2], u: m[3] })],
   [`\\b(?:mas|mayor(?:es)?|superior(?:es)?|por encima|arriba)\\s+(?:de|a|que|del)\\s+(?:los |las |el )?${NUM}${UNID}`, m => ({ op: '>', a: m[1], u: m[2] })],
-  [`\\b(?:supera|superan|superen|pasan|exceden|excede)\\s+(?:de\\s+)?(?:los |las |el )?${NUM}${UNID}`, m => ({ op: '>', a: m[1], u: m[2] })],
+  [`\\bno\\s+(?:llega|llegan|llego|llegaron|alcanza|alcanzan|pasa|pasan|supera|superan|superen|suben|sube)\\s+(?:ni\\s+)?(?:de\\s+|del\\s+|a\\s+|al\\s+)?(?:los |las |el )?${NUM}${UNID}`, m => ({ op: /llega|alcanz/.test(m[0]) ? '<' : '<=', a: m[1], u: m[2] })],
+  [`\\b(?:supera|superan|superen|pasa|pasan|pasaron|exceden|excede|sobrepasan?|rebasan?)\\s+(?:de\\s+|del\\s+)?(?:los |las |el )?${NUM}${UNID}`, m => ({ op: '>', a: m[1], u: m[2] })],
+  [`\\b(?:sobre|encima)\\s+(?:el|del|los|las)\\s+${NUM}\\s*(%|por ciento|dias?|millones)`, m => ({ op: '>', a: m[1], u: m[2] })],
+  [`\\bbajo\\s+(?:el|los|las)\\s+${NUM}\\s*(%|por ciento|dias?|millones)`, m => ({ op: '<', a: m[1], u: m[2] })],
   [`\\b(?:menos|menor(?:es)?|inferior(?:es)?|por debajo|debajo)\\s+(?:de|a|que|del)\\s+(?:los |las |el )?${NUM}${UNID}`, m => ({ op: '<', a: m[1], u: m[2] })],
   [`\\b(?:al menos|como minimo|minimo|desde|a partir de)\\s+${NUM}${UNID}`, m => ({ op: '>=', a: m[1], u: m[2] })],
   [`\\b(?:como maximo|maximo|a lo sumo|hasta)\\s+${NUM}${UNID}`, m => ({ op: '<=', a: m[1], u: m[2] })],
@@ -225,14 +238,25 @@ function comparacion(x) {
 // --- Análisis completo ------------------------------------------------------------------------------------
 const NIEGA = /^(?:sin|no|ni|nunca|tampoco|excepto|salvo)$/;
 const CORRIGE = { cuantoas: 'cuantas', cuatas: 'cuantas', cuantso: 'cuantos', cuanots: 'cuantos', cuantsa: 'cuantas', cuentos: 'cuantos', qe: 'que', q: 'que', k: 'que', xq: 'por que', porq: 'por que', pq: 'por que', porque: 'por que', d: 'de', x: 'por', vs: 'contra', versus: 'contra', '#': 'numero', prov: 'proveedor', vendor: 'proveedor', vendors: 'proveedores', eqpos: 'equipos', eqs: 'equipos', diferentes: 'distintos' };
+Object.setPrototypeOf(CORRIGE, null);
 /* leer(pregunta, hoy) → {
      q      texto plano,  crudo   la pregunta como llegó
      toks   [{ t palabra, r raíz, i posición, tipo: 'pal'|'num'|'cod'|'fecha'|'comp', cod, clase (loc, odb, at, tag, taladro, modulo), ref, neg (viene negada), antes (palabra anterior), relleno, vacia, n (número) }]
      fechas [{desde, hasta, texto, iso}]   comps [{op, a, b, unidad}]   codigos [{clase, cod}] } */
-export function leer(pregunta, hoy = hoyIso()) {
-  let q = plano(pregunta).replace(/[¿?¡!"«»“”'´`()[\]{};|]/g, ' ').replace(/(\d)\s*%/g, '$1 %').replace(/[:,]+(?=\s|$)|[.…]+(?=\s|$)/g, ' ').replace(/\$/g, ' ').replace(/\s+/g, ' ').trim();
+// Lo que se dice antes de preguntar («hola», «soy nuevo», «una pregunta», «necesito saber») no es parte de la pregunta.
+const SALUDO = /^[\s¿¡]*(?:(?:hola|buen[oa]s?(?: d[ií]as| tardes| noches)?|disculpe|(?:tengo )?una (?:pregunta|duda|consulta)|(?:es que )?(?:yo )?soy nuev[oa](?: (?:aqu[ií]|por aqu[ií]|en (?:el|la|esto|este|esta)(?: (?:proyecto|equipo|[aá]rea|plataforma|tablero))?))?|estoy (?:empezando|comenzando|aprendiendo)|acabo de (?:entrar|llegar|ingresar)|no (?:s[eé]|entiendo|conozco) (?:mucho |nada )?(?:de |la |el )?(?:esto|plataforma|proyecto)|(?:necesito|quiero|quisiera|me gustar[ií]a) saber|(?:me )?(?:puede|podr[ií]a) (?:decirme|decir)|me ayuda con esto)(?=[\s,.:;¿?¡!])[\s,.:;¿?¡!]*(?:(?:y|pero|as[ií] que)\s+)?)+(?=\S)/i;
+export const sinSaludo = s => String(s ?? '').replace(SALUDO, '');
+export function leer(pregunta, hoy = hoyIso()) {   // `q` es la pregunta limpia; `crudo`, como se escribió
+  let q = plano(sinSaludo(pregunta)).replace(/[¿?¡!"«»“”'´`()[\]{};|]/g, ' ').replace(/(\d)\s*%/g, '$1 %').replace(/[:,]+(?=\s|$)|[.…]+(?=\s|$)/g, ' ').replace(/\$/g, ' ').replace(/\s+/g, ' ').trim();
   q = juntar(numerosEnPalabras(q.split(' ').map(p => CORRIGE[p] || p).join(' '))).replace(/\bmodulos?\s*([345])\s+(y|o|contra)\s+(?:el\s+|del\s+)?([345])\b/g, 'm$1 $2 m$3');
   q = q.replace(/\b(?:aun |todavia )?no (?:se )?(?:ha|han|esta|estan|tienen? )\s*comprad[oa]s?\b/g, 'sin comprar');
+  if (/\b(?:clusters?|clusteres|cloust\w+|locacion(?:es)?|case|cuma)\b/.test(q)) q = q.replace(/\bproblemas\b/g, 'alertas').replace(/\bproblema\b/g, 'alerta');
+  q = q.replace(/\b(?:la )?ficha (?:de |del )(?:la |el )?(?=\S*\d)/g, '').replace(/^(?:(?:quiero|necesito|deseo|puedo|como) )+(?=(?:descargar|exportar|bajar)\b)/, '');
+  q = q.replace(/\b(?:mayor|mejor|peor) (?=(?:porcentaje|proporcion)\b)/g, 'mas ').replace(/\bmenor (?=(?:porcentaje|proporcion)\b)/g, 'menos ');
+  q = q.replace(/\bcumanday\b(?!\s*-?\d)/g, 'cuma');   // Cumanday es el campo de las locaciones CUMA
+  q = q.replace(/\bbajo (?=(?:preservacion|control|custodia|cargo|responsabilidad|mantenimiento|garantia|construccion)\b)/g, 'en ');   // «bajo preservación» no es el riesgo «bajo»
+  q = q.replace(/\b(?:el |un )?(?:informe|reporte|listado|cuadro) (?:de |del |de las |de los )(?=(?:las |los |la |el )?(?:garantia|asistencia|rutina|odb|material|inventario|hallazgo|personal|pozo|equipo|hc1|ac1|dossier|alerta))/g, '');
+  q = q.replace(/\by\s*\/\s*o\b/g, 'y').replace(/\b([a-z]{2,}|[ah]c1)\s*\/\s*(?=(?:[a-z]{2,}|[ah]c1)\b)/g, '$1 y ');   // «NCR/OBS/PNC», «ac1/hc1»
   const fechas = [], comps = [], codigos = [], marca = (k, i) => ` §${k}${i} `;
   let s = ` ${q} `;
   const saca = lista => { for (const [clase, re, f] of lista) for (let m, v = 0; v < 8 && (m = s.match(re)); v++) { codigos.push({ clase, cod: f(m), dicho: m[0].trim() }); s = s.slice(0, m.index) + marca('C', codigos.length - 1) + s.slice(m.index + m[0].length); } };

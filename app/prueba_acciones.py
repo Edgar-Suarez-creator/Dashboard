@@ -2,7 +2,7 @@
 # Complementa a prueba.ps1, que pinta las pantallas pero no ejecuta acciones.
 #   python -m http.server 8791 --bind 127.0.0.1          (en la raíz del repositorio)
 #   python app/prueba_acciones.py                        todos los tableros
-#   python app/prueba_acciones.py garantias,equipo/schedule [carpeta de descargas] [puerto de Edge]
+#   python app/prueba_acciones.py garantias,equipo/schedule [carpeta de descargas] [puerto de Edge] [milisegundos por tablero]
 # Necesita: pip install websockets
 # Schedule: abre siempre con ?sinbase=1, no pulsa nada que edite, pida clave o borre (lista NO), la base queda bloqueada
 # por nombre y toda petición que no sea GET a este servidor o a la biblioteca de Excel se rechaza.
@@ -15,6 +15,7 @@ RUTAS = "inicio,ruta,planeacion/taladro,planeacion/panorama,planeacion/estacione
 rutas = (sys.argv[1] if len(sys.argv) > 1 else RUTAS).split(',')
 DEST = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else tempfile.mkdtemp(prefix='descargas_cse_')
 puerto = int(sys.argv[3]) if len(sys.argv) > 3 else 9333
+TIEMPO = int(sys.argv[4]) if len(sys.argv) > 4 else 15000   # milisegundos por tablero; Schedule necesita unos 60000
 os.makedirs(DEST, exist_ok=True)
 class Nav:
     def __init__(self, ancho=1440, alto=1600, puerto=9333):
@@ -83,8 +84,8 @@ async def main():
             for _ in range(20):
                 if await n.js("!!document.querySelector('#vista [data-a]') && !document.querySelector('#vista .cargando') && !/No se pudieron leer/.test(document.getElementById('vista').innerText)"): break
                 await asyncio.sleep(1)
-            res = json.loads(await n.js(PULSA % (json.dumps(NO), 15000)))
-            if not res['probadas']: await asyncio.sleep(4); res = json.loads(await n.js(PULSA % (json.dumps(NO), 15000)))   # aún estaba cargando
+            res = json.loads(await n.js(PULSA % (json.dumps(NO), TIEMPO)))
+            if not res['probadas']: await asyncio.sleep(4); res = json.loads(await n.js(PULSA % (json.dumps(NO), TIEMPO)))   # aún estaba cargando
             if not res['probadas']: res['mal'].append('no se pudo pulsar ningún botón')
             malos += len(res['mal']); print(f'## {r} · {sum(res["probadas"].values())} pulsaciones · {len(res["mal"])} fallos' + (' · se acabó el tiempo' if res['tiempo'] else ''), *res['mal'], sep='\n   ', flush=True)
         await asyncio.sleep(2)
