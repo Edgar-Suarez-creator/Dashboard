@@ -87,11 +87,11 @@ export async function cargar({ texto: leer, constante, tablero }) {
   items.forEach(r => {
     const k = llave(r.pozo); if (!k) return;
     const o = RY[k] || (RY[k] = { k, pozo: r.pozo, cluster: r.cluster, tal: r.tal, ini: null, fin: null, pf: null });
-    if (r.ek === 'PERF') { if (!o.ini || r.ini < o.ini) o.ini = r.ini; if (!o.pf || r.fin > o.pf) o.pf = r.fin; }
+    if (r.ek === 'PERF') { if (!o.ini || r.ini < o.ini) { o.ini = r.ini; o.id = r.id; } if (!o.pf || r.fin > o.pf) o.pf = r.fin; }
     if (r.ek === 'COMP' && (!o.fin || r.fin > o.fin)) o.fin = r.fin;
   });
   Object.values(RY).forEach(o => { if (!o.ini) delete RY[o.k]; else o.fin = o.fin || o.pf; });
-  rigs.forEach(t => t.pzs.forEach(p => { const k = llave(p.nombre); if (k && !RU[k]) RU[k] = { k, pozo: p.nombre, cluster: p.cluster, tal: t.k, ini: p.ini, fin: p.fin, equipo: p.equipo, st: p.st }; }));
+  rigs.forEach(t => t.pzs.forEach(p => { const k = llave(p.nombre); if (k && !RU[k]) RU[k] = { k, pozo: p.nombre, cluster: p.cluster, tal: t.k, ini: p.ini, fin: p.fin, equipo: p.equipo, st: p.st, cl: p.cl ? p.cl.id : null }; }));
   return {
     corte: D.corte, fuente: D.fuente || '', act: mesAct >= 0 ? fechaCorta(`${mAct[3]}-${String(mesAct + 1).padStart(2, '0')}-${mAct[1].padStart(2, '0')}`) : D.actualizado || fechaCorta(hoy),
     ventana, hoy, items, tal, tals, RY, RU, cmp: {},
@@ -105,8 +105,8 @@ export async function cargar({ texto: leer, constante, tablero }) {
 
 export const cabecera = c => {
   const D = c.D, R = D.ruta, tab = c.e.tab || 'ryc';
-  const ryc = `<span class="eti" data-tip="${h(D.fuente)}">${ico('reloj')}Corte RyC ${h(fechaCorta(D.corte))} · actualizado ${h(D.act)}</span>`;
-  const ruta = `<span class="eti" data-tip="${h(`${R.fuente} · hoja ${R.hoja}`)}">${ico('ruta')}Ruta de construcción ${h(R.version)}</span>`;
+  const ryc = `<span class="eti" data-tip="${h(`Planeación Andina-Oriente · ${D.fuente}`)}">${ico('reloj')}Corte RyC ${h(fechaCorta(D.corte))} · actualizado ${h(D.act)}</span>`;
+  const ruta = `<span class="eti" data-tip="${h(`Construcción · ${R.fuente} · hoja ${R.hoja}`)}">${ico('ruta')}Ruta de construcción ${h(R.version)}</span>`;
   return tab === 'cmp' ? ryc + ruta : tab === 'ruta' ? `${ruta}<span class="eti">${ico('doc')}${h(R.fuente)}</span>` : `${ryc}<span class="eti">${ico('doc')}${h(D.fuente)}</span>`;
 };
 
@@ -321,7 +321,7 @@ function ganttRuta(c, x, q) {
     const de = tipo => x.filter(r => r.t === t && r.tipo === tipo && ve(r)), cls = de('cl'), pzs = de('pz'), els = de('el');
     if (!cls.length && !pzs.length && !els.length) return;
     filas.push({ etiqueta: t.n, sub: `${t.rot ? `${t.rot} · ` : ''}${plural(pzs.length, 'pozo', 'pozos')} · ${plural(cls.length, 'clúster', 'clústeres')}`, clase: 'tl-tal' },
-      { etiqueta: 'Clústeres', sub: 'Contratista', nivel: 1, barras: cls.map(r => barra(r, 'suave', r.nombre)) },
+      { etiqueta: 'Clústeres', sub: 'Contratista', nivel: 1, barras: cls.map(r => barra(r, 'suave', r.mod && !new RegExp(`\\b${r.mod}\\b`, 'i').test(r.nombre) ? `${r.mod} · ${r.nombre}` : r.nombre)) },
       { etiqueta: 'Pozos', sub: 'Equipo: skid o VFD', nivel: 1, barras: pzs.map(r => barra(r, `${ST[r.st][1]}${partes.length && partes.every(p => r._n.includes(p)) ? ' tl-hit' : ''}`, r.nombre.replace(/^(POZO\s+)?(CASE[\s-]*)?/i, '').replace(/-M\d$/i, ''))) },
       { etiqueta: 'CCP, trafo y TBT', sub: 'Equipo eléctrico', nivel: 1, barras: els.map(r => barra(r, ST[r.st][1], r.nombre)) });
   });
@@ -372,6 +372,8 @@ function cruzar(D, tol) {
   return (D.cmp[tol] = out.sort((x, y) => porTal(x.tal, y.tal) || porIni(x, y)));
 }
 const tolDe = c => TOL.some(t => t[0] === String(c.e.tol)) ? +c.e.tol : 2;
+// Lo que abre un pozo de la comparación: su primera perforación en el RyC y su clúster en la ruta de Construcción.
+const abreRyc = o => o.r && o.r.id != null ? abre(o.r.id) : '', abreCon = o => o.c && o.c.cl != null ? abre(o.c.cl, 'rcl') : '';
 const delta = (v, tol) => v == null ? '—' : `<span class="ins${Math.abs(v) > tol ? ' e-INDETERMINADA' : ''}">${signo(v)} d</span>`;
 
 // Por clúster del RyC; los pozos que solo tiene Construcción se suman al clúster que comparte su nombre o forman fila aparte.
@@ -402,8 +404,8 @@ function ganttCmp(c, x, ALL) {
     filas.push({ etiqueta: n, sub: plural(P.length, 'pozo', 'pozos'), clase: 'tl-tal' },
       { etiqueta: 'Clústeres', sub: 'RyC', nivel: 1, barras: junta(P.filter(o => o.r), o => ({ k: o.r.cluster, ini: o.r.ini, fin: o.r.fin })).map(g => clu(g, 'RyC', 'gris')) },
       { etiqueta: 'Clústeres', sub: 'Construcción', nivel: 1, barras: junta(P.filter(o => o.c), o => ({ k: cortoClu(o.c.cluster), ini: o.c.ini, fin: o.c.fin })).map(g => clu(g, 'Construcción', 'suave')) },
-      { etiqueta: 'Pozos', sub: 'RyC', nivel: 1, barras: P.filter(o => o.r).map(o => ({ ini: o.r.ini, fin: o.r.fin, tipo: 'gris', texto: o.k.replace(/^CASE-/, ''), tip: tipPozo(o) })) },
-      { etiqueta: 'Pozos', sub: 'Construcción', nivel: 1, barras: P.filter(o => o.c).map(o => ({ ini: o.c.ini, fin: o.c.fin, tipo: CS[o.est][1], texto: o.k.replace(/^CASE-/, ''), tip: tipPozo(o) })) });
+      { etiqueta: 'Pozos', sub: 'RyC', nivel: 1, barras: P.filter(o => o.r).map(o => ({ ini: o.r.ini, fin: o.r.fin, tipo: 'gris', texto: o.k.replace(/^CASE-/, ''), tip: tipPozo(o), attr: abreRyc(o) })) },
+      { etiqueta: 'Pozos', sub: 'Construcción', nivel: 1, barras: P.filter(o => o.c).map(o => ({ ini: o.c.ini, fin: o.c.fin, tipo: CS[o.est][1], texto: o.k.replace(/^CASE-/, ''), tip: tipPozo(o), attr: abreCon(o) })) });
   });
   if (!filas.length) return nada('Sin pozos con este filtro');
   const X = f2 => diasEntre(desde, f2) * px, total = (diasEntre(desde, hasta) + 1) * px, fuera = `${X(W0) > 0 ? `<span class="tl-fuera" style="left:0;width:${X(W0)}px"></span>` : ''}${X(W1) + px < total ? `<span class="tl-fuera" style="left:${X(W1) + px}px;width:${total - X(W1) - px}px"></span>` : ''}`;
@@ -415,10 +417,10 @@ function vCmp(c) {
   const d = { id: TP, cosa: 'pozos', titulo: 'Diferencias por pozo', icono: 'lista', filas: ALL, por: 25, sinBarra: true,
     cols: [
       { k: 'tal', t: 'Taladro', val: o => ordenTal(o.tal) * 1e3 + tals.indexOf(o.tal), html: o => h(nomTal(D, o.tal)) },
-      { k: 'k', t: 'Pozo', val: o => o.k, html: o => `<b>${h(o.k)}</b>` },
+      { k: 'k', t: 'Pozo', val: o => o.k, html: o => abreRyc(o) || abreCon(o) ? `<button class="enl-f" ${abreRyc(o) || abreCon(o)}>${h(o.k)}</button>` : `<b>${h(o.k)}</b>` },
       { k: 'cl', t: 'Clúster', val: o => o.cl, html: o => h(o.cl) },
       { k: 'ryc', t: 'RyC', val: o => o.r && o.r.ini, html: o => o.r ? h(rango(o.r.ini, o.r.fin)) : '—' },
-      { k: 'con', t: 'Construcción', val: o => o.c && o.c.ini, html: o => o.c ? h(rango(o.c.ini, o.c.fin)) : '—' },
+      { k: 'con', t: 'Construcción', val: o => o.c && o.c.ini, html: o => !o.c ? '—' : abreCon(o) ? `<button class="enl-f tl-fino" ${abreCon(o)}>${h(rango(o.c.ini, o.c.fin))}</button>` : h(rango(o.c.ini, o.c.fin)) },
       { k: 'di', t: 'Δ inicio', n: 1, val: o => o.di, html: o => delta(o.di, tol) },
       { k: 'df', t: 'Δ fin', n: 1, val: o => o.df, html: o => delta(o.df, tol) },
       { k: 'est', t: 'Resultado', val: o => Object.keys(CS).indexOf(o.est), html: res },

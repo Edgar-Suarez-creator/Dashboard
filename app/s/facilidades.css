@@ -15,24 +15,25 @@
 :is(.s-dossieres, .s-facilidades) .dz-g.falta .dz-p i { background: var(--acc); }
 
 /* Matriz por módulo: grupos de columnas, cifra con su porcentaje debajo y fila de total. */
-:is(.s-dossieres, .s-facilidades) .dz-mx td { padding: 6px 8px; line-height: 1.3; }
+:is(.s-dossieres, .s-facilidades) .dz-mx td { min-width: 40px; padding: 6px 4px; line-height: 1.3; }
+:is(.s-dossieres, .s-facilidades) .dz-mx th { padding: 6px 3px; }
 :is(.s-dossieres, .s-facilidades) .dz-mx small { display: block; font-weight: 500; color: var(--ink3); white-space: nowrap; }
 :is(.s-dossieres, .s-facilidades) .dz-mx td.osc small { color: inherit; opacity: .72; }
 :is(.s-dossieres, .s-facilidades) .dz-mx th b { color: var(--ink); font-weight: 600; }
 :is(.s-dossieres, .s-facilidades) .dz-mx tr.g th { text-align: center; padding-bottom: 4px; box-shadow: inset 0 -1px 0 var(--line2); }
 :is(.s-dossieres, .s-facilidades) .dz-mx tr.g th:first-child { box-shadow: none; }
-:is(.s-dossieres, .s-facilidades) .dz-mx thead .mu { justify-content: center; }
+:is(.s-dossieres, .s-facilidades) .dz-mx thead .mu { justify-content: center; gap: 4px; }
 :is(.s-dossieres, .s-facilidades) .dz-mx tfoot td, :is(.s-dossieres, .s-facilidades) .dz-mx tfoot th { border-top: 1px solid var(--line2); border-radius: 0; }
 
 /* Barras: filas más juntas cuando son muchas, rótulos de dos líneas y una tercera parte del total en gris claro. */
 :is(.s-dossieres, .s-facilidades) .dz-densa .gb-f { min-height: 30px; }
-:is(.s-dossieres, .s-facilidades) .dz-larga .gb-e { max-width: 230px; }
 :is(.s-dossieres, .s-facilidades) .dz-rot { display: grid; min-width: 0; }
 :is(.s-dossieres, .s-facilidades) .dz-rot b, :is(.s-dossieres, .s-facilidades) .dz-rot small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(.s-dossieres, .s-facilidades) .gb-t i.resto { background: var(--track); box-shadow: inset 0 0 0 1px var(--line2); }
 
 /* Comparativa: cinco cifras en una fila y los movimientos de cada una en columnas. */
 :is(.s-dossieres, .s-facilidades) .dz-cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+:is(.s-dossieres, .s-facilidades) .gmc i.gris { background: var(--g3); }
 :is(.s-dossieres, .s-facilidades) .dz-mov { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
 :is(.s-dossieres, .s-facilidades) .dz-mov section { min-width: 0; }
 :is(.s-dossieres, .s-facilidades) .dz-mov h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line2); font-size: var(--f1); font-weight: 600; color: var(--ink2); }

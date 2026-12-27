@@ -27,6 +27,8 @@ const ETAPAS = [
 const EST = { ok: 'Listo', warn: 'En curso', bad: 'Bloquea', info: 'Informativo', na: 'Sin datos' };
 const RANGO = { bad: 1, warn: 2, info: 3, ok: 4 };
 const CATS = ['Construcción', 'Preparación', 'Compras', 'Preservación', 'Certificación', 'HC1 / Dossier', 'Dossier', 'Garantías', 'QA'];
+// Etapa cuyo detalle abre cada categoría de alerta.
+const CAT_ETAPA = { 'Construcción': 'cons', 'Preparación': 'prog', Compras: 'trk', 'Preservación': 'pre', 'Certificación': 'ac1', 'HC1 / Dossier': 'hc1', Dossier: 'dos', 'Garantías': 'gar', QA: 'qa' };
 const FUENTES = [['tracking', 'Tracking', 'trk'], ['inventarios', 'Inventarios', 'inv'], ['preservacion', 'Preservación', 'pre'], ['dossier', 'Dossieres', 'dos'], ['facilidades', 'Dossieres Facilidades', 'Control_Dossiers_AC1-HC1/Facilidades/Ejecutable/Dashboard_Control_Dossiers_Facilidades.html'],
   ['garantias', 'Garantías', 'gar'], ['qa', 'QA', 'qa'], ['taladro', 'RyC taladro', 'prog'], ['estaciones', 'Estaciones', 'cons']];
 const MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -111,7 +113,7 @@ const estado = (st, t) => `<span class="rt-c ${st}">${h(t)}</span>`;
 const barra = (n, cls) => `<span class="bala"><i class="${cls}" style="width:${Math.max(0, Math.min(100, n || 0))}%"></i></span>`;
 const prep = n => n == null ? '—' : `<span class="rt-pp">${barra(n, n >= 80 ? '' : n >= 50 ? 'pend' : 'tarde')}<b>${num(n)} %</b></span>`;
 const LEY_PREP = `${mu('on', '80 % o más')}${mu('pend', '50 a 79 %')}${mu('acento', 'Menos de 50 %')}`;
-const alertasDe = r => `<ul class="rt-als">${r.al.map(a => `<li>${mu(a[0] === 'bad' ? 'acento' : 'pend', a[1])}<span>${h(a[2])}</span></li>`).join('')}</ul>`;
+const alertasDe = r => `<ul class="rt-als">${r.al.map(a => `<li ${abre(r.i, CAT_ETAPA[a[1]] || '')} ${boton}>${mu(a[0] === 'bad' ? 'acento' : 'pend', a[1])}<span>${h(a[2])}</span></li>`).join('')}</ul>`;
 const celda = (r, s) => { const st = r.S[s.k].st, t = r.tx[s.k]; return st === 'na' || !EST[st] ? '<span class="rt-c na">—</span>' : `<button class="rt-c ${st}" ${abre(r.i, s.k)} data-tip="${h(`${s.t} · ${EST[st]} · ${t.l}`)}">${h(t.c)}</button>`; };
 function fechaClave(r) {
   const cs = r.S.cons, p = r.S.prog, l = [];
@@ -194,7 +196,7 @@ function etapas(c, F, f, x) {
       <p class="rt-et-v">${num(nb + nw)}<small>en ${plural(con, 'locación', 'locaciones')}</small></p>
       <div class="rt-et-p">${nb + nw ? partida([{ valor: nb, clase: 'acento', tip: `Bloquean el arranque: ${num(nb)}` }, { valor: nw, clase: 'pend', tip: `Atención: ${num(nw)}` }]) : '<small>Sin alertas con este filtro</small>'}</div>
     </div>
-    <p class="rt-ley">${mu('on', 'Listo')}${mu('pend', 'En curso o pendiente')}${mu('acento', 'Bloquea el arranque o falta')}${mu('gris', 'Informativo')}<span class="eti">Etapas: totales de las ${num(D.locs.length)} locaciones</span></p>
+    <p class="rt-ley">${mu('on', 'Listo')}${mu('pend', 'En curso o pendiente')}${mu('acento', 'Bloquea el arranque o falta')}${mu('gris', 'Informativo')}<span class="mu">— Sin datos</span><span class="eti">Etapas: totales de las ${num(D.locs.length)} locaciones</span></p>
   </div>`;
 }
 
@@ -244,6 +246,8 @@ function programacion(c, x) {
 const lista = pares => `<dl class="rt-rg">${pares.map(([dt, dd]) => `<div><dt>${dt}</dt><dd>${dd}</dd></div>`).join('')}</dl>`;
 function reglas(c) {
   const D = c.D, origen = x => (etapaDe(x) || {}).href || x;
+  const prox = D.rutaT.filter(r => r.S.prog.dias <= 90 && !(r.S.prog.fin && r.S.prog.fin < D.hoy));
+  const reunion = prox.length ? `<span class="fichas">${prox.map(r => `<button class="rt-c ${r.nb ? 'bad' : r.nw ? 'warn' : 'ok'}" ${abre(r.i)} data-tip="${h(`${r.loc} · ${r.tx.prog.l} · ${plural(r.nb, 'alerta bloquea', 'alertas bloquean')} · ${num(r.nw)} de atención`)}">${h(r.loc)} · ${h(r.tx.prog.c.toLowerCase())}</button>`).join('')}</span>` : '';
   return `
     ${tarjeta({ ancho: 'c7', titulo: 'Cuándo una etapa bloquea el arranque', icono: 'alerta', extra: `${mu('on', 'Listo')}${mu('pend', 'En curso')}${mu('acento', 'Bloquea')}${mu('gris', 'Informativo')}`,
       cuerpo: lista([['Compra', 'Un equipo llega después del taladro o tiene la ETA vencida'], ['Construcción', 'El taladro llega antes de que el aliado entregue la locación; en curso mientras no esté al 100 %'], ['Preservación', 'Hay rutinas vencidas'],
@@ -254,7 +258,7 @@ function reglas(c) {
     ${tarjeta({ ancho: 'c4', titulo: 'Fuentes', icono: 'doc', extra: `<span class="eti">Actualizado ${h(fechaCorta(D.hoy))}</span>`,
       cuerpo: lista(FUENTES.map(([k, n, o]) => [porHref(origen(o)) ? `<button class="enl-f" data-a="abrir" data-href="${h(origen(o))}">${h(n)}</button>` : h(n), h(fechaFuente(D.meta.fuentes[k]))])) })}
     ${tarjeta({ ancho: 'c4', titulo: 'Rutina semanal', icono: 'calendario',
-      cuerpo: lista([['Lunes', 'Actualizar las fuentes (tracking, inventario, preservación, RyC, dossieres, garantías y QA) y regenerar'], ['Reunión', 'Revisar las alertas cruzadas de los clústeres que el taladro toca en 90 días o menos'], ['Cada alerta', 'Con responsable y fecha en el registro de acciones']]) })}
+      cuerpo: lista([['Lunes', 'Actualizar las fuentes (tracking, inventario, preservación, RyC, dossieres, garantías y QA) y regenerar'], ['Reunión', `Revisar las alertas cruzadas de los clústeres que el taladro toca en 90 días o menos${reunion}`], ['Cada alerta', 'Con responsable y fecha en el registro de acciones']]) })}
     ${tarjeta({ ancho: 'c4', titulo: 'Por integrar', icono: 'mas',
       cuerpo: lista([['IDA', 'RBI / RCM: falta su listado por locación o TAG'], ['Estaciones', 'El reporte consolidado está atrasado; se integra al ponerse al día'], ['TAG único', 'Entre tracking, preservación y garantías, para trazar equipo por equipo']]) })}`;
 }

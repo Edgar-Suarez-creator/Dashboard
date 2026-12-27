@@ -1,0 +1,44 @@
+/* Panorama 3 meses: lo que solo usa este tablero. Todo va bajo .s-panorama o dentro de la ficha. */
+.s-panorama .hero.sel { box-shadow: var(--sh), 0 0 0 2px var(--acc); }
+.s-panorama .trio .eti { white-space: normal; }
+.s-panorama .trio > div[data-a]:hover .dato { text-decoration: underline; text-underline-offset: 4px; }
+.s-panorama .tabla .bl.mal { color: var(--acc-t); }
+.s-panorama .mu i.rombo { width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); }
+
+/* Tabla de clústeres: un contador por detalle; el que no pide nada queda en gris */
+.s-panorama #t-pan .tabla th, .s-panorama #t-pan .tabla td { padding-inline: 7px; }
+.s-panorama #t-pan .tabla tr > :first-child { padding-left: 0; }
+.s-panorama #t-pan button.ins { height: 26px; }
+.s-panorama .pan-ok { height: 26px; padding: 0 9px; font-size: var(--f1); font-weight: 600; color: var(--ink3); }
+.s-panorama .pan-ok:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Próximas semanas: barras más altas, con el nombre del clúster dentro, y cabecera de semanas */
+.s-panorama .gg-f { min-height: 42px; }
+.s-panorama .gg-t i { height: 24px; margin-top: -12px; border-radius: 8px; }
+.s-panorama .gg-t i b { font-size: var(--f1); }
+.s-panorama .gg-t i.pend b { margin-left: 4px; padding: 1px 6px; border-radius: 5px; background: var(--card); }
+.s-panorama .gg-t s[data-a]:hover { box-shadow: 0 0 0 2px var(--acc); }
+.s-panorama .gg-f.sem { min-height: 26px; border-top: 0; }
+.s-panorama .gg-f.sem .gg-t { min-height: 26px; }
+.s-panorama .gg-f.sem .gg-e b { font-weight: 500; color: var(--ink3); }
+.s-panorama .gg-t i.sem { top: 0; height: 100%; margin-top: 0; border-radius: 0; background: none; border-left: 1px solid var(--line2); }
+.s-panorama .gg-t i.sem b { padding: 0 6px; font-weight: 500; color: var(--ink3); }
+.s-panorama .gg-l u.sem { width: 1px; margin-left: 0; background: var(--line); pointer-events: none; }
+
+/* Ventana del clúster */
+#dlg .pan-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#dlg .pan-nav + .pan-nav { margin-top: -12px; }
+#dlg .pan-nav .eti { min-width: 52px; }
+#dlg .pan-nav .chip { height: 28px; padding: 0 11px; }
+#dlg .pan-nav .chip i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+#dlg .pan-mot { padding-left: 18px; list-style: disc; columns: 2; column-gap: 32px; font-size: var(--f1); line-height: 1.7; color: var(--ink2); }
+#dlg .pan-sub { margin: 16px 0 8px; font-weight: 600; }
+#dlg .pan-t td.larga { white-space: normal; min-width: 300px; font-size: var(--f1); line-height: 1.5; color: var(--ink2); }
+#dlg .pan-t .fichas { gap: 4px; margin-top: 3px; }
+#dlg .pan-t .bl.mal { color: var(--acc-t); }
+#dlg .fd-g > .fichas { margin-bottom: 12px; }
+#dlg .fd-g h3 .ins { font-weight: 500; }
+#dlg .pan-reg { display: grid; gap: 12px; margin: 0; }
+#dlg .pan-reg > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: start; }
+#dlg .pan-reg dd { margin: 0; font-size: var(--f1); line-height: 1.55; color: var(--ink2); }
+@media (max-width: 640px) { #dlg .pan-mot { columns: 1; } #dlg .pan-reg > div { grid-template-columns: minmax(0, 1fr); gap: 6px; } }

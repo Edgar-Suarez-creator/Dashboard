@@ -45,7 +45,7 @@ const MESV = {
 const BINS = [['0 a 30 días', 0, 30], ['31 a 90 días', 31, 90], ['91 a 180 días', 91, 180], ['181 a 365 días', 181, 365], ['Más de un año', 366, Infinity]];
 const EMB = [['HC1 arrancados', hcArr], ['HC1 entregados', hcEnt], ['Enviados a CIT', r => esF(r.fecha_envio_cit) || dosEnv(r) || dosAp(r) || dosDev(r)], ['Aprobados CIT', dosAp]];
 const RESP_E = [['Aprobado', dosAp], ['Enviado', dosEnv], ['Devuelto', dosDev], ['Pendiente', dosPen]];
-const MOD_E = [['Cerrado', acCer], ['Pendiente arrancado', r => !acCer(r) && acArr(r)], ['Pendiente no arrancado', r => !acCer(r) && r.estado_arranque === 'NO ARRANCADO'], ['AC1 no existe', r => r.estado_arranque === 'AC1 NO EXISTE']];
+const MOD_E = [['Cerrado', acCer, 'Cerrado'], ['Pend. arrancado', r => !acCer(r) && acArr(r), 'Pendiente arrancado'], ['Pend. no arrancado', r => !acCer(r) && r.estado_arranque === 'NO ARRANCADO', 'Pendiente no arrancado'], ['AC1 no existe', r => r.estado_arranque === 'AC1 NO EXISTE', 'AC1 no existe']];
 const DISC = { ELEC: 'Eléctrica', INST: 'Instrumentación', CIVIL: 'Civil', 'MECH-EST': 'Tubería', MECH: 'Mecánica' };
 const mesMas = (ym, n) => { const t = +ym.slice(0, 4) * 12 + +ym.slice(5, 7) - 1 + n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; };
 const mesesDe = (a, b) => { const out = []; for (let m = a; m <= b; m = mesMas(m, 1)) out.push(m); return out; };
@@ -274,8 +274,8 @@ export function crear(cfg) {
   { g: 'Totales', t: 'Total', fijo: true, celda: rs => ({ valor: rs.length }) },
   { g: 'Totales', t: PCT[V.tab][0], fijo: true, celda: rs => { const a = rs.filter(PCT[V.tab][1]).length; return { valor: a, html: porc(a, rs.length), sub: `${num(a)} de ${num(rs.length)}` }; } }];
   // Columnas de la matriz de sumas: un clic abre los HC1 de esa celda.
-  const colsSuma = V => CAMPOS[V.tab].map(([k, t, g, nombre]) => ({ g, t, fijo: g === 'Totales', celda: (rs, mod) => { const v = suma(rs, r => r[k]), n = rs.filter(r => r[k] > 0).length;
-    return { valor: v, sub: v ? `en ${num(n)} HC1` : '', tip: `${nombre}${mod ? ` · ${mod}` : ''}: ${num(v)} en ${num(n)} HC1`, attr: v ? abre(`sum|0|${V.tab}|${k}|${mod}`, 'l') : '' }; } }));
+  const colsSuma = V => CAMPOS[V.tab].map(([k, t, g, nombre]) => ({ g, t: t.replace('Instrumentación', 'Instrum.'), fijo: g === 'Totales', celda: (rs, mod) => { const v = suma(rs, r => r[k]), n = rs.filter(r => r[k] > 0).length;
+    return { valor: v, sub: v ? `${num(n)} HC1` : '', tip: `${nombre}${mod ? ` · ${mod}` : ''}: ${num(v)} en ${num(n)} HC1`, attr: v ? abre(`sum|0|${V.tab}|${k}|${mod}`, 'l') : '' }; } }));
   // Anillos por módulo: no aplican el filtro de módulo, para ver el elegido al lado de los demás.
   function avance(V, ok, cosa) {
     const rows = V.F('mod');
@@ -322,19 +322,19 @@ export function crear(cfg) {
       ${tarjeta({ ancho: 'c7', titulo: 'Estatus de AC1', icono: 'tabla', cuerpo: porModulo(V.F('k'), colsEstatus(V), 'AC1') })}
       ${tarjeta({ ancho: 'c5', titulo: 'Avance por módulo', icono: 'resumen', extra: '<span class="eti">AC1 cerrados</span>', cuerpo: avance(V, acCer, 'AC1 cerrados') })}
       ${tarjetaCurva(V, 'Curva S')}
+      ${tarjeta({ ancho: 'c5', titulo: 'Etapas con AC1 pendientes', icono: 'lista', extra: `<span class="eti">las 12 con más</span>${ley(['acento', 'Arrancados'], ['gris', 'No arrancados'])}`,
+        cuerpo: apiladas(porGrupo(ab, r => r.eta, [acArr, si]).slice(0, 12), ['acento', 'gris'], ['arrancados', 'no arrancados'], { clic: g => etaLista(V, g), vacio: 'Sin AC1 pendientes' }) })}
       ${tarjetaMes(V, 'Programados y cerrados en SC por mes')}
+      ${tarjeta({ ancho: 'c5', titulo: 'Pendientes y su fecha programada', icono: 'calendario', extra: `<span class="eti">los 14 más atrasados</span>${ley(['acento', 'Atrasado'], ['pend', 'Vence en 30 días'], ['gris', 'Más adelante'])}`,
+        cuerpo: lentos.length ? `<div class="dz-densa">${barras(lentos.map(r => ({ pre: `<span class="dz-rot"><b>${h(r.etapa || '—')}</b><small>${h(r.subsistema || r.id_certificado || '')}</small></span>`, valor: Math.abs(r.falta), cero: true,
+          tipo: r.falta < 0 ? 'acento' : r.falta <= 30 ? 'suave' : 'gris', html: `<b>${num(Math.abs(r.falta))} d</b><small>${r.falta < 0 ? 'de atraso' : 'faltan'}</small>`, tip: `${r.subsistema || r.id_certificado} · programado ${fechaCorta(r.fecha_programada)} · ${r.falta < 0 ? `${num(-r.falta)} días de atraso` : `faltan ${num(r.falta)} días`}`, attr: abre(r.i, 'ac1') })))}</div>`
+          : nada('Sin AC1 pendientes con fecha programada') })}
       ${tarjeta({ ancho: 'c4', titulo: 'AC1 por subproyecto', icono: 'ruta', extra: ley(['on', 'Cerrados'], ['acento', 'Abiertos arrancados'], ['gris', 'Abiertos no arrancados']),
         cuerpo: apiladas(porGrupo(V.F('sub'), r => r.subpry, [acCer, acArr, si], subLab), ['', 'acento', 'gris'], ['cerrados', 'abiertos arrancados', 'abiertos no arrancados'], { sel: f.sub, clic: g => filtra(t, 'sub', g.k),
           valor: g => `<b>${num(total(g))}</b><small>${porc(g.vals[0], total(g))}</small>` }) })}
       ${tarjeta({ ancho: 'c4', titulo: 'Vencimiento AC1', icono: 'reloj', cuerpo: ve.length ? dona(ve.map(g => ({ etiqueta: frase(g.k), valor: total(g), texto: num(total(g)), c: color(g.k), tip: `${frase(g.k)}: ${num(total(g))} AC1`, attr: abre(`ven|0|${g.k}`, 'l') })), { centro: num(x.length), sub: 'AC1' }) : nada() })}
       ${tarjeta({ ancho: 'c4', titulo: 'Estado por módulo', icono: 'tabla', cuerpo: mods.length ? matriz(MOD_E.map(e => e[0]), mods, (e, m) => { const j = MOD_E.findIndex(o => o[0] === e), n = x.filter(r => r.mod === m && MOD_E[j][1](r)).length;
-        return { valor: n, tip: `${m} · ${e}: ${num(n)} AC1`, attr: abre(`mxa|0|${j}|${m}`, 'l') }; }) : nada() })}
-      ${tarjeta({ ancho: 'c5', titulo: 'Etapas con AC1 pendientes', icono: 'lista', extra: `<span class="eti">las 12 con más</span>${ley(['acento', 'Arrancados'], ['gris', 'No arrancados'])}`,
-        cuerpo: apiladas(porGrupo(ab, r => r.eta, [acArr, si]).slice(0, 12), ['acento', 'gris'], ['arrancados', 'no arrancados'], { clic: g => etaLista(V, g), vacio: 'Sin AC1 pendientes' }) })}
-      ${tarjeta({ ancho: 'c7', titulo: 'AC1 pendientes frente a su fecha programada', icono: 'calendario', extra: `<span class="eti">los 14 más atrasados</span>${ley(['acento', 'Atrasado'], ['pend', 'Vence en 30 días'], ['gris', 'Más adelante'])}`,
-        cuerpo: lentos.length ? `<div class="dz-densa dz-larga">${barras(lentos.map(r => ({ pre: `<span class="dz-rot"><b>${h(r.etapa || '—')}</b><small>${h(r.subsistema || r.id_certificado || '')}</small></span>`, valor: Math.abs(r.falta), cero: true,
-          tipo: r.falta < 0 ? 'acento' : r.falta <= 30 ? 'suave' : 'gris', html: `<b>${r.falta < 0 ? `${num(-r.falta)} d de atraso` : `en ${num(r.falta)} d`}</b>`, tip: `${r.subsistema || r.id_certificado} · programado ${fechaCorta(r.fecha_programada)} · ${r.falta < 0 ? `${num(-r.falta)} días de atraso` : `faltan ${num(r.falta)} días`}`, attr: abre(r.i, 'ac1') })))}</div>`
-          : nada('Sin AC1 pendientes con fecha programada') })}
+        return { valor: n, tip: `${m} · ${MOD_E[j][2]}: ${num(n)} AC1`, attr: abre(`mxa|0|${j}|${m}`, 'l') }; }, { total: false }) : nada() })}
       ${tarjetaTabla(V.c.v, { ...V.d, cabecera: `<span class="eti">${plural(cer, 'cerrado', 'cerrados')} · ${plural(x.length - cer, 'abierto', 'abiertos')}</span>` })}`;
   }
 
@@ -350,12 +350,12 @@ export function crear(cfg) {
       ${tarjeta({ ancho: 'c6', titulo: 'Arrancados sin dossier enviado', icono: 'reloj', extra: `<span class="eti">días desde el arranque</span>${ley(['gris', 'Hasta 180'], ['acento', 'Más de 180'])}`, cuerpo: sin.length ? barras(BINS.map(([e, a, b], i) => { const k = sin.filter(r => r.dsin >= a && r.dsin <= b).length;
         return { etiqueta: e, valor: k, cero: true, tipo: a > 180 ? 'acento' : 'gris', html: `<b>${num(k)}</b><small>${porc(k, sin.length)}</small>`, tip: `${e} desde el arranque: ${num(k)} de ${num(sin.length)} dossieres sin enviar`, attr: k ? abre(`ant|0|${i}`, 'l') : '' }; })) : nada('Ningún HC1 arrancado sin dossier enviado') })}
       ${tarjetaCurva(V, 'Enviados y aprobados, acumulado')}
-      ${tarjetaMes(V, 'Enviados y aprobados por mes')}
-      ${tarjeta({ ancho: 'c7', titulo: 'Responsables y estatus', icono: 'usuario', extra: '<span class="eti">los 12 con más HC1</span>', cuerpo: resp.length ? matriz(resp, RESP_E.map(e => e[0]), (p, e) => { const j = RESP_E.findIndex(o => o[0] === e), k = x.filter(r => r.resp === p && RESP_E[j][1](r)).length;
-        return { valor: k, tip: `${p} · ${e}: ${num(k)} dossieres`, attr: abre(`resp|0|${j}|${p}`, 'l') }; }) : nada() })}
       ${tarjeta({ ancho: 'c5', titulo: 'Estatus por módulo', icono: 'barras', extra: ley(['on', 'Aprobado'], ['pend', 'Enviado'], ['acento', 'Devuelto'], ['gris', 'Pendiente']),
         cuerpo: apiladas(porGrupo(fm, r => r.mod, [dosAp, dosEnv, dosDev, si]).sort((a, b) => natural(a.k, b.k)), ['', 'suave', 'acento', 'gris'], ['aprobados', 'enviados', 'devueltos', 'pendientes'], { cien: true, sel: f.mod, clic: g => filtra(t, 'mod', g.k),
           valor: g => `<b>${num(total(g))}</b><small>${porc(g.vals[0], total(g))} aprobado</small>` }) })}
+      ${tarjeta({ ancho: 'c7', titulo: 'Responsables y estatus', icono: 'usuario', extra: '<span class="eti">los 12 con más HC1</span>', cuerpo: resp.length ? matriz(resp, RESP_E.map(e => e[0]), (p, e) => { const j = RESP_E.findIndex(o => o[0] === e), k = x.filter(r => r.resp === p && RESP_E[j][1](r)).length;
+        return { valor: k, tip: `${p} · ${e}: ${num(k)} dossieres`, attr: abre(`resp|0|${j}|${p}`, 'l') }; }) : nada() })}
+      ${tarjetaMes(V, 'Enviados y aprobados por mes', 'c5')}
       ${tarjetaTabla(V.c.v, { ...V.d, cabecera: `<span class="eti">${plural(x.filter(dosAp).length, 'aprobado', 'aprobados')} · ${plural(x.filter(dosDev).length, 'devuelto', 'devueltos')} · ${num(x.filter(dosPen).length)} sin enviar</span>` })}`;
   }
 
@@ -367,7 +367,7 @@ export function crear(cfg) {
     if (pen) {   // por responsable de cierre, de la lista de pendientes de cada HC1
       const m = new Map();
       x.forEach(r => r.pl.forEach(p => { const k = p[4] || '(sin responsable)', g = m.get(k) || m.set(k, { k, etiqueta: k, vals: [0, 0] }).get(k); g.vals[p[1] === 'A' ? 0 : 1]++; }));
-      lado = tarjeta({ ancho: 'c5', titulo: 'Pendientes por responsable de cierre', icono: 'usuario', extra: `<span class="eti">los 10 con más</span>${ley(['acento', 'Tipo A'], ['gris', 'Tipo B'])}`,
+      lado = tarjeta({ ancho: 'c4', titulo: 'Por responsable de cierre', icono: 'usuario', extra: `<span class="eti">los 10 con más</span>${ley(['acento', 'Tipo A'], ['gris', 'Tipo B'])}`,
         cuerpo: apiladas([...m.values()].sort((a, b) => total(b) - total(a) || natural(a.k, b.k)).slice(0, 10), ['acento', 'gris'], ['tipo A', 'tipo B'], { clic: g => abre(`presp|0|${g.k}`, 'l'), vacio: 'Sin pendientes abiertos con este filtro' }) });
     } else {   // por etapa y disciplina
       const m = new Map();
@@ -376,7 +376,7 @@ export function crear(cfg) {
         cuerpo: apiladas([...m.values()].filter(total).sort((a, b) => total(b) - total(a) || natural(a.k, b.k)).slice(0, 10), ['', 'gris', 'resto'], ['eléctrica', 'instrumentación', 'tubería'], { clic: g => abre(`ceta|0|${g.k}`, 'l'), vacio: 'Sin certificados pendientes con este filtro' }) });
     }
     return `
-      ${tarjeta({ ancho: pen ? 'c7' : 'c6', titulo: pen ? 'Pendientes abiertos por módulo' : 'Certificados pendientes por módulo', icono: 'tabla', cuerpo: porModulo(x, colsSuma(V), 'HC1') })}
+      ${tarjeta({ ancho: pen ? 'c8' : 'c6', titulo: pen ? 'Pendientes abiertos por módulo' : 'Certificados pendientes por módulo', icono: 'tabla', cuerpo: porModulo(x, colsSuma(V), 'HC1') })}
       ${lado}
       ${tarjetaTabla(V.c.v, { ...V.d, cabecera: `<span class="fichas">${chips}</span><span class="eti">${plural(x.length, 'sistema', 'sistemas')} · ${num(suma(x, r => r[tot]))} ${pen ? 'pendientes' : 'certificados'}</span>` })}`;
   }
@@ -398,12 +398,12 @@ export function crear(cfg) {
     return `<section class="card barra-f" aria-label="Filtros"><div class="filtros">
         <select class="loc${m ? ' on' : ''}" data-k="cmod" aria-label="Módulo"><option value="">Módulo</option>${mods.map(x => `<option value="${h(x)}"${x === m ? ' selected' : ''}>${h(modLargo(x))}</option>`).join('')}</select>
         ${selector('win', String(w), [['7', '7 días'], ['14', '14 días'], ['30', '30 días']])}
-        <span class="eti">${ico('calendario')}Actual: ${h(fechaCorta(masDias(mid, 1)))} a ${h(fechaCorta(hoy))} · anterior: ${h(fechaCorta(masDias(ini, 1)))} a ${h(fechaCorta(mid))}</span></div></section>
+        <span class="eti">${ico('calendario')}Actual: ${h(fechaCorta(masDias(mid, 1)))} a ${h(fechaCorta(hoy))} · anterior: ${h(fechaCorta(masDias(ini, 1)))} a ${h(fechaCorta(mid))}</span>${ley(['on', 'Ventana actual'], ['gris', 'Ventanas anteriores'])}</div></section>
       <div class="bento">
         <div class="c12 mosaico dz-cinco">${cats.map((x, i) => { const a = W.act[i].length, p = W.ant[i].length, d = a - p;
           const serie = Array.from({ length: 10 }, (_, j) => { const fin = masDias(hoy, -(9 - j) * w); return { fin, n: W.en(x, masDias(fin, -w), fin).length }; });
           return cifra({ titulo: x[0], icono: x[5], valor: num(a), sufijo: `en ${w} días`, attr: abre(`cmp|0|${i}`, 'l'), tip: `${x[0]} · ventana actual ${num(a)} · anterior ${num(p)}`,
-            grafico: minicols(serie.map(s => ({ valor: s.n, tip: `${w} días hasta el ${fechaCorta(s.fin)}: ${num(s.n)}` }))),
+            grafico: minicols(serie.map((s, j) => ({ valor: s.n, tipo: j === 9 ? '' : 'gris', tip: `${w} días hasta el ${fechaCorta(s.fin)}: ${num(s.n)}` }))),
             pie: `<span><b>${d > 0 ? '+' : d < 0 ? '−' : ''}${num(Math.abs(d))}</b> frente a ${num(p)}${p && d ? ` (${d > 0 ? '+' : '−'}${num(Math.abs(Math.round(100 * d / p)))} %)` : ''}</span>` }); }).join('')}</div>
         ${tarjeta({ ancho: 'c12', titulo: 'Movimientos', icono: 'lista', extra: selector('cv', String(cv), [['0', 'Ventana actual'], ['1', 'Ventana anterior']]),
           cuerpo: `<div class="dz-mov">${cats.map((x, i) => { const rs = listas[i]; return `<section><h3>${h(x[0])}<span class="cta">${num(rs.length)}</span></h3>${rs.length ? `<ul>${rs.slice(0, 40).map(r => ren(r, x)).join('')}</ul>${rs.length > 40 ? `<p class="pie-b"><button class="btn mini" ${abre(`cmp|${cv}|${i}`, 'l')}>${ico('lista')}Ver los ${num(rs.length)}</button></p>` : ''}` : '<p class="nada-g corta">Sin movimientos</p>'}</section>`; }).join('')}</div>` })}
@@ -456,7 +456,7 @@ export function crear(cfg) {
     eta: (c, [v, ...e]) => { const et = e.join('|'), arr = v === 'ac1' ? acArr : hcArr, rs = ver(c, v).F().filter(r => r.eta === et && (v !== 'ac1' || !acCer(r)));
       return { titulo: v === 'ac1' ? `AC1 pendientes · ${et}` : `HC1 · ${et}`, vars: [['Arrancados', rs.filter(arr), v], ['No arrancados', rs.filter(r => !arr(r)), v]] }; },
     ven: (c, e) => { const k = e.join('|'); return { titulo: `Vencimiento AC1 · ${frase(k)}`, vars: [['AC1', ver(c, 'ac1').F().filter(r => r.venc === k), 'ac1']] }; },
-    mxa: (c, [j, m]) => MOD_E[+j] && { titulo: `${m} · ${MOD_E[+j][0]}`, vars: [['AC1', ver(c, 'ac1').F().filter(r => r.mod === m && MOD_E[+j][1](r)), 'ac1']] },
+    mxa: (c, [j, m]) => MOD_E[+j] && { titulo: `${m} · ${MOD_E[+j][2]}`, vars: [['AC1', ver(c, 'ac1').F().filter(r => r.mod === m && MOD_E[+j][1](r)), 'ac1']] },
     emb: (c, [j]) => EMB[+j] && { titulo: EMB[+j][0], vars: [['HC1', ver(c, 'dos').F().filter(EMB[+j][1]), 'hc1']] },
     ant: (c, [j]) => BINS[+j] && { titulo: `Sin dossier enviado · ${BINS[+j][0]} desde el arranque`, vars: [['HC1', ver(c, 'dos').F().filter(r => r.dsin != null && r.dsin >= BINS[+j][1] && r.dsin <= BINS[+j][2]).sort((a, b) => b.dsin - a.dsin), 'dos']] },
     resp: (c, [j, ...p]) => RESP_E[+j] && { titulo: `${p.join('|')} · ${RESP_E[+j][0]}`, vars: [['HC1', ver(c, 'dos').F().filter(r => r.resp === p.join('|') && RESP_E[+j][1](r)), 'dos']] },

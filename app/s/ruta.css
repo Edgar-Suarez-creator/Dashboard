@@ -55,6 +55,9 @@
 .s-ruta .rt-als, #dlg .rt-als { display: grid; gap: 6px; }
 .s-ruta .rt-als li, #dlg .rt-als li { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 10px; align-items: baseline; font-size: var(--f1); line-height: 1.4; }
 .s-ruta td .rt-als { min-width: 380px; }
+.s-ruta .rt-als li, #dlg .rt-als li { margin-inline: -6px; padding: 2px 6px; border-radius: 8px; }
+.s-ruta .rt-als li:hover, #dlg .rt-als li:hover { background: var(--track); }
+.s-ruta .rt-rg .fichas { margin-top: 8px; }
 .s-ruta .rt-als .mu, #dlg .rt-als .mu { font-weight: 600; color: var(--ink); }
 
 /* Preparación de la ruta del taladro: un clúster por pieza, en orden de llegada */

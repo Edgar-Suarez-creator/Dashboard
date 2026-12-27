@@ -1,11 +1,16 @@
 // Tracking de materiales y equipos: líneas de MR, órdenes de compra (ODB) y cambios frente al corte anterior.
 // Lee DATA y PREV de la página publicada del tablero. Inventario de funciones que cumple: inventario/06_tracking.md
-import { h, ico, num, mu, filtra } from '../util.js';
+import { h, ico, mu, filtra } from '../util.js';
 import { barras, partida } from '../graficos.js';
 import { tarjetaTabla, barraFiltros, filtrar, estadoTabla } from '../tabla.js';
-import { cifra, tarjeta, nada, pestanas, selector, datos, texto, ficha as ventana, descargarCSV, fechaCorta, diasEntre, plural, porc, abre, boton } from '../comun.js';
+import { cifra, tarjeta, nada, pestanas, selector, datos, texto, ficha as ventana, descargarCSV, fechaCorta, diasEntre, abre, boton } from '../comun.js';
 
 export const estilos = true;
+// Los mismos num, plural y porc de util.js y comun.js, con el formato de números ya construido: una pantalla escribe cientos de cifras.
+const NF = [0, 1, 2].map(d => new Intl.NumberFormat('de-DE', { maximumFractionDigits: d }));
+const num = (n, d = 0) => n == null ? '—' : NF[d].format(n);
+const plural = (n, uno, varios) => `${num(n)} ${n === 1 ? uno : varios}`;
+const porc = (a, b, d = 0) => b ? `${num(100 * a / b, d)} %` : '—';
 const T = 'trk', TA = 'trk-a', TC = 'trk-c', TO = 'trk-odb';
 const ETAPAS = ['Planeación PY', 'Planeación PC', 'Planeación ABA', 'En fabricación', 'En tránsito', 'Recibido'];
 const SGF = 'Suma global fija aliado construcción', SAL = 'Suministro aliado de construcción', ETG = [...ETAPAS, SGF, SAL];
@@ -213,9 +218,9 @@ const COLS = [
   { k: 'eta', t: 'Llegada', val: r => r.n_eta, html: r => `${h(fechaCorta(r.eta))}${r.lli >= 0 && r.lli < 5 ? `<small class="bl">${insLlegada(r)}</small>` : ''}` },
 ];
 const COLS_O = [
-  { k: 'odb', t: 'ODB', val: o => o.o_odb, html: o => `<button class="enl-f" ${abre(o.k, 'odb')}>${h(o.odb)}</button>${o.eq ? ' <span class="ins">Equipo</span>' : ''}<small class="bl">${h(o.mod)} · ${h(o.sp)}</small>` },
+  { k: 'odb', t: 'ODB', val: o => o.o_odb, html: o => `<button class="enl-f" ${abre(o.k, 'odb')}>${h(o.odb)}</button>${o.eq ? ' <span class="ins">Equipo</span>' : ''}<small class="bl">${h(o.mod)} · ${h(o.sp)}</small><small class="bl">${num(o.n_ab)} de ${plural(o.n, 'línea pend.', 'líneas pend.')}</small>` },
   { k: 'tipo', t: 'Material / equipo', clase: 'ancha', val: o => o.o_tipo, html: o => `${dosR(o.tipo)}<small class="bl">${h(o.prov)}</small>` },
-  { k: 'est', t: 'Estado', val: o => o.ei, html: o => `${insOdb(o)}<small class="bl">${num(o.n_ab)} de ${plural(o.n, 'línea pend.', 'líneas pend.')}</small>` },
+  { k: 'est', t: 'Estado', val: o => o.ei, html: o => `${insOdb(o)}${o.insp ? `<small class="bl" data-tip="Inspección">${h(o.insp)}</small>` : ''}` },
   { k: 'f_req', t: 'Requerida', val: o => o.n_req, html: o => `${h(fechaCorta(o.f_req))}${o.f_ent ? `<small class="bl" data-tip="Fecha de entrega pactada en la ODB">ODB ${h(fechaCorta(o.f_ent))}</small>` : ''}` },
   { k: 'dv', t: 'Desviación', val: o => o.dv, html: o => `${o.dv == null ? '—' : `<b class="${o.dv < 0 ? 'mal' : ''}" data-tip="Fecha requerida − fecha proyectada${o.dv < 0 ? ': llega después de lo requerido' : ''}">${signo(o.dv)} d</b>`}${o.f_proy ? `<small class="bl" data-tip="Fecha proyectada">proy. ${h(fechaCorta(o.f_proy))}</small>` : ''}` },
   { k: 'p_prod', t: 'Producción', val: o => o.p_prod, html: o => o.p_prod == null ? '—' : `<span class="trk-av"><i style="width:${Math.max(0, Math.min(100, o.p_prod))}%"></i></span>${num(o.p_prod)} %<small class="bl" data-tip="${avances(o, ' · ')}">${[['Ing.', o.p_ing], ['Compras', o.p_mat], ['Ensayos', o.p_ens]].filter(z => typeof z[1] === 'number').map(z => `${z[0]} ${num(z[1])}`).join(' · ')}</small>` },

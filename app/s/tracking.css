@@ -62,3 +62,7 @@
 /* Las tablas de una ventana se desplazan dentro de ella en vez de ensancharla. */
 #dlg .fd-b:has(.trk-r) > *, #dlg .fd-g:has(.trk-r) { min-width: 0; }
 #dlg .trk-r td.ancha { min-width: 240px; }
+/* En pantallas estrechas las listas de la barra no se salen de ella y la cabecera de la pieza negra se parte. */
+.s-tracking .filtros select.tf { min-width: 0; max-width: min(190px, 100%); }
+.s-tracking .hero header { flex-wrap: wrap; }
+@container vista (max-width: 640px) { .s-tracking .filtros select.tf { max-width: 100%; } }
