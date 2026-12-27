@@ -149,12 +149,7 @@ async def pestanas(n):
     for s, t, nombre in tab:
         await n.js(f"await T.va('{s}', '{t}')")
         b = json.loads(await n.js("JSON.stringify(T.qs('#vista .cab .cg-b').map(b => [b.dataset.a, b.textContent.trim()]))"))
-        ve(b == ([] if t == 'inicio' else [['cg-origen', 'De dónde salen']] if t in SIN else [['cg-abrir', 'Subir datos']]), f'botón de {t}', b)
-        if t in SIN:
-            x = json.loads(await n.js("T.a('cg-origen').click(); JSON.stringify([T.d.open, T.d.innerText, T.qs('#dlg [data-a=cg-ir]').length])"))
-            ve(x[0] and nombre in x[1] and 'Para que cambien' in x[1], f'explicación de {t}', x); ve((x[2] > 0) == (t in ('ruta', 'panorama')), f'tableros que alimentan a {t}', x[2])
-    await n.js("await T.va('ruta', 'ruta'); T.a('cg-origen').click(); T.q('[data-a=cg-ir][data-t=garantias]').click(); await T.hasta(() => location.hash === '#garantias')")
-    ve(await n.js("!T.d.open"), 'de la explicación se llega al tablero')
+        ve(b == ([] if t == 'inicio' or t in SIN else [['cg-abrir', 'Subir datos']]), f'botón de {t}', b)
 
 async def roles(n):
     print('2. Sin sesión y los cuatro roles'); await n.js("T.S.salir(); await T.va('suministro', 'inventarios'); T.a('cg-abrir').click(); await T.hasta(() => T.q('[data-u]'))")
@@ -311,7 +306,7 @@ async def pantallas(n):
             await n.js(f"await T.va('suministro', 'tracking'); await T.abre(); T.elige(T.archivo(T.F.ejemploDe('tracking'), '{b64(xlsx(*HOJAS['tracking']))}')); await T.hasta(() => T.a('cg-enviar')); T.a('cg-enviar').click()"); await mira('9_tracking_confirma')
             await n.js(f"await T.va('planeacion', 'taladro'); await T.abre(); T.elige(T.archivo('RUTA PERFORACION- CSE M3-M4-M5_V99.xlsx', '{b64(xlsx('Ruta'))}')); await T.hasta(() => T.a('cg-enviar')); T.a('cg-enviar').click()"); await mira('9_ruta_fecha')
             await n.js("await T.abre()"); await mira('9_taladros'); await n.js("T.elige(T.archivo('otro nombre.xlsx', '', 9)); await T.lista()"); await mira('10_no_se_reconoce')
-            await n.js("await T.va('ruta', 'ruta'); T.a('cg-origen').click()"); await mira('11_origen'); await n.js("await T.entra('consulta.prueba'); await T.va('certificacion', 'ida'); await T.abre()"); await mira('12_consulta')
+            await n.js("await T.entra('consulta.prueba'); await T.va('certificacion', 'ida'); await T.abre()"); await mira('12_consulta')
             for s, t in (('suministro', 'preservacion'), ('certificacion', 'facilidades'), ('equipo', 'schedule')):   # cabeceras con más cosas al lado del botón
                 await n.js(f"await T.va('{s}', '{t}')"); await mira(f'13_cabecera_{t}')
 

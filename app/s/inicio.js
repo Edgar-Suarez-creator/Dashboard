@@ -6,7 +6,6 @@ import { cifra, fechaCorta, plural, diasEntre } from '../comun.js';
 import { porHref } from '../secciones.js';
 
 export const cargar = async ({ P }) => P;
-export const cabecera = c => `<span class="eti">${ico('reloj')}Publicado el ${h(fechaCorta(c.D.publicado))}</span>`;
 
 const hoy = (t, P) => !!t.actualizado && t.actualizado === P.publicado;
 const edad = (t, P) => t.corte ? diasEntre(t.corte, P.publicado) : null;
