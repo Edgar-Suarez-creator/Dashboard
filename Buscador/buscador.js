@@ -11,7 +11,7 @@
   };
   const COD = { T: "Trabajo en campo", E: "Entrada a turno", RUB: "Rubiales", D: "Descanso", R: "Trabajo remoto", DS: "Descanso · día de salida",
     RS: "Remoto · día de salida", S: "Cambio de turno", V: "Vacaciones", C: "Compensatorio", CD: "Calamidad doméstica", L: "Licencia",
-    I: "Incapacidad / novedad", M: "Novedad (M)", NR: "No reporta", DF: "Día de la familia" };
+    I: "Incapacidad / novedad", M: "Novedad (M)", NR: "No reporta", DF: "Día de la familia", FIN: "Sin programación" };
   const CAMPO = new Set(["T", "E", "RUB"]), SALE = new Set(["DS", "RS", "S"]), FUERA = new Set(["D", "DS", "RS", "S", "V", "C", "CD", "L", "I", "M", "NR", "DF", ""]);
   const SINON = { TRANSFORMADOR: ["TRANSFORMER"], BOMBA: ["PUMP"], VALVULA: ["VALVE"], TUBERIA: ["PIPE", "TUBE"], TUBO: ["PIPE", "TUBE"], TABLERO: ["SWITCHBOARD", "PANEL", "BOARD"],
     FILTRO: ["STRAINER", "FILTER"], VARIADOR: ["DRIVE", "VFD"], MEDIDOR: ["METER", "TRANSMITTER"], TRANSMISOR: ["TRANSMITTER"], CABLE: ["CABLE"], BRIDA: ["FLANGE"],
@@ -59,7 +59,7 @@
   }
 
   /* ---------------- Schedule ---------------- */
-  const code = (p, f) => { const o = OV[p.n]; if (o && o[f] !== undefined) return o[f]; const i = D.sch.idx[f]; return i === undefined ? "" : (p.cc[i] || ""); };
+  const code = (p, f) => { const j = D.sch.idx[f]; if (j !== undefined && p.cc[j] === "FIN") return "FIN"; const o = OV[p.n]; if (o && o[f] !== undefined) return o[f]; const i = D.sch.idx[f]; return i === undefined ? "" : (p.cc[i] || ""); };
   const fechas = () => D.sch.fechas;
   function nextWhere(p, from, test) { for (const f of fechas()) if (f >= from && test(code(p, f), f)) return f; return null; }
   function bloque(p, f) {   // inicio y fin del bloque que contiene f con el mismo grupo (campo / fuera)
@@ -158,7 +158,7 @@
     filasHab().forEach(x => { if (!x.nombre || x.alt || !en(x.nombre)) return; const k = keyAt(x, f); if (k in c) c[k]++; }); return c[a] >= 2 && c[b] < 2 ? b : a; }
   function cuarto(p, f) {   // {key, nombre del cuarto, ocupantes:[{p, nombre, terna}]}
     const F = filasHab(), yo = F.find(o => norm(o.nombre) === p.k); if (!yo) return null;
-    const key = keyAt(yo, f), occ = F.filter(o => keyAt(o, f) === key).sort((a, b) => String(a.terna).localeCompare(String(b.terna)));
+    const key = keyAt(yo, f), esF = o => { const q = D.sch.personas.find(x => x.k === norm(o.nombre)); return !!q && code(q, f) === "FIN"; }; if (esF(yo)) return null; const occ = F.filter(o => keyAt(o, f) === key && !esF(o)).sort((a, b) => String(a.terna).localeCompare(String(b.terna)));
     return { key, nom: key.replace("|", " · "), occ: occ.map(o => ({ rubFuera: o.rubFuera, nombre: o.nombre, terna: o.terna, p: D.sch.personas.find(x => x.k === norm(o.nombre)) })) };
   }
   function bloqueCuarto(p) {

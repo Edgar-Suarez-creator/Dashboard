@@ -38,10 +38,15 @@ function ctx(clave = S.tab) {
 let CG = {};
 import('./cargas.js').then(m => { CG = m; if (S.P) pintarVista(); }).catch(e => console.warn('Carga de datos no disponible:', e.message));
 const botonCarga = c => { try { return CG.botonCarga ? CG.botonCarga(c) || '' : ''; } catch (e) { console.error(e); return ''; } };
+// Publicada en Cloudflare, la página ya pidió usuario y clave (functions/_middleware.js) y deja aquí el nombre: no se vuelve a ofrecer «Ingresar».
+const quienEntro = () => { try { return decodeURIComponent((/(?:^|; )cse-usuario=([^;]*)/.exec(document.cookie) || [])[1] || ''); } catch (e) { return ''; } };
 function pintarSesion() {
   const el = $('#ses'), u = usuario();
   if (!el) return;
-  el.innerHTML = !u ? `<button class="btn ses-b" data-a="ses-entrar">${ico('usuario')}<span>Ingresar</span></button>`
+  const w = quienEntro();
+  el.innerHTML = !u && w ? `<button class="btn ses-b dentro" id="bses" data-a="ses-menu" aria-haspopup="true" aria-expanded="false" aria-controls="ses-m" aria-label="${h(`Sesión de ${w}`)}"><span class="avatar ses-av">${h(w.slice(0, 2).toUpperCase())}</span><span class="ses-t"><b>${h(w)}</b></span>${ico('abajo')}</button>
+      <div class="ses-m" id="ses-m" hidden><div class="ses-a"><button data-a="ses-entrar">${ico('llave')}Clave para subir y editar</button><button data-a="pag-salir">${ico('salir')}Salir</button></div></div>`
+    : !u ? `<button class="btn ses-b" data-a="ses-entrar">${ico('usuario')}<span>Ingresar</span></button>`
     : `<button class="btn ses-b dentro" id="bses" data-a="ses-menu" aria-haspopup="true" aria-expanded="false" aria-controls="ses-m" aria-label="${h(`Sesión de ${u.nombre}, ${rolTexto(u.rol)}`)}"><span class="avatar ses-av">${h(iniciales(u.nombre))}</span><span class="ses-t"><b>${h(u.nombre)}</b><small>${h(rolTexto(u.rol))}</small></span>${ico('abajo')}</button>
       <div class="ses-m" id="ses-m" hidden><header><b>${h(u.nombre)}</b><small>${h(u.usuario === u.nombre ? '' : u.usuario + ' · ')}${h(rolTexto(u.rol))}</small></header>
         <ul class="ses-p" aria-label="Permisos">${permisos(u).map(([si, t]) => `<li class="${si ? 'si' : 'no'}">${ico(si ? 'ok' : 'x')}<span>${h(t)}</span></li>`).join('')}</ul>
@@ -198,7 +203,8 @@ const A = {
   panel: () => { S.panel = !S.panel; $('.app').classList.toggle('con-panel', S.panel); if (S.panel) { pintarChat(); $('#q').focus(); ASIS.then(m => m && m.calentar(ctx()).then(sugerir)); } },
   versug: () => { const abre = $('#sug').hidden; verSug(abre); if (abre) sugerir(); },
   sug: d => preguntar(d.q),
-  'ses-entrar': () => ingresar(ctx()),
+  'ses-entrar': () => { verMenu(false); ingresar(ctx()); },
+  'pag-salir': () => location.assign('/salir'),
   'ses-menu': () => verMenu($('#ses-m').hidden),
   'ses-usuarios': () => { verMenu(false); import('./usuarios.js').then(m => m.abrirUsuarios(ctx())).catch(e => aviso(`No se pudo abrir la ventana de usuarios (${e.message}).`, true)); },
   'ses-salir': () => { salir(); aviso('Sesión cerrada.'); },
