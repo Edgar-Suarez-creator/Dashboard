@@ -374,7 +374,7 @@ const ESPECIALES = [
       const D = t.D, [a, b, c] = locsEn(q, mapa(D)), L = [a, b, c].filter(Boolean), ks = ETAPAS.filter(s => L.some(r => r.S[s.k].st !== 'na'));
       const fila = (n, de) => [n, ...L.map(de)], mejor = [...L].sort((x, y) => (y.ready ?? -1) - (x.ready ?? -1) || x.nb - y.nb)[0];
       return R(D, { t: a.ready === b.ready && !c ? `**${a.loc}** y **${b.loc}** tienen la misma preparación, ${num(a.ready)} %.` : `**${mejor.loc}** va mejor: ${prepT(mejor)}${L.length === 2 ? `, frente a ${num((mejor === a ? b : a).ready)} % de ${(mejor === a ? b : a).loc}` : ''}.`, valor: mejor.loc, filas: L.length,
-        tabla: { cab: ['', ...L.map(r => r.loc)], filas: [fila('Preparación', r => r.ready == null ? '—' : `**${num(r.ready)} %**`), fila('Alertas', r => `${num(r.al.length)} · ${num(r.nb)} ${r.nb === 1 ? 'bloquea' : 'bloquean'}`), fila('Taladro llega', r => taladroDe(r) ? fechaCorta(r.S.prog.ini) : '—'), fila('Entrega de construcción', r => r.S.cons.st === 'na' ? '—' : `${fechaCorta(r.S.cons.pron)}${r.S.cons.done ? ' · entregada' : ''}`), ...ks.map(s => fila(s.c, r => r.tx[s.k].c))] },
+        tabla: { cab: ['', ...L.map(r => r.loc)], filas: [fila('Preparación', r => r.ready == null ? '—' : `**${num(r.ready)} %**`), fila('Alertas', r => `${num(r.al.length)} · ${num(r.nb)} ${r.nb === 1 ? 'bloquea' : 'bloquean'}`), fila('Llegada del taladro', r => taladroDe(r) ? fechaCorta(r.S.prog.ini) : '—'), fila('Entrega de construcción', r => r.S.cons.st === 'na' ? '—' : `${fechaCorta(r.S.cons.pron)}${r.S.cons.done ? ' · entregada' : ''}`), ...ks.map(s => fila(s.c, r => r.tx[s.k].c))] },
         destino: ir({}, { q: '', f: { alc: 'todas' } }), sugerencias: L.map(r => `¿Qué le falta a ${r.loc}?`) });
     } },
   { id: 'falta',
@@ -592,7 +592,7 @@ const destinos = () => {
     d(['ruta al arranque', 'ruta', 'matriz por locacion', 'matriz de locaciones', 'matriz', 'donde se traba', 'etapas por locacion'], 'Dónde se traba cada locación', ir({})),
     d(['alertas cruzadas', 'alertas', 'alertas por etapa', 'grafica de alertas'], 'Alertas', ir({ tab: 'al' })),
     d(['alertas por locacion', 'lista de alertas'], 'Alertas por locación', { ...ir({ tab: 'al' }), tabla: { id: 'ruta-al' }, foco: true }),
-    d(['preparacion de la ruta del taladro'], 'Preparación de cada locación', ir({}, { col: 'ready', dir: 1 })),
+    d(['preparacion de la ruta del taladro'], 'Preparación por locación', ir({}, { col: 'ready', dir: 1 })),
     d(['programacion de la ruta', 'programacion', 'programacion de construccion y taladro', 'construccion y taladro', 'programacion de construccion', 'linea de tiempo', 'cronograma', 'gantt', 'linea de tiempo de la ruta', 'cronograma de la ruta', 'gantt de la ruta', 'entrega de construccion y ruta del taladro', 'avance de construccion por aliado', 'obra y taladro'], 'Obra y taladro', ir({ tab: 'pg', zoom: '2' })),
     d(['programacion en detalle', 'zoom de la programacion'], 'Obra y taladro, próximos 4 meses', ir({ tab: 'pg', zoom: '4' })),
     d(['ventana de preparacion por locacion', 'ventana de preparacion', 'ventanas de preparacion'], 'Ventana de preparación por locación', { ...ir({ tab: 'pg' }), tabla: { id: 'ruta-vt', col: 'dias', dir: 1 }, foco: true }),

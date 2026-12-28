@@ -3,26 +3,49 @@
 /* --- Barra de fecha y filtros --- */
 .s-schedule .sch-bar input:not([type=checkbox]), .s-schedule .sch-falta input, .s-schedule .sch-av input:not([type=checkbox]) { height: 32px; width: auto; padding: 0 10px; border-radius: 10px; font-size: var(--f1); font-weight: 600; }
 .s-schedule .sch-bar .buscar input:not([type=checkbox]) { height: 30px; padding: 0; width: 100%; }
-.s-schedule .sch-bar select { max-width: 170px; color: var(--ink3); }
+.s-schedule .sch-bar .buscar { flex: 1 1 140px; }
+.s-schedule .sch-bar select { field-sizing: content; max-width: 150px; color: var(--ink3); }
 .s-schedule .sch-bar select.on { color: var(--card); background: var(--ink); border-color: transparent; }
-.s-schedule .sch-nav { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
+.s-schedule .sch-nav { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-right: 6px; }
 .s-schedule .sch-nav .icb { border: 1px solid var(--line2); width: 32px; height: 32px; border-radius: 10px; }
-.s-schedule .sch-dia { font-size: var(--f2); white-space: nowrap; margin-left: 4px; }
 .s-schedule .sch-lab { font-size: var(--f1); color: var(--ink3); white-space: nowrap; }
 .s-schedule .sch-pers { margin-top: 10px; }
 .s-schedule .sch-f2 { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .s-schedule .sch-fijos input:not([type=checkbox]) { width: 120px; }
 .s-schedule .sch-arch { cursor: pointer; }
-.s-schedule .sch-kp .kpi .m { margin: 10px 0 12px; }
-.s-schedule .mosaico.sch-seis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.s-schedule .hero[data-a] { cursor: pointer; }
-.s-schedule .sch-acc { gap: 8px; }
 .s-schedule .btn:disabled { opacity: .45; cursor: default; }
 
-/* --- Aviso que se queda hasta «Entendido» --- */
-.s-schedule .sch-flash { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; box-shadow: var(--sh), 0 0 0 2px var(--acc); }
-.s-schedule .sch-flash div { margin-right: auto; min-width: 0; }
-.s-schedule .sch-flash p { white-space: pre-line; color: var(--ink2); font-size: var(--f1); margin-top: 2px; }
+/* --- Aviso que se queda hasta «Entendido»: una línea, con el detalle a un clic --- */
+.s-schedule .sch-flash { display: flex; flex-direction: row; align-items: flex-start; gap: 12px; margin-bottom: 16px; padding: 12px 18px; box-shadow: var(--sh), inset 3px 0 0 var(--acc); }
+.s-schedule .sch-flash > .ico { color: var(--acc-t); margin-top: 6px; flex: none; }
+.s-schedule .sch-flash details { flex: 1; min-width: 0; padding-top: 4px; }
+.s-schedule .sch-flash summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.s-schedule .sch-flash summary span { color: var(--ink3); text-decoration: underline; text-underline-offset: 3px; }
+.s-schedule .sch-flash p { white-space: pre-line; color: var(--ink2); font-size: var(--f1); margin-top: 8px; max-height: 240px; overflow: auto; }
+
+/* --- Gráficas y tablas --- */
+.s-schedule .sch-leg { display: inline-flex; flex-wrap: wrap; gap: 6px 14px; }
+.s-schedule .bento .gb-e { max-width: 240px; flex-direction: column; align-items: flex-start; gap: 0; }
+.s-schedule .gb-v .mal, .s-schedule .sch-mal { color: var(--acc-t); }
+.s-schedule .sch-ad tbody :is(th, td) { height: 36px; }
+.s-schedule .sch-ad td { min-width: 34px; padding: 6px 2px; background: var(--sub); font-weight: 600; color: var(--ink); }
+.s-schedule .sch-ad td.nadie { background: var(--acc); color: #111; }
+.s-schedule .sch-ad th.hoy { color: var(--acc-t); font-weight: 600; }
+.s-schedule .sch-ad tbody th { cursor: pointer; }
+.s-schedule .sch-ad tr.sel th { box-shadow: inset 0 0 0 2px var(--ink); border-radius: 8px; color: var(--ink); }
+.s-schedule .tg td.sch-qn { white-space: normal; min-width: 230px; }
+.s-schedule .sch-oc { display: flex; align-items: center; gap: 6px; min-height: 26px; }
+.s-schedule .sch-oc > small, .s-schedule .sch-oc em { color: var(--ink3); font-style: normal; }
+.s-schedule .sch-oc .enl-f { text-align: left; white-space: normal; }
+.s-schedule .sch-oc .mv { display: inline-grid; }
+.s-schedule .sch-oc .mv .ico { width: 13px; height: 13px; color: var(--acc-t); }
+.s-schedule .sch-rb { display: inline-flex; gap: 2px; }
+.s-schedule .sch-va { width: 17px; height: 17px; accent-color: var(--ink); }
+.s-schedule tr.sch-off .enl-f { text-decoration: line-through; color: var(--ink3); }
+.s-schedule .sch-falta { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.s-schedule .sch-falta input { width: 130px; }
+.s-schedule .sch-ley summary { cursor: pointer; font-size: var(--f1); color: var(--ink2); width: max-content; }
+.s-schedule .sch-ley details[open] summary { margin-bottom: 8px; }
 
 /* --- El código de turno: el grupo decide el trato --- */
 .s-schedule .k, #dlg .k { display: inline-grid; place-items: center; min-width: 28px; height: 22px; padding: 0 5px; border-radius: 6px; font-size: var(--f1); font-weight: 600; line-height: 1; vertical-align: middle; }
@@ -41,23 +64,6 @@
 .s-schedule .mu i.ovm { position: relative; background: var(--ink); width: 14px; height: 14px; }
 .s-schedule .mu i.ovm::after { top: 1px; right: 1px; }
 
-/* --- Hoy --- */
-.s-schedule .sch-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 18px; }
-.s-schedule .sch-p { min-width: 0; line-height: 1.35; }
-.s-schedule .sch-p .enl-f { white-space: normal; }
-.s-schedule .sch-p small { color: var(--ink3); font-size: var(--f1); }
-.s-schedule .sch-p small.bl { display: block; }
-.s-schedule .sch-p .icb { vertical-align: middle; margin-left: 4px; }
-.s-schedule .cab-c h2 .mu { font-size: var(--f2); font-weight: 600; color: var(--ink); }
-
-/* --- Próximos días --- */
-.s-schedule .sch-prox { table-layout: fixed; min-width: 760px; }
-.s-schedule .sch-prox td, .s-schedule .sch-prox th { vertical-align: top; }
-.s-schedule .sch-prox th:first-child { width: 150px; }
-.s-schedule .sch-prox th:nth-child(2) { width: 90px; }
-.s-schedule .sch-prox .sch-n { display: block; margin: 0 0 5px; white-space: normal; }
-.s-schedule .sch-prox .sch-n .enl-f { white-space: normal; }
-.s-schedule .sch-prox tr.hoy > * { background: var(--sub); }
 .s-schedule .sch-n, #dlg .sch-n { display: inline-block; margin: 0 12px 4px 0; white-space: nowrap; }
 .s-schedule .sch-n small, #dlg .sch-n small { color: var(--ink3); font-size: var(--f1); font-weight: 500; }
 .s-schedule .sch-0, #dlg .sch-0 { color: var(--ink3); }
@@ -101,7 +107,7 @@
 .s-schedule .sch-g tr.hr td.fi { background: var(--sub); font-weight: 600; }
 .s-schedule .sch-g tr.hr td.oc { background: var(--track); color: var(--ink); }
 .s-schedule .sch-g td.sub { padding-left: 22px; }
-.s-schedule .sch-g td.sub em, .s-schedule .sch-room em, #dlg .sch-rej em, #dlg em { font-style: normal; color: var(--ink3); font-weight: 500; }
+.s-schedule .sch-g td.sub em, #dlg .sch-rej em, #dlg em { font-style: normal; color: var(--ink3); font-weight: 500; }
 .s-schedule .sch-g td.no { color: var(--line2); font-weight: 500; }
 .s-schedule .sch-ley { display: grid; gap: 8px; margin-top: 14px; }
 .s-schedule p.sch-ley { display: flex; margin-top: 0; }
@@ -120,43 +126,6 @@
 .s-schedule .sch-mas button.k { height: 28px; min-width: 34px; cursor: pointer; }
 .s-schedule .sch-mas button.k:hover { outline: 2px solid var(--acc); outline-offset: 1px; }
 
-/* --- Habitaciones por hotel --- */
-.s-schedule .sch-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-.s-schedule .sch-room { border: 1px solid var(--line2); border-radius: 14px; padding: 12px 14px; min-width: 0; }
-.s-schedule .sch-room.cruce { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
-.s-schedule .sch-room.libre { border-style: dashed; }
-.s-schedule .sch-room header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
-.s-schedule .sch-room header .enl-f { margin-right: auto; }
-.s-schedule .sch-rb { display: inline-flex; gap: 2px; }
-.s-schedule .sch-room ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.s-schedule .sch-room li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; color: var(--ink3); }
-.s-schedule .sch-room li > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.s-schedule .sch-room li .enl-f { font-weight: 500; white-space: normal; }
-.s-schedule .sch-room li.in { color: var(--ink); }
-.s-schedule .sch-room li.in .enl-f { font-weight: 600; }
-.s-schedule .sch-room li small, #dlg .sch-rej small { color: var(--ink3); font-size: var(--f1); font-weight: 500; }
-.s-schedule .sch-room .mv .ico { width: 13px; height: 13px; color: var(--acc-t); }
-.s-schedule .sch-room .mv { display: inline-grid; }
-
-/* --- Vuelos --- */
-.s-schedule .sch-lock { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.s-schedule .sch-lock p { display: flex; align-items: center; gap: 8px; margin-right: auto; }
-.s-schedule .sch-falta { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 8px 28px; }
-.s-schedule .sch-falta > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.s-schedule .sch-falta b { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.s-schedule .sch-falta input { width: 130px; flex: none; }
-.s-schedule .sch-vdias { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-.s-schedule .sch-vdia { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-width: 0; }
-.s-schedule .sch-vdia header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.s-schedule .sch-vdia header small, .s-schedule .sch-px small { color: var(--ink3); font-size: var(--f1); }
-.s-schedule .sch-px { display: flex; align-items: center; gap: 6px; min-height: 30px; min-width: 0; }
-.s-schedule .sch-px input { width: 16px; height: 16px; accent-color: var(--ink); flex: none; }
-.s-schedule .sch-px .enl-f { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-weight: 500; }
-.s-schedule .sch-px .enl-f { flex: 0 1 auto; }
-.s-schedule .sch-px small { margin-left: auto; white-space: nowrap; flex: 0 20 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.s-schedule .sch-px .ins { height: 20px; padding: 0 6px; }
-.s-schedule .sch-px.off .enl-f { text-decoration: line-through; color: var(--ink3); }
-.s-schedule .sch-mal { color: var(--acc-t); }
 
 /* --- Avisos y movimientos --- */
 .s-schedule .sch-log, #dlg .sch-log { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; max-height: 560px; overflow: auto; }
@@ -212,19 +181,11 @@
 #dlg .acc { display: flex; gap: 8px; }
 
 /* --- Pantallas angostas --- */
-@container vista (max-width: 1100px) {
-  .s-schedule .mosaico.sch-seis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 @container vista (max-width: 760px) {
-  .s-schedule .sch-kp.c8, .s-schedule .hero.c4, .s-schedule .bento > .c4, .s-schedule .bento > .c6, .s-schedule .bento > .c8 { grid-column: 1 / -1; }
-  .s-schedule .mosaico.cuatro, .s-schedule .mosaico.sch-seis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .s-schedule .sch-g { max-height: 64vh; }
-  .s-schedule .sch-dia { display: none; }
   .s-schedule .sch-sel { position: static; }
 }
 @media (max-width: 520px) {
   #dlg .sch-cods { grid-template-columns: minmax(0, 1fr); }
   #dlg .sch-mini { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
-/* Teléfono: el nombre del pasajero completo, en dos líneas si hace falta */
-@container vista (max-width: 520px) { .s-schedule .sch-px .enl-f { white-space: normal; } }

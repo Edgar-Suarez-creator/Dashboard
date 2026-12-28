@@ -7,6 +7,8 @@
 .dz-ley { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .dz-col { display: grid; gap: 16px; align-content: stretch; grid-template-rows: auto 1fr; min-width: 0; }
 .dz-nw { white-space: nowrap; }
+.dz-per { flex-wrap: wrap; }
+.dz-per .chip { flex: none; white-space: nowrap; }
 .dz-mal { color: var(--acc-t); }
 
 /* Totales de un corte al otro: indicadores principales y, con sangría, los que dependen de ellos. */

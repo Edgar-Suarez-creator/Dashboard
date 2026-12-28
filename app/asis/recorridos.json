@@ -6,16 +6,16 @@
    ["vuelva", { "hash": "garantias", "t": "Volví" }],
    ["lléveme al tiempo de cierre", { "hash": "garantias", "tabs": "cierre" }] ] },
  { "nombre": "Conversación", "desde": "inicio", "foto": "conversacion", "pasos": [
-   ["¿Cuántas garantías abiertas hay?", { "hash": "inicio", "t": "garant" }],
-   ["¿Y en M4?", { "hash": "inicio", "t": "M4" }],
-   ["¿Cuáles son?", { "hash": "inicio", "t": "M4" }],
+   ["¿Cuántas garantías abiertas hay?", { "hash": "garantias", "filtros": "Abiert", "t": "garant" }],
+   ["¿Y en M4?", { "hash": "garantias", "filtros": ["Abiert", "4"], "t": "M4" }],
+   ["¿Cuáles son?", { "hash": "garantias", "filtros": ["Abiert", "4"], "t": "garant" }],
    ["ordénelas por fecha", { "t": "orden" }],
    ["la segunda", { "t": "Reporte" }],
    ["lléveme allá", { "hash": "garantias" }] ] },
  { "nombre": "Ir a la respuesta", "desde": "inicio", "pasos": [
-   ["¿Cuánto vale el inventario?", { "hash": "inicio", "t": "inventario" }],
+   ["¿Cuánto vale el inventario?", { "hash": "suministro/inventarios", "t": "inventario" }],
    ["muéstremelo", { "hash": "suministro/inventarios", "t": "Abrí" }],
-   ["cómo va DIATECO en estaciones", { "hash": "suministro/inventarios", "t": "DIATECO" }],
+   ["cómo va DIATECO en estaciones", { "hash": "planeacion/estaciones", "t": "DIATECO" }],
    ["¿y MTZ?", { "t": "MTZ" }],
    ["¿cuál va mejor de los dos?", { "t": "entre" }],
    ["lléveme ahí", { "hash": "planeacion/estaciones", "t": "Abrí" }],
@@ -28,9 +28,9 @@
  { "nombre": "Modo oscuro", "desde": "certificacion/qa", "foto": "qa_oscuro", "pasos": [
    ["modo oscuro", { "tema": "dark" }], ["aspectos abiertos por ejecutor", { "hash": "certificacion/qa", "t": "ejecutor" }], ["lléveme a las ncr", { "hash": "certificacion/qa", "tabs": "ncr" }] ] },
  { "nombre": "Preservación", "desde": "suministro/preservacion", "pasos": [
-   ["lléveme a las rutinas vencidas", { "hash": "suministro/preservacion", "filtros": "Vencid" }], ["¿cuántas hay?", { "t": "rutina" }], ["vuelva", { "t": "Volví", "no_filtros": true }] ] },
+   ["lléveme a las rutinas vencidas", { "hash": "suministro/preservacion", "filtros": "Vencid" }], ["¿cuántas hay?", { "t": "Vencida", "filtros": "Vencid" }], ["vuelva", { "t": "Volví", "no_filtros": true }] ] },
  { "nombre": "Ficha", "desde": "asistencias", "pasos": [ ["abra la AT-002", { "hash": "asistencias", "ficha": "AT-002" }], ["cierre la ficha", { "no_ficha": true }] ] },
  { "nombre": "Exportar y sesión", "desde": "garantias", "pasos": [ ["exporte la lista a excel", { "t": "Usé" }], ["quiero ingresar", { "ficha": "Ingresar", "t": "ventana para ingresar" }], ["cierre la ventana", { "no_ficha": true }], ["quiero subir los datos", { "ficha": "Subir" }], ["cierre la ventana", { "no_ficha": true }], ["qué permisos tengo", { "t": "No ha ingresado" }], ["abra usuarios", { "t": "administrador", "no_ficha": true }] ] },
- { "nombre": "Celular", "desde": "inicio", "ancho": 390, "foto": "celular_tablero", "pasos": [ ["¿Cuántas ODB están atrasadas?", { "hash": "inicio", "panel": true, "t": "ODB" }], ["lléveme a las ODB atrasadas", { "hash": "suministro/tracking", "panel": false, "aviso": "Abrí" }] ] },
+ { "nombre": "Celular", "desde": "inicio", "ancho": 390, "foto": "celular_tablero", "pasos": [ ["¿Cuántas ODB están atrasadas?", { "hash": "suministro/tracking", "panel": true, "t": "ODB" }], ["lléveme a las ODB atrasadas", { "hash": "suministro/tracking", "panel": false, "aviso": "Abrí" }] ] },
  { "nombre": "Celular, respuesta", "desde": "garantias", "ancho": 390, "foto": "celular_respuesta", "pasos": [ ["garantías abiertas por proveedor", { "panel": true, "t": "proveedor" }] ] }
 ]

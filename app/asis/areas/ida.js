@@ -13,7 +13,8 @@ const p1 = n => `${num(n, 1)} %`, p2 = n => `${num(n, 2)} %`, limpio = s => Stri
 const TRAMOS = { alto: '70 % o más', medio: '40 a 70 %', bajo: 'Menos de 40 %' };
 const EST = { 'CSE-POZOS': ['pozos cse', 'estacion pozos', 'cse pozos', 'pozos y clusteres'], 'CSE-FAC': ['cse fac', 'facilidades', 'cse facilidades', 'estacion facilidades'] };
 const MOD = { ECU17049: ['m3', 'modulo 3', '17049'], ECU21212: ['m4', 'modulo 4', '21212'], ECU24091: ['m5', 'modulo 5', '24091'] };
-const ir = (tab, tabla, ficha) => ({ sec: 'certificacion', tab: 'ida', e: { tab }, ...(tabla ? { tabla: { id: 'ida', f: {}, q: '', ...tabla }, foco: true } : {}), ...(ficha ? { ficha } : {}) });
+const VISTA = { pozos: 'resumen', pasos: 'curvas' };   // el tablero quedó en dos pestañas
+const ir = (tab, tabla, ficha) => ({ sec: 'certificacion', tab: 'ida', e: { tab: VISTA[tab] || tab }, ...(tabla ? { tabla: { id: 'ida', f: {}, q: '', ...tabla }, foco: true } : {}), ...(ficha ? { ficha } : {}) });
 const Rd = (D, o) => R({ tablero: 'IDA', corte: D.fecha, ...o });
 const peso = (D, k) => (D.meta.pesos || {})[k] || 0;
 // La última semana con ejecutado y con programado, como en la pestaña de curvas.

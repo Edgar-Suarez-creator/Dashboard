@@ -69,7 +69,7 @@ export const cabecera = c => {
 const parte = (a, b) => !b ? '—' : a > 0 && a / b < .0005 ? '&lt; 0,1 %' : `${num(100 * a / b, 1)} %`;
 const cols = total => [
   { k: 'tb', t: 'Material', clase: 'ancha', val: r => r.tb, html: r => `<span class="inv-n"${r.texto_ext ? ` data-tip="${h(String(r.texto_ext).slice(0, 400))}"` : ''}>${h(nombre(r.tb))}${diam(r) ? ` · ${h(r.diam)}` : ''}</span><small class="bl">${h(r.material || 'Sin código')}</small>` },
-  { k: 'c2', t: 'Dónde', clase: 'ancha', val: r => r.c2, html: r => `${h(nombre(r.c2))}<small class="bl">${h(modN(r.mod))} · ${h(c1N(r.c1))}</small>` },
+  { k: 'c2', t: 'Destino', clase: 'ancha', val: r => r.c2, html: r => `${h(nombre(r.c2))}<small class="bl">${h(modN(r.mod))} · ${h(c1N(r.c1))}</small>` },
   { k: 'alm', t: 'Almacén', clase: 'ancha', val: r => almN(r.alm), html: r => `${esSobrante(r.denom_alm) ? `<span class="ins e-INDETERMINADA">${h(almN(r.alm))}</span>` : h(almN(r.alm))}<small class="bl">${h(r.sis)}</small>` },
   { k: 'cant', t: 'Cantidad', n: 1, val: r => r.cantidad, html: r => `${num(r.cantidad, 2)} <small>${h(r.umb)}</small>` },
   { k: 'valor', t: 'Valor', n: 1, val: v, html: r => `<b data-tip="${pesos(r.valor)}">${millones(r.valor)}</b><small class="bl" data-tip="Parte del valor del filtro">${parte(r.valor, total)}</small>` },
@@ -148,26 +148,26 @@ function resumen(c, F, f, met) {
   return `
     <div class="c12 mosaico cuatro">
       ${cifra({ titulo: 'Valor en bodega', icono: 'moneda', valor: millones(total), sufijo: 'COP', attr: abre('valor', 'lista'), tip: `${pesos(total)} COP`, pie: `<span>${items_(x.length)}</span>` })}
-      ${cifra({ titulo: 'Plata quieta: sobrante de proyecto', icono: 'alerta', valor: millones(vs), sufijo: 'COP', sel: !!kSob && f.denom === kSob, attr: kSob ? filtra(T, 'denom', kSob) : '', tip: `${pesos(vs)} COP · materiales que quedaron de un proyecto y siguen en bodega`, pie: `<span>${items_(sob.length)} · ${porc(vs, suma(fd, v), 1)} del valor</span>` })}
+      ${cifra({ titulo: 'Sobrante de proyecto', icono: 'alerta', valor: millones(vs), sufijo: 'COP', sel: !!kSob && f.denom === kSob, attr: kSob ? filtra(T, 'denom', kSob) : '', tip: `${pesos(vs)} COP · materiales que quedaron de un proyecto y siguen en bodega`, pie: `<span>${items_(sob.length)} · ${porc(vs, suma(fd, v), 1)} del valor</span>` })}
       ${P ? cifra({ titulo: 'Cambio desde el corte anterior', icono: 'reinicio', valor: conSigno(dif), sufijo: 'COP', attr: pon('tab', 'cambios'), tip: conSigno(dif, pesos), pie: `<span>Desde el ${h(fechaDe(P.corte_ant))}${sirve ? '' : ' · todo el inventario'}</span>` }) : ''}
-      ${cifra({ titulo: 'Ítems que suman el 80 %', icono: 'lista', valor: num(K.k80), sufijo: `de ${num(x.length)}`, attr: K.k80 ? abre('pareto', 'lista') : '', tip: `${pesos(K.v80)} COP`, pie: `<span>Los de mayor valor</span>` })}
+      ${cifra({ titulo: 'Ítems que concentran el 80 %', icono: 'lista', valor: num(K.k80), sufijo: `de ${num(x.length)}`, attr: K.k80 ? abre('pareto', 'lista') : '', tip: `${pesos(K.v80)} COP`, pie: `<span>Los de mayor valor</span>` })}
     </div>
-    ${tarjeta({ ancho: 'c7', titulo: 'Dónde está la plata', icono: 'caja', extra: `<span class="fichas">${LEY}${medir(met)}</span>`, cuerpo: barrasDe(F('clas2'), r => r.c2, { ...o, k: 'clas2', sel: f.clas2, tope: 13, que: 'destinos', rot: nombre }) })}
+    ${tarjeta({ ancho: 'c7', titulo: 'Inventario por destino', icono: 'caja', extra: `<span class="fichas">${LEY}${medir(met)}</span>`, cuerpo: barrasDe(F('clas2'), r => r.c2, { ...o, k: 'clas2', sel: f.clas2, tope: 13, que: 'destinos', rot: nombre }) })}
     <div class="c5 inv-pila">
-      ${tarjeta({ ancho: '', titulo: 'En qué almacén', icono: 'caja', cuerpo: barrasDe(fd, r => r.alm, { ...o, k: 'denom', sel: f.denom, rot: almN }) })}
-      ${tarjeta({ ancho: '', titulo: 'De qué módulo', icono: 'resumen', cuerpo: barrasDe(F('mod'), r => r.mod, { ...o, k: 'mod', sel: f.mod, rot: modN }) })}
-      ${tarjeta({ ancho: '', titulo: 'Para qué obra', icono: 'ruta', extra: det ? `<button class="chip puesto" data-a="c1fuera" data-tip="Volver a todas las obras">${h(c1N(GRP1))}${ico('x')}</button>` : '', cuerpo: det ? barrasDe(F('clas1d'), r => r.c1, { ...o, k: 'clas1d', sel: f.clas1d, rot: c1N }) : barrasDe(F('clas1'), r => r.c1g, { ...o, k: 'clas1', sel: f.clas1, rot: c1N }) })}
+      ${tarjeta({ ancho: '', titulo: 'Distribución por almacén', icono: 'caja', cuerpo: barrasDe(fd, r => r.alm, { ...o, k: 'denom', sel: f.denom, rot: almN }) })}
+      ${tarjeta({ ancho: '', titulo: 'Distribución por módulo', icono: 'resumen', cuerpo: barrasDe(F('mod'), r => r.mod, { ...o, k: 'mod', sel: f.mod, rot: modN }) })}
+      ${tarjeta({ ancho: '', titulo: 'Distribución por tipo de obra', icono: 'ruta', extra: det ? `<button class="chip puesto" data-a="c1fuera" data-tip="Volver a todas las obras">${h(c1N(GRP1))}${ico('x')}</button>` : '', cuerpo: det ? barrasDe(F('clas1d'), r => r.c1, { ...o, k: 'clas1d', sel: f.clas1d, rot: c1N }) : barrasDe(F('clas1'), r => r.c1g, { ...o, k: 'clas1', sel: f.clas1, rot: c1N }) })}
     </div>
-    ${tarjeta({ ancho: 'c7', titulo: 'Qué sobrante hay para aprovechar', icono: 'ahorro', cuerpo: barrasDe(fs, r => r.tb, { ...o, k: 'tb', sel: f.tb, tope: 10, que: 'materiales', rot: nombre, sub: k => cant.get(k) }) })}
-    ${tarjeta({ ancho: 'c5', titulo: 'De dónde quedó el sobrante', icono: 'ruta', cuerpo: barrasDe(F('clas2').filter(r => esSobrante(r.denom_alm)), r => r.c2, { ...o, k: 'clas2', sel: f.clas2, tope: 10, que: 'destinos', rot: nombre }) })}`;
+    ${tarjeta({ ancho: 'c7', titulo: 'Sobrantes disponibles por material', icono: 'ahorro', cuerpo: barrasDe(fs, r => r.tb, { ...o, k: 'tb', sel: f.tb, tope: 10, que: 'materiales', rot: nombre, sub: k => cant.get(k) }) })}
+    ${tarjeta({ ancho: 'c5', titulo: 'Sobrantes por origen', icono: 'ruta', cuerpo: barrasDe(F('clas2').filter(r => esSobrante(r.denom_alm)), r => r.c2, { ...o, k: 'clas2', sel: f.clas2, tope: 10, que: 'destinos', rot: nombre }) })}`;
 }
 
 function sistemas(F, f, met) {
   const de = (k, val, tope, que, rot) => barrasDe(F(k), val, { met, k, sel: f[k], tope, que, rot });
   return `
-    ${tarjeta({ ancho: 'c7', titulo: 'Qué material concentra la plata', icono: 'caja', extra: `<span class="fichas">${LEY}${medir(met)}</span>`, cuerpo: de('tb', r => r.tb, 14, 'materiales', nombre) })}
-    ${tarjeta({ ancho: 'c5', titulo: 'De qué tipo es', icono: 'llave', cuerpo: de('tipo', r => r.tp, 14, 'tipos', tipoN) })}
-    ${tarjeta({ titulo: 'De qué sistema', icono: 'ruta', cuerpo: de('sistema', r => r.sis, 10, 'sistemas') })}`;
+    ${tarjeta({ ancho: 'c7', titulo: 'Inventario por material', icono: 'caja', extra: `<span class="fichas">${LEY}${medir(met)}</span>`, cuerpo: de('tb', r => r.tb, 14, 'materiales', nombre) })}
+    ${tarjeta({ ancho: 'c5', titulo: 'Distribución por tipo', icono: 'llave', cuerpo: de('tipo', r => r.tp, 14, 'tipos', tipoN) })}
+    ${tarjeta({ titulo: 'Distribución por sistema', icono: 'ruta', cuerpo: de('sistema', r => r.sis, 10, 'sistemas') })}`;
 }
 
 // Líneas de la evolución: una por módulo y un punto por corte. Entre el último dato de la tabla J. Lozano y el primero del buzón va una marca.
@@ -201,12 +201,12 @@ function evolucion(c) {
     <div class="c12 mosaico cuatro">
       ${cifra({ titulo: mod ? `Valor del ${modN(mod).toLowerCase()}` : 'Valor en bodega', icono: 'moneda', valor: millones(val(ult), 2), sufijo: 'COP', tip: `${pesos(val(ult))} COP`, pie: `<span>Corte del ${h(fechaCorta(ult.f))}</span>` })}
       ${ant ? cifra({ titulo: `Frente al ${uno} anterior`, icono: 'reinicio', valor: conSigno(val(ult) - val(ant)), sufijo: 'COP', tip: conSigno(val(ult) - val(ant), pesos), pie: `<span>${pc(val(ult), val(ant))} desde ${h(rot(ant))}</span>` }) : ''}
-      ${ant ? cifra({ titulo: 'En todo el período', icono: 'calendario', valor: conSigno(val(ult) - val(pri)), sufijo: 'COP', tip: conSigno(val(ult) - val(pri), pesos), pie: `<span>${pc(val(ult), val(pri))} desde ${h(rot(pri))}</span>` }) : ''}
-      ${max && max.d > 0 ? cifra({ titulo: `El ${uno} que más subió`, icono: 'arriba', valor: h(rot(max.p)), pie: `<span>${conSigno(max.d)} COP</span>` }) : ''}
+      ${ant ? cifra({ titulo: 'Variación del período', icono: 'calendario', valor: conSigno(val(ult) - val(pri)), sufijo: 'COP', tip: conSigno(val(ult) - val(pri), pesos), pie: `<span>${pc(val(ult), val(pri))} desde ${h(rot(pri))}</span>` }) : ''}
+      ${max && max.d > 0 ? cifra({ titulo: `${uno === 'mes' ? 'Mes' : 'Corte'} de mayor incremento`, icono: 'arriba', valor: h(rot(max.p)), pie: `<span>${conSigno(max.d)} COP</span>` }) : ''}
     </div>
-    ${tarjeta({ titulo: modo === 'mensual' ? 'Valor en bodega al cierre de cada mes' : 'Valor en bodega en cada corte', icono: 'grafico',
+    ${tarjeta({ titulo: modo === 'mensual' ? 'Valor en bodega al cierre mensual' : 'Valor en bodega por corte', icono: 'grafico',
       extra: `<span class="inv-ley">${parcial ? `<span class="eti" data-tip="Cierre: último corte de cada mes">${MESL[+ult.f.slice(5, 7) - 1]} va parcial</span>` : ''}${mods.map(m => mu(`md${D.mods.indexOf(m)}`, modN(m))).join('')}</span>`, cuerpo: curvas(pts, mods, D.mods, rot, tips) })}
-    ${tarjeta({ ancho: 'c5', titulo: `Cuánto cambió cada ${uno}`, icono: 'reinicio', extra: `<span class="inv-ley">${mu('', 'Subió')}${mu('gris', 'Bajó')}</span>`, cuerpo: diverge([...saltos].reverse().map(z => ({ etiqueta: rot(z.p), valor: z.d, tip: `${fechaCorta(z.p.f)}: ${conSigno(z.d, pesos)}` }))) })}
+    ${tarjeta({ ancho: 'c5', titulo: `Variación por ${uno}`, icono: 'reinicio', extra: `<span class="inv-ley">${mu('', 'Subió')}${mu('gris', 'Bajó')}</span>`, cuerpo: diverge([...saltos].reverse().map(z => ({ etiqueta: rot(z.p), valor: z.d, tip: `${fechaCorta(z.p.f)}: ${conSigno(z.d, pesos)}` }))) })}
     ${tarjeta({ ancho: 'c7', titulo: modo === 'mensual' ? 'Cierres mensuales' : 'Cortes semanales', icono: 'tabla',
       cuerpo: `<div class="rollo"><table class="tabla tg"><thead><tr><th>${modo === 'mensual' ? 'Mes' : 'Corte'}</th>${mods.map(m => `<th class="n">${h(modN(m))}</th>`).join('')}${mod ? '' : '<th class="n">Total</th>'}<th class="n">Cambio</th></tr></thead>
         <tbody>${pts.map((p, i) => [p, i]).reverse().map(([p, i]) => `<tr><td data-tip="${h([p.arch, ORIGEN[p.src] && `Fuente: ${ORIGEN[p.src]}`].filter(Boolean).join(' · '))}">${h(modo === 'mensual' ? mesCorto(p.f.slice(0, 7)) : fechaCorta(p.f))}${modo === 'mensual' ? ` <small>${h(fechaCorta(p.f))}</small>` : ''}</td>${mods.map(m => `<td class="n">${corto(p[m], 2)}</td>`).join('')}
@@ -219,15 +219,15 @@ const DIMS = { clas1: 'Clasificación 1', clas2: 'Clasificación 2', sistema: 'S
 function defMov(c) {
   const D = c.D, igual = k => (m, x) => (m[k] || SIN) === x;
   return {
-    id: TM, cosa: 'materiales', titulo: 'Qué materiales se movieron', icono: 'reinicio', filas: D.movs, por: 10, sinBarra: true, orden: ['dif', -1], fila: m => `class="clic" ${abre(m.i, 'mov')}`,
+    id: TM, cosa: 'materiales', titulo: 'Materiales con movimiento', icono: 'reinicio', filas: D.movs, por: 10, sinBarra: true, orden: ['dif', -1], fila: m => `class="clic" ${abre(m.i, 'mov')}`,
     cols: [
       { k: 'mat', t: 'Material', clase: 'ancha', val: m => m.tx, html: m => `<span class="inv-n">${h(nombre(m.tx) || SIN)}</span><small class="bl">${h(m.mat)}</small>` },
-      { k: 'c2', t: 'Dónde', clase: 'ancha', val: m => m.c2, html: m => `${h(nombre(m.c2) || '—')}<small class="bl">${h(modN(m.mod))} · ${h(almN(m.alm))}</small>` },
-      { k: 'tipo', t: 'Qué pasó', val: m => MOV[m.tipo][0], html: m => `<span class="ins">${ico(MOV[m.tipo][1])}${MOV1[m.tipo]}</span>` },
+      { k: 'c2', t: 'Destino', clase: 'ancha', val: m => m.c2, html: m => `${h(nombre(m.c2) || '—')}<small class="bl">${h(modN(m.mod))} · ${h(almN(m.alm))}</small>` },
+      { k: 'tipo', t: 'Movimiento', val: m => MOV[m.tipo][0], html: m => `<span class="ins">${ico(MOV[m.tipo][1])}${MOV1[m.tipo]}</span>` },
       { k: 'q', t: 'Cantidad', n: 1, val: m => m.q1 - m.q0, html: m => `${num(m.q0, 2)} → ${num(m.q1, 2)}` },
       { k: 'dif', t: 'Cambio de valor', n: 1, val: m => Math.abs(m.dif), html: m => `<b data-tip="${conSigno(m.dif, pesos)}">${conSigno(m.dif)}</b><small class="bl">${millones(m.v0)} → ${millones(m.v1)}</small>` },
     ],
-    filtros: [{ k: 'tipo', t: 'Qué pasó', ops: Object.keys(MOV).filter(k => D.movs.some(m => m.tipo === k)).map(k => [k, MOV[k][0]]), nombre: k => MOV[k] ? MOV[k][0] : k, test: igual('tipo') }, { k: 'mod', t: 'Módulo', ops: opciones(D.movs, m => m.mod, modN), nombre: modN, test: igual('mod') },
+    filtros: [{ k: 'tipo', t: 'Movimiento', ops: Object.keys(MOV).filter(k => D.movs.some(m => m.tipo === k)).map(k => [k, MOV[k][0]]), nombre: k => MOV[k] ? MOV[k][0] : k, test: igual('tipo') }, { k: 'mod', t: 'Módulo', ops: opciones(D.movs, m => m.mod, modN), nombre: modN, test: igual('mod') },
       { k: 'alm', t: 'Almacén', ops: opciones(D.movs, m => m.alm || SIN, almN), nombre: almN, test: igual('alm') }, { k: 'c2', t: 'Clasificación 2', ops: opciones(D.movs, m => m.c2 || SIN, nombre), nombre, test: igual('c2') }],
     busca: m => `${m.mat} ${m.tx} ${m.c2} ${almN(m.alm)} ${m.pep || ''}`,
   };
@@ -256,9 +256,9 @@ function cambios(c, dm) {
     </div>
     ${tarjeta({ ancho: 'c7', titulo: 'Los cambios más grandes', icono: 'reinicio', extra: ley, cuerpo: diverge(top.slice(0, 14).map(m => ({ etiqueta: nombre(m.tx) || m.mat, sub: nombre(m.c2), valor: m.dif, attr: abre(m.i, 'mov'), tip: `${m.mat} · ${m.tx} · ${m.c2 || SIN} · ${conSigno(m.dif, pesos)}` }))) })}
     <div class="c5 inv-pila">
-      ${tarjeta({ ancho: '', titulo: 'Por qué cambió', icono: 'resumen', cuerpo: por(sinTipo, 'tipo', 'tipo', k => MOV[k][0]) })}
-      ${tarjeta({ ancho: '', titulo: 'En qué almacén', icono: 'caja', cuerpo: por(de('alm'), 'alm', 'alm', almN) })}
-      ${tarjeta({ ancho: '', titulo: 'De qué módulo', icono: 'resumen', cuerpo: por(de('mod'), 'mod', 'mod', modN) })}
+      ${tarjeta({ ancho: '', titulo: 'Causa de la variación', icono: 'resumen', cuerpo: por(sinTipo, 'tipo', 'tipo', k => MOV[k][0]) })}
+      ${tarjeta({ ancho: '', titulo: 'Distribución por almacén', icono: 'caja', cuerpo: por(de('alm'), 'alm', 'alm', almN) })}
+      ${tarjeta({ ancho: '', titulo: 'Distribución por módulo', icono: 'resumen', cuerpo: por(de('mod'), 'mod', 'mod', modN) })}
     </div>
     ${tarjetaTabla(c.v, { ...dm, cabecera: `<span class="eti">${plural(x.length, 'material', 'materiales')} · ${millones(suma(x, m => m.v0))} → ${millones(suma(x, m => m.v1))}</span>` })}
     ${tarjeta({ ancho: 'c12', titulo: 'Totales de los dos cortes', icono: 'tabla', extra: hay ? '<span class="eti">De todo el inventario</span>' : '',
@@ -300,7 +300,7 @@ function listaItems(k, c) {
   const D = c.D, x = def(c).F(), [t, sub] = LISTAS[k], rs = k === 'cant' ? [...x].sort((a, b) => b.cantidad - a.cantidad) : k === 'pareto' ? x.slice(0, pareto(x, suma(x, v)).k80) : x, vis = rs.slice(0, 500);
   return ventana({ titulo: t, sub, cuerpo: `
     ${datos([['Ítems', num(rs.length)], ['Valor', `${corto(suma(rs, v))} COP`], ...D.mods.map(m => [modN(m), corto(suma(rs.filter(r => r.mod === m), v))])])}
-    ${rs.length ? `<div class="rollo"><table class="tabla tg"><thead><tr><th>Material</th><th>Dónde</th><th>Sistema</th><th class="n">Cantidad</th><th class="n">Valor</th></tr></thead>
+    ${rs.length ? `<div class="rollo"><table class="tabla tg"><thead><tr><th>Material</th><th>Destino</th><th>Sistema</th><th class="n">Cantidad</th><th class="n">Valor</th></tr></thead>
       <tbody>${vis.map(r => `<tr class="clic" ${abre(r.i)}><td class="ancha"><b>${h(nombre(r.tb))}${diam(r) ? ` · ${h(r.diam)}` : ''}</b><small class="bl">${h(r.material)}</small></td><td class="ancha">${h(nombre(r.c2))}<small class="bl">${h(modN(r.mod))}</small></td><td class="ancha">${h(r.sis)}</td><td class="n">${num(r.cantidad, 2)} ${h(r.umb)}</td><td class="n"><b data-tip="${pesos(r.valor)}">${millones(r.valor)}</b></td></tr>`).join('')}</tbody></table></div>
       ${rs.length > vis.length ? `<p class="nota">Se muestran ${num(vis.length)} de ${items_(rs.length)}.</p>` : ''}` : '<p class="nada-g corta">No hay ítems con este filtro</p>'}` });
 }

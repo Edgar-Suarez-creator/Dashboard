@@ -1,43 +1,40 @@
 /* Estaciones: lo que solo usa este tablero. Todo va bajo .s-estaciones o dentro de la ficha. */
 
 /* Resumen */
-.s-estaciones .hero .mal { color: var(--h-acc); }
-.s-estaciones .tabla .bl.mal { color: var(--acc-t); }
-.s-estaciones .est-ley .mu[data-a] { cursor: pointer; }
-.s-estaciones .est-ley .mu.sel { color: var(--ink); font-weight: 600; box-shadow: 0 2px 0 var(--acc); }
+.s-estaciones .est-le { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.s-estaciones .est-u { color: var(--ink3); }
+.s-estaciones .est-es { cursor: pointer; }
+.s-estaciones .est-es:hover, .s-estaciones .est-es.sel { color: var(--ink); }
+.s-estaciones .est-es.sel { font-weight: 600; box-shadow: 0 2px 0 var(--acc); }
+.s-estaciones .gb-t i.est-pe { background: var(--track); box-shadow: inset 0 0 0 1.5px var(--line2); }
+.s-estaciones .est-alta .gb { flex: 1; align-content: space-between; }
+.s-estaciones .est-sem .gc { flex: 1; min-height: 260px; }
+.s-estaciones .barra-f select.tf { max-width: 150px; }
+.s-estaciones .barra-f .buscar { flex: 0 1 190px; min-width: 130px; }
+.s-estaciones .tabla .bl.mal, .s-estaciones .tabla b.mal { color: var(--acc-t); }
+.s-estaciones .tabla small.dias, .s-estaciones .est-ct { white-space: nowrap; }
+.s-estaciones .est-ct:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* La ruta de madres va en una línea; completa, en su descripción emergente */
+.s-estaciones #t-est td.ancha small.bl { display: block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .s-estaciones p.fichas.est-ley { gap: 6px 16px; margin-top: 14px; }
 .s-estaciones .mu i.lin, .s-estaciones .mu i.hoy { width: 2px; height: 12px; border-radius: 1px; }
 .s-estaciones .mu i.hoy { background: var(--acc); }
 .s-estaciones .mu i.rombo { width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); }
 .s-estaciones .mu i.prd { background: repeating-linear-gradient(135deg, var(--ink3) 0 1px, transparent 1px 4px); box-shadow: inset 0 0 0 1px var(--line2); }
 .s-estaciones .rc { padding: 0 5px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line2); font-size: var(--f1); font-weight: 600; color: var(--ink2); flex: none; }
-.s-estaciones .pista, #dlg .est-h .pista { position: relative; overflow: visible; }
-.s-estaciones .pista i.acento, #dlg .est-h .pista i.acento { background: var(--acc); }
-.s-estaciones .pista u, #dlg .est-h .pista u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--card); }
-/* Pieza negra: lo ejecutado frente a lo programado */
-.s-estaciones .est-hp { display: grid; gap: 12px; margin-bottom: 22px; }
-.s-estaciones .est-hp p { display: flex; gap: 16px; }
-.s-estaciones .hero .pista { height: 10px; background: var(--h-line); }
-.s-estaciones .hero .pista i { background: var(--h-fg); }
-.s-estaciones .hero .pista i.acento { background: var(--h-acc); }
-.s-estaciones .hero .pista u { top: -5px; bottom: -5px; background: var(--h-fg); box-shadow: 0 0 0 1.5px var(--h-bg); }
-.s-estaciones .hero .mu { color: var(--h-mut); }
-.s-estaciones .hero .mu i { background: var(--h-fg); }
-/* El alcance del contrato y la ruta de madres van en una línea; completos, en su descripción emergente */
-.s-estaciones #t-est-al td.ancha small.bl, .s-estaciones #t-est td.ancha small.bl { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.s-estaciones #t-est-al td.ancha small.bl { max-width: 200px; }
-.s-estaciones .tabla small.dias { white-space: nowrap; }
-.s-estaciones .est-hx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 20px; }
-.s-estaciones .est-hx .ins[data-a] { cursor: pointer; }
-.s-estaciones .est-hx .ins.sel { box-shadow: inset 0 0 0 1.5px var(--h-acc); }
-.s-estaciones .est-av { display: grid; grid-template-columns: 80px auto; column-gap: 12px; align-items: center; line-height: 1.25; white-space: nowrap; }
-.s-estaciones .est-av .pista { grid-row: span 2; }
-.s-estaciones .est-av small { color: var(--ink3); }
-.s-estaciones .est-pe { display: grid; gap: 5px; min-width: 170px; }
-.s-estaciones .est-pe small { color: var(--ink3); }
-.s-estaciones #t-est-al tr.sel > :first-child { box-shadow: inset 3px 0 0 var(--acc); padding-left: 12px; }
-.s-estaciones .riesgo li b { font-weight: 500; color: var(--ink3); }
-.s-estaciones .riesgo em.n { color: var(--ink); }
+#dlg .est-h .pista { position: relative; overflow: visible; }
+#dlg .est-h .pista i.acento { background: var(--acc); }
+#dlg .est-h .pista u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--card); }
+
+/* Plan y pronóstico: un carril delgado por contratista */
+.s-estaciones .est-lt .gca-r { row-gap: 8px; }
+.s-estaciones .est-lt .gca-t { height: 32px; }
+.s-estaciones .est-lt .gca-t u { top: -8px; }
+.s-estaciones .est-lt .gca-t u.hoy { z-index: 0; }
+.s-estaciones .est-lt .gca-b { top: 4px; height: 24px; z-index: 1; }
+.s-estaciones .est-lt .gca-b.pend { background: repeating-linear-gradient(135deg, var(--acc) 0 1.5px, var(--card) 1.5px 6px); box-shadow: inset 0 0 0 1.5px var(--acc); color: var(--ink); }
+.s-estaciones .est-lt .gca-b.pend span:not(:empty) { justify-self: start; padding: 0 6px; border-radius: 5px; background: var(--card); }
+@media (max-width: 700px) { .s-estaciones .gca-e { max-width: 112px; font-size: var(--f1); } }
 
 /* Línea de tiempo: cada opción va junta con su rótulo; columna de actividades más ancha, cabecera de semanas y rejilla */
 .s-estaciones .est-op { display: inline-flex; align-items: center; gap: 8px; }
@@ -122,9 +119,3 @@
 #dlg .est-f .fd-d small.bl { display: block; font-weight: 500; color: var(--ink3); }
 #dlg .est-f .fd-d small.bl.mal { color: var(--acc-t); }
 #dlg .est-f .fd-g .fd-d { margin-top: 14px; }
-
-/* En portátil las dos tablas acortan la pista de avance para caber sin desplazamiento lateral. */
-@container vista (max-width: 1100px) {
-  .s-estaciones .est-av { grid-template-columns: 56px auto; column-gap: 8px; }
-  .s-estaciones .est-pe { min-width: 150px; }
-}

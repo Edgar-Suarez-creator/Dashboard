@@ -82,11 +82,11 @@ const FECHA = r => r.S.prog.tipo === 'taladro' ? r.S.prog.ini : r.S.cons.pron ||
 function def(c) {
   const fs = c.D.frentes;
   return {
-    id: T, cosa: 'frentes', titulo: 'Qué destrabar primero', icono: 'alerta', filas: fs, por: 8, sinBarra: true, orden: ['llega', 1],
+    id: T, cosa: 'frentes', titulo: 'Prioridades de gestión', icono: 'alerta', filas: fs, por: 8, sinBarra: true, orden: ['llega', 1],
     cols: [
       { k: 'loc', t: 'Clúster', val: r => r.loc, html: r => `<button class="enl-f" ${abre(r.i)}>${h(r.loc)}</button>${r.mods.length ? `<small class="bl">${h(r.mods.join(' y '))}</small>` : ''}` },
       { k: 'llega', t: 'Taladro', val: r => r.turno, html: r => `<b>${h(llegada(r))}</b><small class="bl">${FECHA(r) ? h(fechaCorta(FECHA(r))) : ''}</small>` },
-      { k: 'frena', t: 'Qué lo frena', clase: 'ancha', val: r => r.nb, html: r => r.nb ? `<ul class="in-al">${r.al.filter(a => a[0] === 'bad').map(a => `<li>${h(a[2])}</li>`).join('')}</ul>` : `<span class="in-ok">${ico('ok')}Nada lo bloquea</span>` },
+      { k: 'frena', t: 'Restricción', clase: 'ancha', val: r => r.nb, html: r => r.nb ? `<ul class="in-al">${r.al.filter(a => a[0] === 'bad').map(a => `<li>${h(a[2])}</li>`).join('')}</ul>` : `<span class="in-ok">${ico('ok')}Nada lo bloquea</span>` },
       { k: 'ready', t: 'Preparación', n: 1, val: r => r.ready, html: r => r.ready == null ? '—' : `${num(r.ready)} %` },
     ],
     filtros: [
@@ -94,7 +94,7 @@ function def(c) {
       { k: 'tal', t: 'Taladro', ops: opciones(fs, r => r.tal), test: (r, x) => r.tal.includes(x) },
       { k: 'loc', t: 'Clúster', ops: opciones(fs, r => r.loc), test: (r, x) => r.loc === x },
       { k: 'sit', t: 'Situación', ops: SITUA.filter(s => fs.some(r => r.sit === s)).map(s => [s, s]), test: (r, x) => r.sit === x },
-      { k: 'fre', t: 'Qué lo frena', ops: opciones(fs, r => r.frena), test: (r, x) => r.frena.includes(x) },
+      { k: 'fre', t: 'Restricción', ops: opciones(fs, r => r.frena), test: (r, x) => r.frena.includes(x) },
       { k: 'pen', t: 'Pendiente', oculto: true, ops: PEND.map(([k, t]) => [k, t]), test: (r, x) => r.pen[x] > 0 },
     ],
     chips: [{ k: 'blo', t: 'Con bloqueo', test: r => r.nb > 0 }],
@@ -108,13 +108,13 @@ function programa(D, fs, f) {
   const vivos = fs.filter(r => [SITUA[0], SITUA[1]].includes(r.sit)); if (!vivos.length) return nada('Ningún taladro en estos frentes');
   const rigs = [...new Set(vivos.flatMap(r => r.tal))].sort();
   return carriles(rigs.map(t => ({ etiqueta: t, barras: vivos.filter(r => r.tal.includes(t)).map(r => ({ ini: r.S.prog.ini, fin: r.S.prog.fin, texto: r.loc, corto: r.loc.replace(/^CASE-0?/, ''), tipo: r.nb ? 'acento' : '', ...alClic(f, 'loc', r.loc),
-    tip: `${r.loc} · ${fechaCorta(r.S.prog.ini)} a ${fechaCorta(r.S.prog.fin)} · ${r.nb ? `lo frena: ${r.frena.join(', ')}` : 'nada lo bloquea'}` })),
+    tip: `${r.loc} · ${fechaCorta(r.S.prog.ini)} a ${fechaCorta(r.S.prog.fin)} · ${r.nb ? `restricción: ${r.frena.join(', ')}` : 'nada lo bloquea'}` })),
   hitos: vivos.filter(r => r.tal.includes(t) && r.S.cons.st !== 'na' && !r.S.cons.done && r.S.cons.pron > r.S.prog.ini).map(r => ({ f: r.S.cons.pron, tip: `${r.loc}: el taladro llega el ${fechaCorta(r.S.prog.ini)} y la construcción se entrega el ${fechaCorta(r.S.cons.pron)}`, attr: abre(r.i, 'cons') })) })),
   { desde: masDias(D.hoy, -45), hasta: vivos.reduce((m, r) => r.S.prog.fin > m ? r.S.prog.fin : m, masDias(D.hoy, 120)), hoy: D.hoy });
 }
 function preparacion(fs, f) {
   const x = fs.filter(r => [SITUA[0], SITUA[1]].includes(r.sit) && r.ready != null); if (!x.length) return nada('Ningún taladro en estos frentes');
-  return barras(x.map(r => ({ etiqueta: r.loc, sub: llegada(r), valor: r.ready, texto: `${num(r.ready)} %`, tipo: r.nb ? 'acento' : '', ...alClic(f, 'loc', r.loc), tip: `${r.loc}: ${num(r.ready)} % listo · ${r.nb ? `lo frena: ${r.frena.join(', ')}` : 'nada lo bloquea'}` })), { max: 100, ticks: [0, 25, 50, 75, 100], fmt: n => `${n} %` });
+  return barras(x.map(r => ({ etiqueta: r.loc, sub: llegada(r), valor: r.ready, texto: `${num(r.ready)} %`, tipo: r.nb ? 'acento' : '', ...alClic(f, 'loc', r.loc), tip: `${r.loc}: ${num(r.ready)} % listo · ${r.nb ? `restricción: ${r.frena.join(', ')}` : 'nada lo bloquea'}` })), { max: 100, ticks: [0, 25, 50, 75, 100], fmt: n => `${n} %` });
 }
 function frenos(fs, f) {
   const m = new Map(); fs.forEach(r => r.frena.forEach(k => m.set(k, (m.get(k) || []).concat(r)))); if (!m.size) return nada('Nada bloquea estos frentes');
@@ -150,11 +150,11 @@ export function vista(c) {
       ${cifra({ titulo: 'Equipos sin llegar', icono: 'caja', valor: num(eq), pie: `<span>${num(sc)} todavía sin compra</span>` })}
       ${cifra({ titulo: 'Vencidos y devueltos', icono: 'reloj', valor: num(venc), pie: '<span>Certificados, dossieres y equipos</span>' })}
     </div>
-    ${tarjeta({ titulo: 'Cuándo llega cada taladro', icono: 'calendario', extra: ley(bloq, '<span class="mu"><i class="in-ro"></i>Construcción entrega después</span>'), cuerpo: programa(D, sin('loc'), f) })}
-    ${tarjeta({ ancho: 'c7', titulo: 'Qué tan listo está cada clúster', icono: 'grafico', extra: ley(bloq), cuerpo: preparacion(sin('loc'), f) })}
-    <div class="c5 in-col">${tarjeta({ ancho: '', titulo: 'Qué frena el arranque', icono: 'alerta', extra: '<small class="in-u">Frentes bloqueados</small>', cuerpo: frenos(sin('fre'), f) })}
+    ${tarjeta({ titulo: 'Llegada de taladros por clúster', icono: 'calendario', extra: ley(bloq, '<span class="mu"><i class="in-ro"></i>Construcción entrega después</span>'), cuerpo: programa(D, sin('loc'), f) })}
+    ${tarjeta({ ancho: 'c7', titulo: 'Preparación por clúster', icono: 'grafico', extra: ley(bloq), cuerpo: preparacion(sin('loc'), f) })}
+    <div class="c5 in-col">${tarjeta({ ancho: '', titulo: 'Restricciones para el arranque', icono: 'alerta', extra: '<small class="in-u">Frentes bloqueados</small>', cuerpo: frenos(sin('fre'), f) })}
     ${tarjeta({ ancho: '', titulo: 'Avance de certificación', icono: 'visto', cuerpo: certificacion(fs) })}</div>
-    ${tarjeta({ ancho: 'c6', titulo: 'Dónde faltan equipos', icono: 'caja', extra: ley(mu('acento', 'Sin compra'), mu('', 'Comprado')), cuerpo: equipos(sin('loc'), f) })}
+    ${tarjeta({ ancho: 'c6', titulo: 'Equipos pendientes por clúster', icono: 'caja', extra: ley(mu('acento', 'Sin compra'), mu('', 'Comprado')), cuerpo: equipos(sin('loc'), f) })}
     ${tarjeta({ ancho: 'c6', titulo: 'Vencidos y pendientes', icono: 'reloj', extra: ley(mu('acento', 'Vencido o devuelto'), mu('', 'Abierto')), cuerpo: pendientes(sin('pen'), f) })}
     ${tarjeta({ titulo: 'Avance de construcción', icono: 'llave', extra: ley(mu('acento', 'Atrasado'), mu('', 'Al día'), mu('gris', 'Programado')), cuerpo: construccion(sin('loc'), f) })}
     ${tarjetaTabla(c.v, d)}

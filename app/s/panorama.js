@@ -1,13 +1,13 @@
 // Panorama 3 meses: qué le falta a cada clúster antes de que entre el taladro, las asistencias cercanas y los equipos por llegar.
 // Lee DATA de la página publicada del tablero; el estado de cada clúster y las cifras ya vienen calculados. Inventario: inventario/04_panorama.md
 import { h, ico, num, mu, filtra } from '../util.js';
-import { partida, minicols } from '../graficos.js';
+import { barras, carriles, series } from '../graficos.js';
 import { tarjetaTabla, barraFiltros, filtrar, estadoTabla, opciones } from '../tabla.js';
-import { MESES, cifra, tarjeta, nada, pestanas, datos, ficha as ventana, fechaCorta, diasEntre, masDias, plural, suma, gantt, pon, abre, boton } from '../comun.js';
+import { MESES, cifra, tarjeta, nada, pestanas, datos, ficha as ventana, fechaCorta, diasEntre, masDias, plural, suma, abre } from '../comun.js';
 
 export const estilos = true;
 const T = 'pan', TA = 'pan-at', TL = 'pan-lleg';
-export const NIVEL = ['Listo', 'Con pendientes', 'En riesgo'], BARRA = ['', 'pend', 'acento'];
+export const NIVEL = ['Listo', 'Con pendientes', 'En riesgo'];
 export const REGLA = [
   'Sin pendientes',
   'Equipo en bodega por entregar, ODB sin llegar con más margen, ETA vencida en tracking, asistencia sin ODS, certificados o pendientes (punch) abiertos, HC1 próximo a vencer sin entregar, AC1 pendiente, garantía abierta o no conformidad abierta',
@@ -34,7 +34,6 @@ const frase = t => { const s = String(t || ''); return s && s === s.toUpperCase(
 const tal = t => h(t).replace(/(\d) HP\b/g, '$1&nbsp;HP');   // «1500 HP» no se parte entre renglones
 const enDias = d => d === 0 ? 'hoy' : d < 0 ? `hace ${plural(-d, 'día', 'días')}` : `en ${plural(d, 'día', 'días')}`;
 const pesos = n => n == null ? '—' : `$ ${num(Math.round(n))}`;
-const plano = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const v = x => x == null || x === '' ? '—' : h(x);
 const junta = (...xs) => xs.map(x => String(x ?? '').trim()).filter(Boolean).join(' · ');
 const bl = (t, clase = '') => t ? `<small class="bl${clase ? ' ' + clase : ''}">${t}</small>` : '';
@@ -97,25 +96,30 @@ const insReq = e => ins(...(REQ[e] || ['sin', 'Sin estado']));
 const FALTA = { 'Pendiente comprar': 'mal', 'Con ODB sin llegar': 'pend' };
 const insEtapa = e => ins(/^[67]\./.test(e) ? 'ok' : /^[01]\./.test(e) ? 'mal' : 'pend', e);
 const muestra = col => col === 'r' ? '<i class="m-acento"></i>' : col === 'y' ? '<i class="m-pend"></i>' : '';
-const cuenta = (k, key) => { const x = k.cta[key], at = `${abre(k.i, key)} data-tip="${h(x.tip)}"`; return x.col === 'r' ? `<button class="ins e-INDETERMINADA" ${at}>${x.txt}</button>` : x.col === 'y' ? `<button class="ins" ${at}><i class="m-pend"></i>${x.txt}</button>` : `<button class="pan-ok" ${at}>${x.txt}</button>`; };
 // Va a otra pestaña y, si se pide, deja puesto un filtro de su tabla.
 const va = (tab, t = '', k = '', val = '') => `data-a="va" data-tab="${tab}"${t ? ` data-t="${t}" data-k="${k}" data-val="${h(val)}"` : ''}`;
 
 // --- Tablas y filtros -----------------------------------------------------------------
+const ENTRA = [['sitio', 'Ya en sitio'], ['30', 'En 30 días o menos'], ['60', 'En 31 a 60 días'], ['90', 'En más de 60 días']];
+const entraDe = k => k.dentro ? 'sitio' : k.dias <= 30 ? '30' : k.dias <= 60 ? '60' : '90';
+// Lo que se cuenta en cada frente, dicho como pendiente.
+const FRENTE = { req: 'Equipos sin entregar', at: 'Asistencias sin cerrar', trk: 'Materiales por recibir', inv: 'Material en bodega', cert: 'Certificados y punch', hc1: 'HC1 sin entregar', ac1: 'AC1 sin cerrar', gar: 'Garantías abiertas', ncr: 'No conformidades' };
 function defCl(c) {
   const D = c.D;
   const d = {
-    id: T, cosa: 'clústeres', titulo: 'Clústeres', icono: 'lista', filas: D.clusters, por: 25, sinBarra: true,
+    id: T, cosa: 'clústeres', titulo: 'Clústeres', icono: 'lista', filas: D.clusters, por: 10, sinBarra: true, orden: ['nivel', -1],
     cabecera: `<button class="btn mini" ${abre('todos', 'req')}>${ico('tabla')}Ver un detalle en todos</button>`,
     cols: [
-      { k: 'loc', t: 'Clúster', val: k => k.tit, html: k => `<b>${h(k.tit)}</b>${bl(tal(k.taladro))}${bl(h(k.nota))}` },
-      { k: 'ini', t: 'Entrada del taladro', val: k => k.ini, html: k => `${h(fechaCorta(k.ini))}${bl(k.dentro ? 'en sitio' : enDias(k.dias))}${bl(`sale ${h(fechaCorta(k.fin))}`)}` },
-      { k: 'nivel', t: 'Estado', val: k => k.nivel, html: k => `${insNivel(k.nivel)}${bl(plural(k.motivos.length, 'motivo', 'motivos'))}` },
-      ...SEC.map(([key, t]) => ({ k: key, t, val: k => k.cta[key].n, html: k => `${cuenta(k, key)}${key === 'at' && k.ats[0] ? `<small class="bl nb${k.ats[0].riesgo ? ' mal' : ''}" data-tip="${h(`Próxima: ${k.ats[0].id} · ${fechaCorta(k.ats[0].f)} · ${enDias(k.ats[0].d)}${k.ats[0].sin_ods ? ' · sin ODS' : ''}`)}">próx. ${diaMes(k.ats[0].f)}</small>` : ''}` })),
+      { k: 'loc', t: 'Clúster', val: k => k.tit, html: k => `<button class="enl-f" ${abre(k.i)}>${h(k.tit)}</button>${bl(tal(k.taladro))}` },
+      { k: 'ini', t: 'Entrada del taladro', val: k => k.ini, html: k => `<b>${h(fechaCorta(k.ini))}</b>${bl(k.dentro ? `en sitio, sale el ${h(diaMes(k.fin))}` : enDias(k.dias))}` },
+      { k: 'nivel', t: 'Estado', val: k => k.nivel, html: k => insNivel(k.nivel) },
+      { k: 'motivos', t: 'Pendientes', clase: 'ancha', val: k => k.motivos.length, html: k => k.motivos.length ? `${k.motivos.slice(0, 2).map(m => `<span class="pan-m">${h(m)}</span>`).join('')}${k.motivos.length > 2 ? bl(`y ${plural(k.motivos.length - 2, 'motivo', 'motivos')} más`) : ''}` : 'Nada pendiente' },
     ],
     filtros: [
       { k: 'nivel', t: 'Estado', ops: [], test: (k, x) => String(k.nivel) === x },
       { k: 'taladro', t: 'Taladro', ops: opciones(D.clusters, k => k.taladro), test: (k, x) => k.taladro === x },
+      { k: 'entra', t: 'Entrada', ops: ENTRA.filter(([v]) => D.clusters.some(k => entraDe(k) === v)), test: (k, x) => entraDe(k) === x },
+      { k: 'frente', t: 'Pendiente', ops: Object.entries(FRENTE), test: (k, x) => !!k.cta[x] && k.cta[x].n > 0 },
     ],
     busca: k => `${k.tit} ${k.nombre} ${k.taladro} ${k.nota} ${k.motivos.join(' ')}`,
     fila: k => `class="clic" ${abre(k.i)}`,
@@ -124,142 +128,140 @@ function defCl(c) {
   d.filtros[0].ops = [2, 1, 0].map(n => [String(n), `${NIVEL[n]} · ${sinNivel.filter(k => k.nivel === n).length}`]);
   return d;
 }
+const conOds = o => String(o || '').toUpperCase() === 'POR DEFINIR' || !o ? 'por definir' : o;
 function defAt(c) {
   const D = c.D, igual = k => (a, x) => a[k] === x;
   return {
-    id: TA, cosa: 'asistencias', titulo: 'Asistencias técnicas cercanas', icono: 'llave', filas: D.ats, por: 25, sinBarra: true, orden: ['f', 1],
-    cabecera: `<span class="eti">próximos 90 días · control de asistencias del ${h(fechaHora(D.meta.fuentes.asistencias))}</span>`,
+    id: TA, cosa: 'asistencias', titulo: 'Asistencias por fecha', icono: 'lista', filas: D.ats, por: 10, sinBarra: true, orden: ['f', 1],
+    cabecera: `<span class="eti" data-tip="Control de asistencias del ${h(fechaHora(D.meta.fuentes.asistencias))}">Próximos 90 días</span>`,
     cols: [
-      { k: 'f', t: 'Fecha', val: a => a.f, html: a => `${h(fechaCorta(a.f))}${bl(enDias(a.d))}` },
-      { k: 'id', t: 'AT', val: a => a.id, html: a => `<b>${h(a.id)}</b>` },
-      { k: 'ven', t: 'Vendor · equipo', clase: 'ancha', val: a => a.ven, html: a => `${h(a.ven)}${bl(`${h(a.eq)} · ODS ${h(String(a.ods).toUpperCase() === 'POR DEFINIR' ? 'por definir' : a.ods)}`)}` },
-      { k: 'ubic', t: 'Ubicación', val: a => a.ubic, html: a => h(a.ubic) },
-      { k: 'g', t: 'Plazo', val: a => a.d, html: a => PLAZO[a.g] },
-      { k: 'etapa', t: 'Estado', val: a => a.etapa, html: a => `<span class="fichas">${ins(a.sin_ods ? 'mal' : '', a.etapa)}${a.riesgo ? '<span class="ins min" data-tip="A 30 días o menos y sin ODS"><i></i>En riesgo</span>' : ''}</span>` },
+      { k: 'f', t: 'Fecha', val: a => a.f, html: a => `<b>${h(fechaCorta(a.f))}</b>${bl(enDias(a.d))}` },
+      { k: 'ven', t: 'Asistencia', clase: 'ancha', val: a => a.ven, html: a => `<b>${h(a.ven)}</b>${bl(`${h(a.id)} · ${h(a.eq)}`)}` },
+      { k: 'ubic', t: 'Clúster', val: a => a.ubic, html: a => h(a.ubic) },
+      { k: 'ods', t: 'ODS', val: a => conOds(a.ods), html: a => a.sin_ods ? ins('mal', 'Sin ODS') : h(conOds(a.ods)) },
+      { k: 'etapa', t: 'Estado', val: a => a.etapa, html: a => `${h(sinNum(a.etapa))}${a.riesgo ? bl('30 días o menos y sin ODS', 'mal') : ''}` },
     ],
     filtros: [
       { k: 'plazo', t: 'Plazo', ops: PLAZO.map((t, i) => [String(i), t]), test: (a, x) => String(a.g) === x },
       { k: 'ven', t: 'Vendor', ops: opciones(D.ats, a => a.ven), test: igual('ven') },
-      { k: 'ubic', t: 'Ubicación', ops: opciones(D.ats, a => a.ubic), test: igual('ubic') },
+      { k: 'ubic', t: 'Clúster', ops: opciones(D.ats, a => a.ubic), test: igual('ubic') },
+      { k: 'etapa', t: 'Estado', ops: opciones(D.ats, a => a.etapa).map(o => { const v = Array.isArray(o) ? o[0] : o; return [v, sinNum(v)]; }), test: igual('etapa') },
     ],
     chips: [{ k: 'sinods', t: 'Sin ODS', test: a => a.sin_ods }, { k: 'riesgo', t: 'En riesgo', test: a => a.riesgo }],
     busca: a => `${a.id} ${a.ven} ${a.eq} ${a.ubic} ${a.ods} ${a.etapa}`,
     fila: a => a.ci >= 0 ? `class="clic" ${abre(a.ci, 'at')}` : '',
   };
 }
+const sinNum = e => String(e || '').replace(/^\d\.\s*/, '');
 function defLleg(c) {
   const D = c.D, igual = k => (l, x) => l[k] === x;
   return {
-    id: TL, cosa: 'equipos', titulo: 'Equipos mayores con ODB abierta', icono: 'caja', filas: D.llegadas, por: 25, sinBarra: true, orden: ['eta', 1],
-    cabecera: `<span class="eti">tracking del ${h(fechaCorta(D.meta.fuentes.tracking))}</span>`,
+    id: TL, cosa: 'equipos', titulo: 'Equipos por fecha de llegada', icono: 'lista', filas: D.llegadas, por: 10, sinBarra: true, orden: ['eta', 1],
+    cabecera: `<span class="eti">Tracking del ${h(fechaCorta(D.meta.fuentes.tracking))}</span>`,
     cols: [
-      { k: 'eta', t: 'ETA', val: l => l.eta, html: l => l.eta ? `${l.g ? h(fechaCorta(l.eta)) : `<span data-tip="${LLEGA[0]}">${ins('mal', fechaCorta(l.eta))}</span>`}${bl(enDias(l.d))}` : ins('sin', LLEGA[3]) },
-      { k: 'tipo', t: 'Equipo', clase: 'ancha', val: l => l.tipo, html: l => h(l.tipo) },
-      { k: 'prov', t: 'Proveedor · ODB', clase: 'ancha', val: l => l.prov, html: l => `${h(l.prov)}${bl(`ODB ${h(l.odb)}`)}` },
-      { k: 'sp', t: 'Para', val: l => l.sp, html: l => `${h(l.mod)} · ${h(l.sp)}` },
-      { k: 'est', t: 'Estado de la ODB', val: l => l.est, html: l => est(l.est) || '—' },
+      { k: 'eta', t: 'Llegada', val: l => l.eta, html: l => l.eta ? `<b class="${l.g ? '' : 'mal'}">${h(fechaCorta(l.eta))}</b>${bl(l.g ? enDias(l.d) : enDias(l.d), l.g ? '' : 'mal')}` : LLEGA[3] },
+      { k: 'tipo', t: 'Equipo', clase: 'ancha', val: l => l.tipo, html: l => `<b>${h(l.tipo)}</b>${bl(`ODB ${h(l.odb)}`)}` },
+      { k: 'prov', t: 'Proveedor', clase: 'ancha', val: l => l.prov, html: l => h(l.prov) },
+      { k: 'sp', t: 'Para', val: l => l.sp, html: l => `${h(l.sp)}${bl(h(l.mod))}` },
+      { k: 'est', t: 'Orden de compra', val: l => l.est, html: l => ins(vencOdb(l) ? 'mal' : '', frase(l.est) || 'Sin estado') },
     ],
     filtros: [
       { k: 'g', t: 'Llegada', ops: LLEGA.map((t, i) => [String(i), t]).filter(([i]) => D.llegadas.some(l => String(l.g) === i)), nombre: i => LLEGA[+i], test: (l, x) => String(l.g) === x },
       { k: 'prov', t: 'Proveedor', ops: opciones(D.llegadas, l => l.prov), test: igual('prov') },
       { k: 'sp', t: 'Para', ops: opciones(D.llegadas, l => l.sp), test: igual('sp') },
+      { k: 'est', t: 'Orden', ops: [...new Set(D.llegadas.map(l => l.est))].map(e => [e, frase(e) || 'Sin estado']), test: igual('est') },
+      { k: 'mes', t: 'Mes', oculto: true, ops: mesesLl(D).map(m => [m, `${MESES[+m.slice(5) - 1]} ${m.slice(0, 4)}`]), test: (l, x) => String(l.eta || '').slice(0, 7) === x },
     ],
     busca: l => `${l.tipo} ${l.prov} ${l.odb} ${l.mod} ${l.sp} ${l.est}`,
   };
 }
+const mesesLl = D => { const f = D.llegadas.map(l => l.eta).filter(Boolean).sort(), r = []; for (let m = (f[0] || '').slice(0, 7); f.length && m <= f.at(-1).slice(0, 7); m = masDias(`${m}-28`, 5).slice(0, 7)) r.push(m); return r; };
+const vencOdb = l => /VENCID/i.test(l.est || '');
+
+// --- Piezas de las tres pestañas ------------------------------------------------------
+const ley = (...x) => `<span class="pan-le">${x.join('')}</span>`;
+const alClic = (t, f, k, x) => ({ sel: String(f[k] ?? '') === String(x), attr: filtra(t, k, x) });
+const TONO = ['gris', '', 'acento'];   // nivel del clúster en la línea de tiempo: gris listo · negro con pendientes · naranja en riesgo
+const hito = (f, tip, attr, mal) => ({ f, tip, attr: `class="${mal ? 'pan-no' : ''}" ${attr}` });
+// Cuenta de filas por una clave, de mayor a menor: [clave, filas]
+const porClave = (xs, k) => { const m = new Map(); xs.forEach(x => (m.get(x[k]) || m.set(x[k], []).get(x[k])).push(x)); return [...m].sort((a, b) => b[1].length - a[1].length || String(a[0]).localeCompare(String(b[0]))); };
 
 // --- Clústeres --------------------------------------------------------------------
-// Próximas semanas: la entrada del taladro a cada clúster, las llegadas de equipo mayor y las asistencias.
-function semanas(D, vis) {
-  const hoy = D.meta.hoy, de = new Map(D.clusters.flatMap(k => [[k.nombre, k], [k.loc, k]])), llegan = D.hitos.filter(x => x.k !== 'parada').length;
-  const filas = [
-    { etiqueta: 'Semana del', clase: 'sem', barras: D.semanas.map(s => ({ ini: s, fin: masDias(s, 6), tipo: 'sem', texto: diaMes(s) })) },
-    ...D.taladros.map(t => ({ etiqueta: t.t, sub: plural(t.bars.length, 'clúster', 'clústeres'), barras: t.bars.map(b => { const k = de.get(b.n);
-      return { ini: b.ini, fin: b.fin, tipo: k && !vis.has(k.i) ? 'gris' : BARRA[b.nivel] || '', texto: b.n, tip: `${b.n} · ${fechaCorta(b.ini)} → ${fechaCorta(b.fin)} · ${(NIVEL[b.nivel] || '').toLowerCase()}`, attr: k ? abre(k.i) : '' }; }) })),
-    { etiqueta: 'Hitos', sub: [plural(llegan, 'llegada de equipo mayor', 'llegadas de equipo mayor'), D.hitos.length > llegan ? plural(D.hitos.length - llegan, 'parada', 'paradas') : ''].filter(Boolean).join(' · '),
-      hitos: D.hitos.map(x => ({ f: x.f, tipo: x.k === 'parada' ? 'gris' : '', tip: `${fechaCorta(x.f)} · ${x.k === 'parada' ? 'Parada · ' : ''}${x.t}`, attr: pon('tab', 'equipos') })) },
-    { etiqueta: 'Asistencias técnicas', sub: `${plural(D.ats.length, 'cercana', 'cercanas')}`, hitos: D.ats.map(a => ({ f: a.f, tipo: a.sin_ods ? 'acento' : '', tip: `${fechaCorta(a.f)} · ${a.id} · ${a.ven} · ${a.ubic} · ${a.etapa}`, attr: pon('tab', 'ats') })) },
-  ];
-  return gantt(filas, { desde: masDias(hoy, -2), hasta: D.meta.fin, hoy, px: 9, marcas: D.semanas.slice(1).map(s => ({ f: s, clase: 'sem' })) });
-}
-
 function clusters(c, d, f, F) {
-  const D = c.D, K = D.kpi, x = F(), base = F('nivel'), n = v => base.filter(k => k.nivel === v).length, vis = new Set(x.map(k => k.i));
-  const prox = D.clusters.filter(k => !k.dentro).sort((a, b) => a.ini.localeCompare(b.ini))[0], nAt = D.ats.length, nLl = D.llegadas.length, porG = (xs, g) => xs.filter(o => o.g === g).length;
-  const riesgo = base.filter(k => k.nivel === 2), parada = D.hitos.some(o => o.k === 'parada');
-  const reqs = D.clusters.flatMap(k => k.req), nReq = e => reqs.filter(r => r.est === e).length, sinLlegar = reqs.length - nReq('entregado') - nReq('bodega');
+  const D = c.D, x = F(), base = F('nivel'), n = v => base.filter(k => k.nivel === v).length, vis = new Set(x.map(k => k.i)), todos = x.length === D.clusters.length, hoy = D.meta.hoy;
+  const de = new Map(D.clusters.flatMap(k => [[k.nombre, k], [k.loc, k]])), prox = x.filter(k => !k.dentro).sort((a, b) => a.ini.localeCompare(b.ini))[0];
+  const ats = D.ats.filter(a => todos || vis.has(a.ci)), faltan = D.faltan.filter(o => todos || vis.has(o.ci)), sinOds = ats.filter(a => a.sin_ods).length;
+  const orden = [...x].sort((a, b) => a.ini.localeCompare(b.ini)), bf = F('frente'), frentes = SEC.map(([key]) => { const ks = bf.filter(k => k.cta[key].n > 0), r = ks.filter(k => k.cta[key].col === 'r').length; return { key, n: ks.length, r }; }).sort((a, b) => b.n - a.n || b.r - a.r);
+  const nReq = (k, e) => k.req.filter(r => r.est === e).length, reqs = x.flatMap(k => k.req), nE = reqs.filter(r => r.est === 'entregado').length, nB = reqs.filter(r => r.est === 'bodega').length;
+  const cert = x.map(k => ({ k, a: suma(k.d_hc1, o => o.cert), b: suma(k.d_hc1, o => o.pend) })).filter(o => o.a + o.b).sort((p, q) => q.a + q.b - p.a - p.b), hc = x.map(k => ({ k, a: k.cta.hc1.n, b: k.cta.ac1.n })).filter(o => o.a + o.b).sort((p, q) => q.a + q.b - p.a - p.b);
+  const taladros = D.taladros.map(t => ({ t: t.t, bars: t.bars.filter(b => { const k = de.get(b.n); return !k || vis.has(k.i); }) })).filter(t => t.bars.length), llegan = todos ? D.hitos : [];
   return `
-    <section class="hero c5${f.nivel === '2' ? ' sel' : ''}" ${filtra(T, 'nivel', '2')} ${boton} data-tip="${h(REGLA[2])}"><header><span class="hero-ic">${ico('alerta')}</span><div><span class="eti">Clústeres en riesgo</span></div>
-      <span class="hero-i"><span class="ins">ventana de ${plural(D.semanas.length, 'semana', 'semanas')}</span></span></header>
-      <p class="xl">${num(n(2))}<small class="suf">de ${plural(base.length, 'entrada de taladro', 'entradas de taladro')}</small></p>
-      ${riesgo.length ? `<ul class="pan-rg">${riesgo.slice(0, 3).map(k => `<li ${abre(k.i)} ${boton}><b>${h(k.tit)}</b><span>${h(k.taladro)}</span><em>${k.dentro ? 'en sitio' : enDias(k.dias)}</em></li>`).join('')}${riesgo.length > 3 ? `<li class="mas"><span>y ${num(riesgo.length - 3)} más</span></li>` : ''}</ul>` : ''}
-      <div class="trio"><div><span class="eti">Listos</span><b class="dato">${num(n(0))}</b></div>
-        ${prox ? `<div ${abre(prox.i)} ${boton}><span class="eti">Próxima entrada</span><b class="dato">${h(prox.tit)}</b><span class="eti">${h(fechaCorta(prox.ini))} · ${enDias(prox.dias)}</span></div>` : ''}
-        <div ${va('equipos')} ${boton}><span class="eti">Equipos de la ruta sin entregar</span><b class="dato">${num(K.faltan)}</b></div></div>
-    </section>
-    <div class="c7 mosaico">
-      ${cifra({ titulo: 'Con pendientes', icono: 'reloj', valor: num(n(1)), sufijo: `de ${num(base.length)}`, sel: f.nivel === '1', attr: filtra(T, 'nivel', '1'), tip: REGLA[1],
-        grafico: partida([2, 1, 0].map(v => ({ valor: n(v), clase: ['on', 'pend', 'acento'][v], tip: `${NIVEL[v]}: ${n(v)}` }))), pie: `${mu('acento', `En riesgo ${n(2)}`)}${mu('on', `Listos ${n(0)}`)}` })}
-      ${cifra({ titulo: 'Asistencias en 30 días', icono: 'llave', valor: num(K.at30), sufijo: `de ${num(nAt)}`, attr: va('ats', TA, 'plazo', '0'),
-        grafico: minicols(PLAZO.map((t, g) => ({ valor: porG(D.ats, g), tipo: g ? '' : 'acento', tip: `${t}: ${porG(D.ats, g)}` }))), pie: '<span>cercanas, a 90 días</span>' })}
-      ${cifra({ titulo: 'Asistencias sin ODS', icono: 'doc', valor: num(K.at_sin), sufijo: `de ${num(nAt)}`, attr: va('ats', TA, 'sinods', '1'),
-        grafico: partida([{ valor: K.at_sin, clase: 'acento', tip: `Sin ODS: ${K.at_sin}` }, { valor: nAt - K.at_sin, clase: 'on', tip: `Con ODS: ${nAt - K.at_sin}` }]), pie: `${mu('acento', 'Sin ODS')}${mu('on', 'Con ODS')}` })}
-      ${cifra({ titulo: 'Equipos en bodega', icono: 'caja', valor: num(K.bodega), sufijo: `de ${num(reqs.length)} de la ruta`, attr: abre('bodega', 'lista'), tip: 'Por entregar al contratista',
-        grafico: partida([{ valor: nReq('entregado'), clase: 'on', tip: `Entregados: ${nReq('entregado')}` }, { valor: nReq('bodega'), clase: 'pend', tip: `En bodega: ${nReq('bodega')}` }, { valor: sinLlegar, clase: 'acento', tip: `Sin llegar, por comprar o sin estado: ${sinLlegar}` }]),
-        pie: `${mu('on', `Entregados ${nReq('entregado')}`)}${mu('acento', `Faltan ${sinLlegar}`)}` })}
-      ${cifra({ titulo: 'Equipos mayores por llegar', icono: 'ruta', valor: num(K.llegan), sufijo: `de ${num(nLl)}`, attr: va('equipos'),
-        grafico: minicols(LLEGA.map((t, g) => ({ valor: porG(D.llegadas, g), tipo: g ? '' : 'acento', tip: `${t}: ${porG(D.llegadas, g)}` }))), pie: '<span>con ODB abierta</span>' })}
-      ${cifra({ titulo: 'Equipos con ETA vencida', icono: 'alerta', valor: num(K.vencidas), sufijo: `de ${num(nLl)}`, attr: va('equipos', TL, 'g', '0'),
-        grafico: partida([{ valor: K.vencidas, clase: 'acento', tip: `ETA vencida: ${K.vencidas}` }, { valor: nLl - K.vencidas, clase: 'gris', tip: `Las demás: ${nLl - K.vencidas}` }]), pie: '<span>equipos mayores</span>' })}
+    <div class="c12 mosaico cuatro">
+      ${cifra({ titulo: 'Clústeres en riesgo', icono: 'alerta', valor: num(n(2)), sufijo: `de ${num(base.length)}`, ...alClic(T, f, 'nivel', '2'), tip: REGLA[2], pie: `<span>${num(n(1))} con pendientes · ${plural(n(0), 'listo', 'listos')}</span>` })}
+      ${prox ? cifra({ titulo: 'Próxima entrada', icono: 'calendario', valor: num(prox.dias), sufijo: prox.dias === 1 ? 'día' : 'días', attr: abre(prox.i), pie: `<span>${h(prox.tit)} · ${h(fechaCorta(prox.ini))}</span>` }) : cifra({ titulo: 'Próxima entrada', icono: 'calendario', valor: '—', pie: '<span>Ninguna por entrar</span>' })}
+      ${cifra({ titulo: 'Equipos sin llegar', icono: 'caja', valor: num(faltan.length), sufijo: `de ${num(reqs.length)}`, attr: abre('faltan', 'lista'), tip: 'Equipos de la ruta con ODB sin llegar, por comprar o sin estado', pie: `<span>${num(nE)} entregados · ${num(nB)} en bodega</span>` })}
+      ${cifra({ titulo: 'Asistencias sin ODS', icono: 'doc', valor: num(sinOds), sufijo: `de ${num(ats.length)}`, attr: va('ats', TA, 'sinods', '1'), pie: '<span>En los próximos 90 días</span>' })}
     </div>
-    ${tarjeta({ ancho: 'c12', titulo: `Próximas ${D.semanas.length} semanas`, icono: 'calendario', cuerpo: semanas(D, vis),
-      extra: `${mu('acento', 'En riesgo')}${mu('pend', 'Con pendientes')}${mu('on', 'Listo')}${vis.size < D.clusters.length ? mu('gris', 'Fuera del filtro') : ''}<span class="mu"><i class="rombo"></i>Llegada o asistencia</span><span class="mu"><i class="rombo acento"></i>Asistencia sin ODS</span>${parada ? '<span class="mu"><i class="rombo gris"></i>Parada</span>' : ''}<span class="mu"><i class="hoy"></i>Hoy</span>` })}
+    ${tarjeta({ titulo: `Próximas ${D.semanas.length} semanas`, icono: 'calendario', extra: ley(mu('acento', 'En riesgo'), mu('on', 'Con pendientes'), mu('gris', 'Listo'), '<span class="mu"><i class="rombo"></i>Llegada o asistencia</span>', '<span class="mu"><i class="rombo acento"></i>Asistencia sin ODS</span>'),
+      cuerpo: carriles([...taladros.map(t => ({ etiqueta: t.t.replace(/\s*-\s*\d+\s*HP/i, ''), barras: t.bars.map(b => { const k = de.get(b.n); return { ini: b.ini, fin: b.fin, texto: b.n, corto: String(b.n).replace(/^[A-Z]+-0*/, ''), tipo: TONO[b.nivel] || '', tip: `${b.n} · ${fechaCorta(b.ini)} → ${fechaCorta(b.fin)} · ${(NIVEL[b.nivel] || '').toLowerCase()}`, attr: k ? abre(k.i) : '' }; }) })),
+        ...(llegan.length ? [{ etiqueta: 'Llegada de equipos', barras: [], hitos: llegan.map(o => hito(o.f, `${fechaCorta(o.f)} · ${o.k === 'parada' ? 'Parada · ' : ''}${o.t}`, va('equipos'))) }] : []),
+        ...(ats.length ? [{ etiqueta: 'Asistencias', barras: [], hitos: ats.map(a => hito(a.f, `${fechaCorta(a.f)} · ${a.id} · ${a.ven} · ${a.ubic} · ${sinNum(a.etapa)}`, va('ats'), a.sin_ods)) }] : [])], { desde: masDias(hoy, -5), hasta: D.meta.fin, hoy }) })}
+    ${tarjeta({ ancho: 'c6 pan-alta', titulo: 'Clústeres con pendientes por tema', icono: 'filtro', extra: ley(mu('acento', 'Pide atención'), mu('on', 'Pendiente')),
+      cuerpo: barras(frentes.map(o => ({ etiqueta: FRENTE[o.key], valor: o.n, partes: [{ valor: o.r, tipo: 'acento' }, { valor: o.n - o.r }], html: `<b>${num(o.n)}</b><small>de ${num(bf.length)}</small>`, ...alClic(T, f, 'frente', o.key), tip: `${FRENTE[o.key]}: ${plural(o.n, 'clúster', 'clústeres')} de ${num(bf.length)}${o.r ? ` · ${num(o.r)} ${o.r === 1 ? 'pide' : 'piden'} atención` : ''}` })), { max: Math.max(1, bf.length) }) })}
+    ${tarjeta({ ancho: 'c6 pan-alta', titulo: 'Equipos de la ruta', icono: 'caja', extra: `${ley(mu('gris', 'Entregado'), mu('on', 'En bodega'), mu('acento', 'Sin llegar'))}<button class="btn mini" ${abre('bodega', 'lista')} data-tip="Equipos en bodega por entregar, de la ruta y de inventarios">Bodega</button>`,
+      cuerpo: orden.length ? barras(orden.map(k => { const e = nReq(k, 'entregado'), b = nReq(k, 'bodega'), t = k.req.length; return { etiqueta: k.tit, sub: k.dentro ? 'en sitio' : diaMes(k.ini), valor: t, partes: [{ valor: e, tipo: 'gris' }, { valor: b }, { valor: t - e - b, tipo: 'acento' }], html: `<b>${num(t - e)}</b><small>de ${num(t)}</small>`, attr: abre(k.i, 'req'), tip: `${k.tit}: ${k.cta.req.tip} · ${num(b)} en bodega · ${num(t - e - b)} sin llegar, por comprar o sin estado` }; })) : nada('Sin clústeres con este filtro') })}
+    ${tarjeta({ ancho: 'c6 pan-alta', titulo: 'Certificados y punch abiertos', icono: 'doc', extra: ley(mu('on', 'Certificados'), mu('gris', 'Punch')),
+      cuerpo: cert.length ? barras(cert.map(o => ({ etiqueta: o.k.tit, valor: o.a + o.b, partes: [{ valor: o.a }, { valor: o.b, tipo: 'gris' }], texto: num(o.a + o.b), attr: abre(o.k.i, 'cert'), tip: `${o.k.tit}: ${o.k.cta.cert.tip}` }))) : nada('Sin certificados ni punch abiertos') })}
+    ${tarjeta({ ancho: 'c6 pan-alta', titulo: 'HC1 y AC1 sin cerrar', icono: 'visto', extra: ley(mu('on', 'HC1'), mu('gris', 'AC1')),
+      cuerpo: hc.length ? barras(hc.map(o => ({ etiqueta: o.k.tit, valor: o.a + o.b, partes: [{ valor: o.a }, { valor: o.b, tipo: 'gris' }], texto: num(o.a + o.b), attr: abre(o.k.i, o.a ? 'hc1' : 'ac1'), tip: `${o.k.tit}: ${o.k.cta.hc1.tip} · ${o.k.cta.ac1.tip}` }))) : nada('Todo cerrado') })}
     ${tarjetaTabla(c.v, d)}`;
 }
 
 // --- Asistencias cercanas -------------------------------------------------------------
+const deOds = xs => { const s = xs.filter(a => a.sin_ods).length; return { valor: xs.length, partes: [{ valor: s, tipo: 'acento' }, { valor: xs.length - s }], texto: num(xs.length), dice: `${plural(xs.length, 'asistencia', 'asistencias')} · ${num(s)} sin ODS` }; };
 function asistencias(c, d, f, F) {
-  const porPlazo = F('plazo'), sinOds = F('sinods'), n = sinOds.filter(a => a.sin_ods).length;
+  const D = c.D, x = F(), porPlazo = F('plazo'), sinOds = F('sinods'), ri = F('riesgo'), n = sinOds.filter(a => a.sin_ods).length, g = v => porPlazo.filter(a => a.g === v).length, prox = [...x].sort((a, b) => a.f.localeCompare(b.f))[0];
+  const barra = (k, titulo, icono, sub = () => '', nombre = s => s) => { const xs = porClave(F(k), k); return tarjeta({ ancho: 'c4 pan-alta', titulo, icono, cuerpo: xs.length ? barras(xs.map(([v, as]) => { const o = deOds(as); return { ...o, etiqueta: nombre(v), sub: sub(as[0]), ...alClic(TA, f, k, v), tip: `${nombre(v)}: ${o.dice}` }; })) : nada('Sin asistencias con este filtro') }); };
   return `
     <div class="c12 mosaico cuatro">
-      ${PLAZO.map((t, g) => { const k = porPlazo.filter(a => a.g === g).length; return cifra({ titulo: t, icono: 'calendario', valor: num(k), sufijo: k === 1 ? 'asistencia' : 'asistencias', sel: f.plazo === String(g), attr: filtra(TA, 'plazo', g),
-        grafico: partida([{ valor: k, clase: g ? 'on' : 'acento', tip: `${t}: ${k}` }, { valor: porPlazo.length - k, clase: 'resto', tip: `Otros plazos: ${porPlazo.length - k}` }]) }); }).join('')}
-      ${cifra({ titulo: 'Sin ODS', icono: 'doc', valor: num(n), sufijo: `de ${num(sinOds.length)}`, sel: !!f.sinods, attr: `data-a="tch" data-t="${TA}" data-k="sinods"`,
-        grafico: partida([{ valor: n, clase: 'acento', tip: `Sin ODS: ${n}` }, { valor: sinOds.length - n, clase: 'on', tip: `Con ODS: ${sinOds.length - n}` }]), pie: `${mu('acento', 'Sin ODS')}${mu('on', 'Con ODS')}` })}
+      ${cifra({ titulo: 'En 30 días o menos', icono: 'calendario', valor: num(g(0)), sufijo: `de ${num(porPlazo.length)}`, ...alClic(TA, f, 'plazo', '0'), pie: `<span>${num(g(1))} de 31 a 60 días · ${num(g(2))} de 61 a 90</span>` })}
+      ${cifra({ titulo: 'Sin ODS', icono: 'doc', valor: num(n), sufijo: `de ${num(sinOds.length)}`, sel: !!f.sinods, attr: `data-a="tch" data-t="${TA}" data-k="sinods"`, tip: 'La ODS es la orden con la que se contrata la asistencia: sin ella el vendor no puede ir a campo', pie: '<span>Sin habilitación para ingresar</span>' })}
+      ${cifra({ titulo: 'En riesgo', icono: 'alerta', valor: num(ri.filter(a => a.riesgo).length), sufijo: `de ${num(ri.length)}`, sel: !!f.riesgo, attr: `data-a="tch" data-t="${TA}" data-k="riesgo"`, pie: '<span>30 días o menos y sin ODS</span>' })}
+      ${prox ? cifra({ titulo: 'La más cercana', icono: 'reloj', valor: prox.d ? num(prox.d) : 'Hoy', sufijo: !prox.d ? '' : prox.d === 1 ? 'día' : 'días', attr: prox.ci >= 0 ? abre(prox.ci, 'at') : '', pie: `<span>${h(prox.ven)} · ${h(prox.ubic)}</span>` }) : cifra({ titulo: 'La más cercana', icono: 'reloj', valor: '—' })}
     </div>
+    ${tarjeta({ titulo: 'Programación por vendor', icono: 'calendario', extra: ley('<span class="mu"><i class="rombo acento"></i>Sin ODS</span>', '<span class="mu"><i class="rombo"></i>Con ODS</span>'),
+      cuerpo: x.length ? carriles(porClave(x, 'ven').map(([v, as]) => ({ etiqueta: v, barras: [], hitos: as.map(a => hito(a.f, `${fechaCorta(a.f)} · ${a.id} · ${a.ubic} · ${a.eq} · ${sinNum(a.etapa)}`, a.ci >= 0 ? abre(a.ci, 'at') : '', a.sin_ods)) })), { desde: masDias(D.meta.hoy, -5), hasta: D.meta.fin, hoy: D.meta.hoy }) : nada('Sin asistencias con este filtro') })}
+    ${barra('ven', 'Por vendor', 'equipo')}
+    ${barra('ubic', 'Por clúster', 'ruta', a => a.ci >= 0 ? (D.clusters[a.ci].dentro ? 'en sitio' : diaMes(D.clusters[a.ci].ini)) : '')}
+    ${barra('etapa', 'Estado del trámite', 'doc', undefined, sinNum)}
     ${tarjetaTabla(c.v, d)}`;
 }
 
-// --- Equipos que faltan ---------------------------------------------------------------
-// La búsqueda de la barra también deja aquí solo lo que coincide.
-function sinEntregar(D, q) {
-  let antes = '';
-  const ps = plano(q).trim().split(/\s+/).filter(Boolean), xs = D.faltan.filter(x => { const t = plano(`${x.loc} ${x.nombre} ${x.taladro} ${x.eq} ${x.pozo} ${x.est} ${x.prov}`); return ps.every(p => t.includes(p)); });
-  const filas = xs.map(x => {
-    const grupo = `${x.loc}|${x.taladro}`, primera = grupo !== antes; antes = grupo;
-    return `<tr${x.ci >= 0 ? ` class="clic" ${abre(x.ci, 'req')}` : ''}><td>${primera ? `<b>${h(x.loc)}</b>${bl(tal(x.taladro))}` : ''}</td><td>${primera ? `${h(fechaCorta(x.ini))}${bl(x.d == null ? '' : x.d <= 0 ? 'taladro en sitio' : enDias(x.d))}` : ''}</td>
-      <td class="ancha">${h(x.eq)}${bl(h(x.pozo))}</td><td>${ins(FALTA[x.est] || 'sin', x.est)}</td><td>${v(x.prov)}</td></tr>`;
-  });
-  return tarjeta({ ancho: 'c12', titulo: 'Equipos de la ruta sin entregar', icono: 'ruta',
-    extra: `<span class="eti">${ps.length ? `${num(xs.length)} de ` : ''}${plural(D.faltan.length, 'equipo', 'equipos')} en los clústeres de la ventana</span><button class="btn mini" ${abre('bodega', 'lista')}>${ico('caja')}En bodega · ${num(D.bodega.length)}</button>`,
-    cuerpo: filas.length ? `<div class="rollo"><table class="tabla tg"><thead><tr><th>Clúster · taladro</th><th>Entrada del taladro</th><th>Equipo</th><th>Estado</th><th>Proveedor / nota</th></tr></thead><tbody>${filas.join('')}</tbody></table></div>`
-      : nada(D.faltan.length ? 'Sin resultados' : 'Todos los equipos de la ruta de estos clústeres están entregados o en bodega') });
-}
+// --- Equipos mayores por llegar -------------------------------------------------------
 function equipos(c, d, f, F) {
-  const base = F('g');
+  const D = c.D, x = F(), base = F('g'), g = v => base.filter(l => l.g === v).length, bo = F('est'), nv = bo.filter(vencOdb).length, venc = D.llegadas.find(vencOdb), fechas = x.map(l => l.eta).filter(Boolean).sort(), desde = [masDias(D.meta.hoy, -5), masDias(fechas[0] || D.meta.hoy, -3)].sort()[0];
+  const meses = mesesLl(D), fm = F('mes'), porMes = meses.map(m => fm.filter(l => String(l.eta || '').slice(0, 7) === m).length), tope = Math.ceil(Math.max(4, ...porMes) / 4) * 4;
+  const barra = (k, titulo, icono, nombre = s => s) => { const xs = porClave(F(k), k); return tarjeta({ ancho: 'c6 pan-alta', titulo, icono, extra: ley(mu('acento', 'Orden vencida'), mu('on', 'Vigente o recibida')), cuerpo: xs.length ? barras(xs.map(([v, ls]) => { const m = ls.filter(vencOdb).length; return { etiqueta: nombre(v), valor: ls.length, partes: [{ valor: m, tipo: 'acento' }, { valor: ls.length - m }], texto: num(ls.length), ...alClic(TL, f, k, v), tip: `${v}: ${plural(ls.length, 'equipo', 'equipos')}${m ? ` · ${num(m)} con la orden vencida` : ''}` }; })) : nada('Sin equipos con este filtro') }); };
   return `
     <div class="c12 mosaico cuatro">
-      ${LLEGA.map((t, g) => { const k = base.filter(l => l.g === g).length; return cifra({ titulo: t, icono: g ? 'calendario' : 'alerta', valor: num(k), sufijo: `de ${num(base.length)}`, sel: f.g === String(g), attr: filtra(TL, 'g', g),
-        grafico: partida([{ valor: k, clase: g ? 'on' : 'acento', tip: `${t}: ${k}` }, { valor: base.length - k, clase: 'resto', tip: `Los demás: ${base.length - k}` }]), pie: '<span>equipos mayores</span>' }); }).join('')}
+      ${cifra({ titulo: 'Equipos por llegar', icono: 'ruta', valor: num(g(1) + g(2)), sufijo: `de ${num(base.length)}`, tip: 'Equipos mayores con ODB abierta que llegan en los próximos 90 días', pie: `<span>${num(g(2))} en 31 a 90 días${g(3) ? ` · ${num(g(3))} sin fecha` : ''}</span>` })}
+      ${cifra({ titulo: 'Llegadas en 30 días', icono: 'calendario', valor: num(g(1)), sufijo: g(1) === 1 ? 'equipo' : 'equipos', ...alClic(TL, f, 'g', '1'), pie: `<span>Hasta el ${h(fechaCorta(masDias(D.meta.hoy, 30)))}</span>` })}
+      ${cifra({ titulo: 'Fecha de llegada vencida', icono: 'alerta', valor: num(g(0)), sufijo: g(0) === 1 ? 'equipo' : 'equipos', ...alClic(TL, f, 'g', '0'), pie: '<span>Debía estar en campo</span>' })}
+      ${cifra({ titulo: 'Orden de compra vencida', icono: 'doc', valor: num(nv), sufijo: `de ${num(bo.length)}`, ...(venc ? alClic(TL, f, 'est', venc.est) : {}), pie: '<span>Hay que ampliar el plazo</span>' })}
     </div>
-    ${tarjetaTabla(c.v, d)}
-    ${sinEntregar(c.D, estadoTabla(c.v, TL).q)}`;
+    ${tarjeta({ titulo: 'Programación de llegada de equipos', icono: 'calendario', extra: ley('<span class="mu"><i class="rombo acento"></i>Fecha u orden vencida</span>', '<span class="mu"><i class="rombo"></i>En plazo</span>'),
+      cuerpo: fechas.length ? carriles(porClave(x, 'sp').map(([v, ls]) => ({ etiqueta: v === 'Cluster' ? 'Clústeres' : v, barras: [], hitos: ls.filter(l => l.eta).map(l => hito(l.eta, `${fechaCorta(l.eta)} · ${l.tipo} · ${l.prov} · ODB ${l.odb}`, filtra(TL, 'sp', v), !l.g || vencOdb(l))) })), { desde, hasta: [D.meta.fin, fechas.at(-1)].sort()[1], hoy: D.meta.hoy }) : nada('Sin equipos con este filtro') })}
+    ${barra('prov', 'Por proveedor', 'equipo', proveedor)}
+    ${tarjeta({ ancho: 'c6 pan-mes', titulo: 'Llegadas por mes', icono: 'grafico', cuerpo: series(meses.map((m, i) => ({ etiqueta: MESES[+m.slice(5) - 1], valor: porMes[i], ...alClic(TL, f, 'mes', m), tip: `${MESES[+m.slice(5) - 1]} ${m.slice(0, 4)}: ${plural(porMes[i], 'equipo', 'equipos')}` })), { tope, ticks: [0, 1, 2, 3, 4].map(i => i * tope / 4) }) })}
+    ${tarjetaTabla(c.v, d)}`;
 }
+// «INDUSTRIAS ECTRICOL S.A.S.» → «Industrias Ectricol»
+const proveedor = s => String(s || 'Sin proveedor').replace(/\s+(DE\s+)?(COLOMBIA\s*)?(S\.?\s?A\.?(\s?S\.?)?|LTDA\.?|INC\.?)?\s*$/i, '').toLowerCase().replace(/(^|\s)\p{L}/gu, x => x.toUpperCase());
 
 export function vista(c) {
   const D = c.D, tab = ['ats', 'equipos'].includes(c.e.tab) ? c.e.tab : 'clusters';
   const d = tab === 'ats' ? defAt(c) : tab === 'equipos' ? defLleg(c) : defCl(c), f = estadoTabla(c.v, d.id).f, F = (...salvo) => filtrar(c.v, d, salvo);
-  return `${pestanas('tab', tab, [['clusters', 'Clústeres', D.clusters.length], ['ats', 'Asistencias cercanas', D.ats.length], ['equipos', 'Equipos que faltan', D.faltan.length + D.llegadas.length]])}
+  return `${pestanas('tab', tab, [['clusters', 'Clústeres', D.clusters.length], ['ats', 'Asistencias cercanas', D.ats.length], ['equipos', 'Equipos por llegar', D.llegadas.length]])}
   ${barraFiltros(c.v, d)}
   <div class="bento">${tab === 'ats' ? asistencias(c, d, f, F) : tab === 'equipos' ? equipos(c, d, f, F) : clusters(c, d, f, F)}</div>`;
 }
@@ -282,7 +284,7 @@ const DETALLE = {
         return `${h(a.eq)}${bl(`ODS ${h(String(a.ods || '').toUpperCase() === 'POR DEFINIR' || !a.ods ? 'por definir' : a.ods)}${a.vig ? ` · vigencia ${h(fechaCorta(a.vig))}` : ''}`)}${a.odb ? bl(`${h(a.odb)}${a.esteq ? ` · ${h(a.esteq)}` : ''}`) : ''}
           <span class="fichas">${ins(falta.length ? 'pend' : 'ok', `Checklist ${D.chkn.length - falta.length}/${D.chkn.length}`)}</span>${falta.length ? bl(`Falta: ${h(falta.join(', '))}`) : ''}`; }, 'ancha'],
       ['Días', a => `${a.dias == null ? '—' : plural(a.dias, 'contratado', 'contratados')}${bl(plural(a.dejec || 0, 'ejecutado', 'ejecutados'))}${bl(plural(a.p || 0, 'programado', 'programados'))}${a.prox ? `<small class="bl nb"><b>próximo ${h(fechaCorta(a.prox))}</b></small>` : ''}`],
-      ['Etapa y lo que falta', a => `${insEtapa(a.etapa)}${bl(h(String(a.falta || '').replace(/^[✔✓]\s*/, '')))}${bl(h(a.mot), /^al día$/i.test(a.mot || '') ? '' : 'mal')}${bl(`Resp.: ${v(a.resp)} · informe final ${v(a.inff)} · acta de cierre ${v(a.acta)}`)}`, 'ancha'],
+      ['Etapa y pendientes', a => `${insEtapa(a.etapa)}${bl(h(String(a.falta || '').replace(/^[✔✓]\s*/, '')))}${bl(h(a.mot), /^al día$/i.test(a.mot || '') ? '' : 'mal')}${bl(`Resp.: ${v(a.resp)} · informe final ${v(a.inff)} · acta de cierre ${v(a.acta)}`)}`, 'ancha'],
       ['Última novedad', a => h(a.obs), 'larga'],
     ], k.d_at)}`,
 
@@ -367,6 +369,14 @@ function fichaBodega(D) {
       <tbody>${D.bodega.map(x => { const grupo = `${x.loc}|${x.taladro}`, primera = grupo !== antes; antes = grupo;
         return `<tr${x.ci >= 0 ? ` class="clic" ${abre(x.ci, 'req')}` : ''}><td>${primera ? `<b>${h(x.loc)}</b>${bl(tal(x.taladro))}` : ''}</td><td>${!primera ? '' : x.ini ? `${h(fechaCorta(x.ini))}${bl(enDias(diasEntre(D.meta.hoy, x.ini)))}` : '—'}</td><td class="ancha">${h(x.eq)}</td><td>${v(x.pozo)}</td><td>${v(x.prov)}</td><td>${h(x.fuente)}</td></tr>`; }).join('')}</tbody></table></div>`) }) };
 }
+// Equipos de la ruta sin entregar: con ODB sin llegar, por comprar o sin estado.
+function fichaFaltan(D) {
+  return { clase: 'ancha', html: ventana({ titulo: 'Equipos de la ruta sin llegar', sub: `${plural(D.faltan.length, 'equipo', 'equipos')} en los clústeres de la ventana`, cuerpo: cuerpoV(tb([
+    ['Clúster', x => `${x.ci >= 0 ? `<button class="enl-f" ${abre(x.ci, 'req')}>${h(x.loc)}</button>` : `<b>${h(x.loc)}</b>`}${bl(tal(x.taladro))}`],
+    ['Entrada del taladro', x => `${h(fechaCorta(x.ini))}${bl(x.d == null ? '' : x.d <= 0 ? 'taladro en sitio' : enDias(x.d))}`],
+    ['Equipo', x => `${h(x.eq)}${bl(h(x.pozo))}`, 'ancha'], ['Estado', x => ins(FALTA[x.est] || 'sin', x.est)], ['Proveedor o nota', x => v(x.prov)],
+  ], D.faltan, 'Todos los equipos de la ruta de estos clústeres están entregados o en bodega')) }) };
+}
 function fichaFuentes(D) {
   const F = D.meta.fuentes;
   return ventana({ titulo: 'Fuentes y reglas', sub: `Generado el ${fechaHora(D.meta.generado)} con los datos publicados de los tableros`, cuerpo: cuerpoV(`
@@ -375,7 +385,7 @@ function fichaFuentes(D) {
     <section class="fd-g"><h3>Estado de un clúster</h3><dl class="pan-reg">${[2, 1, 0].map(n => `<div><dt>${insNivel(n)}</dt><dd>${h(REGLA[n])}</dd></div>`).join('')}</dl></section>
     <section class="fd-g"><h3>Equipos de la ruta</h3><p class="fichas">${['entregado', 'bodega', 'odb', 'comprar', ''].map(insReq).join('')}</p></section>`) });
 }
-export const ficha = (d, c) => d.tipo === 'lista' ? fichaBodega(c.D) : d.tipo === 'info' ? fichaFuentes(c.D) : fichaCluster(d, c);
+export const ficha = (d, c) => d.tipo === 'lista' ? (d.id === 'faltan' ? fichaFaltan(c.D) : fichaBodega(c.D)) : d.tipo === 'info' ? fichaFuentes(c.D) : fichaCluster(d, c);
 
 // --- Acciones propias ---------------------------------------------------------------
 export const acciones = {

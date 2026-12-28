@@ -428,7 +428,7 @@ function destinos(D) {
     ...[['5', 'mes'], ['9', 'quincena'], ['16', 'semana']].map(([v, t]) => d([`taladros por ${t}`, `zoom de taladros por ${t}`], `Taladros, por ${t}`, ir({ zy: v }, {}))), ...[['3', 'mes'], ['6', 'quincena'], ['12', 'semana']].flatMap(([v, t]) => [d([`ruta de construccion por ${t}`], `Ruta de construcción, por ${t}`, e('ruta', { zr: v })), d([`comparacion por ${t}`], `Comparación, por ${t}`, e('cmp', { zc: v }))]),
     ...D.tals.map(t => d([`taladro ${t.n.toLowerCase()}`, `ruta del ${t.n.toLowerCase()}`], t.n, irTal(t.k))), ...D.mods.map(([m]) => d([`taladros de ${m.toLowerCase()}`], `Taladros de ${m}`, ir({}, { q: '', f: { mod: m } }))),
     ...D.evs.filter(k => k !== 'OTRO').map(k => d([nor(EV[k][0]).trim() + ' de pozos', HECHO[k][2]], EV[k][0], ir({}, { q: '', f: { ev: k } }))), ...Object.keys(EST).map(k => d([`eventos ${nor(EST[k][0]).trim()}s`], `Eventos: ${EST[k][0].toLowerCase()}`, ir({}, { q: '', f: { est: k } }))),
-    d(['pozos que perforan en 30 dias'], 'Perforan en 30 días', ir({}, { q: '', f: { p30: true } })), d(['eventos que terminaron despues del plan'], 'Terminaron después del plan', ir({}, { q: '', f: { tarde: true } })),
+    d(['pozos que perforan en 30 dias'], 'Perforaciones en 30 días', ir({}, { q: '', f: { p30: true } })), d(['eventos que terminaron despues del plan'], 'Finalizados después del plan', ir({}, { q: '', f: { tarde: true } })),
     ...Object.keys(ST).map(k => d([`ruta de construccion ${nor(ST[k][0]).trim()}`], `Ruta de construcción · ${ST[k][0]}`, irRuta({ est: k }))), ...Object.keys(CS).map(k => d([nor(CS[k][0]).trim()], CS[k][0], irCmp({ res: k }))),
   ];
 }

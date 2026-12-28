@@ -1,9 +1,9 @@
 // Consolidado QA: aspectos relevantes, hallazgos (NCR / OBS / PNC), dossieres y solicitudes técnicas.
 // Lee DATA y PREV de la página publicada del tablero. Inventario de funciones que cumple: inventario/13_qa.md
 import { h, ico, num, mu, filtra } from '../util.js';
-import { barras, chispa, partida, minicols } from '../graficos.js';
+import { barras } from '../graficos.js';
 import { tarjetaTabla, barraFiltros, filtrar, estadoTabla } from '../tabla.js';
-import { cifra, tarjeta, nada, pestanas, selector, datos, texto, ficha as ventana, descargarCSV, fechaCorta, mesCorto, diasEntre, plural, porc, abre, pon, boton } from '../comun.js';
+import { cifra, tarjeta, nada, pestanas, selector, datos, texto, ficha as ventana, descargarCSV, fechaCorta, mesCorto, diasEntre, plural, porc, abre, lineas } from '../comun.js';
 
 export const estilos = true;
 const CLAVES = ['as', 'nc', 'do', 'st'], SIN = '(sin dato)';
@@ -12,6 +12,9 @@ const EST_DO = ['AVALADO', 'FINALIZADO', 'EN TIEMPO', 'MODERADO', 'CRITICO'];
 export const ROT_DO = { AVALADO: 'Avalado', FINALIZADO: 'Finalizado', 'EN TIEMPO': 'En tiempo', MODERADO: 'Moderado', CRITICO: 'Crítico' };
 const TIPOS = { nc: ['NCR', 'OBS', 'PNC'], st: ['TQ', 'CR', 'DDR', 'MoC'] };
 export const NOM_TIPO = { NCR: 'No conformidades', OBS: 'Observaciones', PNC: 'Producto no conforme', TQ: 'Consultas técnicas', CR: 'Cambios', DDR: 'Desviaciones', MoC: 'Gestión del cambio' };
+const UNO_TIPO = { NCR: 'No conformidad', OBS: 'Observación', PNC: 'Producto no conforme' };
+const NOM_DISC = { EL: 'Eléctrica', CV: 'Civil', IN: 'Instrumentación', MC: 'Mecánica', ME: 'Mecánica', PI: 'Tubería', QA: 'Calidad', MA: 'Materiales' };
+const REV = ['Sin revisión', 'Hace 30 días o menos', 'Hace 31 a 60 días', 'Hace 61 a 90 días', 'Hace 91 a 180 días', 'Hace más de 180 días'];
 export const ETAPAS = [['durAT', 'Autorización técnica'], ['durResp', 'Respuesta'], ['durAprob', 'Aprobación']];
 const TONOS = [['', 'on'], ['g2', 'g2'], ['gris', 'gris'], ['claro', 'resto']];   // categorías sin estado: negro, gris y gris claro
 
@@ -22,45 +25,43 @@ const limpio = v => String(v ?? '').replace(/\s+/g, ' ').trim() || SIN;
 const corta = (s, n) => { const t = String(s ?? ''); return t.length > n ? t.slice(0, n).trimEnd() + '…' : t; };
 const pct100 = v => { const n = Number(v) || 0; return Math.abs(n) <= 1.5 ? n * 100 : n; };   // los porcentajes de dossier vienen como fracción
 const sigMes = m => +m.slice(5) === 12 ? `${+m.slice(0, 4) + 1}-01` : `${m.slice(0, 4)}-${String(+m.slice(5) + 1).padStart(2, '0')}`;
-const pasoDe = tope => { const p = Math.pow(10, Math.floor(Math.log10(tope || 1))); return [1, 2, 5, 10].map(k => k * p).find(x => tope / x <= 5) || 10 * p; };
 const isoDe = s => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s || '').trim()); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
 const diaMes = iso => fechaCorta(iso).replace(/ \d{4}$/, '');
-const empatados = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : xs[0] || '';
+const tramoDe = d => d <= 30 ? 0 : d <= 60 ? 1 : d <= 90 ? 2 : d <= 180 ? 3 : 4;
+const rotDisc = v => NOM_DISC[v] || v;
+const rotProy = v => { const m = /^CA.O SUR ESTE (?:M|MODULO )(\d)$/i.exec(v || ''); return m ? `Módulo ${m[1]}` : lugar(v); };
+const palabras = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t; };   // corta sin partir palabras
+// «ESTACION DE PRODUCCION - EP1» → «Estación de producción - EP1»: minúsculas con tildes; los códigos se quedan como están.
+const TILDE = { eletricas: 'eléctricas', electricas: 'eléctricas', electrica: 'eléctrica', electrico: 'eléctrico', mecanicas: 'mecánicas', mecanico: 'mecánico', medico: 'médico', area: 'área', baterias: 'baterías', cluster: 'clúster' };
+const lugar = s => { const t = String(s || '').toLowerCase().replace(/[a-zñáéíóú\d][a-zñáéíóú\d.-]*/g, w => TILDE[w] || (/\d/.test(w) || /^(case|cuma|cmo|pad|ptap|ptar|scada|wost-t)$/.test(w) ? w.toUpperCase() : /[cs]ion$/.test(w) ? w.slice(0, -2) + 'ón' : w)); return t === SIN ? 'Sin dato' : t ? t[0].toUpperCase() + t.slice(1) : ''; };
 
 // Cada sección: su tabla, sus nombres, su fecha y los cortes de la ventana de desglose.
 const SEC = {
-  as: { id: 'qa-as', nombre: 'Aspectos relevantes', titulo: 'Aspectos', icono: 'ojo', uno: 'aspecto', cosa: 'aspectos', fem: true, fecha: 'fvis', abiertos: 'Aspectos abiertos', porMes: 'Visitas por mes', creadas: 'visitas',
-    dims: ['proy', 'tipo', 'disc', 'ejec', 'ubic', 'loc'], cortes: [['disc', 'Disciplina'], ['ubic', 'Ubicación'], ['est', 'Estado'], ['ejec', 'Ejecutor']], mini: ['codigo', 'disc', 'ejec', 'est', 'f'],
+  as: { id: 'qa-as', nombre: 'Aspectos relevantes', titulo: 'Aspectos', icono: 'ojo', uno: 'aspecto', cosa: 'aspectos', fem: true, fecha: 'fvis', entran: 'Visitas', ritmo: 'Visitas y cierres mensuales', primero: 'Priorización de cierre de aspectos',
+    dims: ['proy', 'tipo', 'disc', 'ejec', 'ubic', 'loc'], cortes: [['disc', 'Especialidad'], ['ubic', 'Ubicación'], ['est', 'Estado'], ['tipo', 'Tipo de visita'], ['ejec', 'Contratista']], mini: ['codigo', 'disc', 'ejec', 'est', 'f'],
     b: r => [r.codigo, r.proy, r.ejec, r.ubic, r.loc, r.aspecto, r.disc, r.tipo, r.estado, r.subProy, r.detect, r.lider] },
-  nc: { id: 'qa-nc', nombre: 'NCR / OBS / PNC', titulo: 'Hallazgos', icono: 'alerta', uno: 'hallazgo', cosa: 'hallazgos', fem: false, fecha: 'fhall', abiertos: 'Hallazgos abiertos', porMes: 'Hallazgos por mes', creadas: 'hallazgos',
-    dims: ['proy', 'tipo', 'disc', 'ejec', 'ubic', 'loc'], cortes: [['tipo', 'Tipo'], ['est', 'Estado'], ['disc', 'Disciplina'], ['ejec', 'Ejecutor']], mini: ['codigo', 'tipo', 'disc', 'ejec', 'est', 'f'],
+  nc: { id: 'qa-nc', nombre: 'NCR / OBS / PNC', titulo: 'Hallazgos', icono: 'alerta', uno: 'hallazgo', cosa: 'hallazgos', fem: false, fecha: 'fhall', entran: 'Detectados', ritmo: 'Detección y cierre mensual', primero: 'Priorización de cierre de hallazgos',
+    dims: ['proy', 'tipo', 'disc', 'ejec', 'ubic', 'loc'], cortes: [['tipo', 'Tipo'], ['est', 'Estado'], ['disc', 'Especialidad'], ['proy', 'Módulo'], ['ejec', 'Contratista']], mini: ['codigo', 'tipo', 'disc', 'ejec', 'est', 'f'],
     b: r => [r.codigo, r.proy, r.ejec, r.ubic, r.loc, r.disc, r.tipo, r.estado, r.detect, r.detectH, r.lider] },
-  do: { id: 'qa-do', nombre: 'Dossier', titulo: 'Dossieres', icono: 'doc', uno: 'dossier', cosa: 'dossieres', fem: false,
-    dims: ['proy', 'ejec', 'ubic', 'loc', 'estatus'], cortes: [['estatus', 'Estatus'], ['proy', 'Proyecto'], ['ejec', 'Ejecutor / aliado'], ['ubic', 'Ubicación']], mini: ['loc', 'ejec', 'estatus', 'av', 'atr'],
+  do: { id: 'qa-do', nombre: 'Dossier', titulo: 'Dossieres', icono: 'doc', uno: 'dossier', cosa: 'dossieres', fem: false, primero: 'Priorización de dossieres',
+    dims: ['proy', 'ejec', 'ubic', 'loc', 'estatus'], cortes: [['estatus', 'Estatus'], ['proy', 'Módulo'], ['ejec', 'Contratista'], ['ubic', 'Ubicación']], mini: ['loc', 'ejec', 'estatus', 'av', 'atr'],
     b: r => [r.proy, r.ejec, r.ubic, r.loc, r.estatus, r.lider, r.estOds] },
-  st: { id: 'qa-st', nombre: 'Solicitudes técnicas', titulo: 'Solicitudes', icono: 'chat', uno: 'solicitud', cosa: 'solicitudes', fem: true, fecha: 'femit', abiertos: 'Solicitudes abiertas', porMes: 'Solicitudes por mes', creadas: 'solicitudes',
-    dims: ['proy', 'tipo', 'disc', 'ejec', 'loc'], cortes: [['tipo', 'Tipo'], ['est', 'Estado'], ['disc', 'Disciplina'], ['ejec', 'Ejecutor']], mini: ['codigo', 'tipo', 'disc', 'ejec', 'est', 'f'],
+  st: { id: 'qa-st', nombre: 'Solicitudes técnicas', titulo: 'Solicitudes', icono: 'chat', uno: 'solicitud', cosa: 'solicitudes', fem: true, fecha: 'femit', entran: 'Emitidas', ritmo: 'Emisión y cierre mensual', primero: 'Priorización de cierre de solicitudes',
+    dims: ['proy', 'tipo', 'disc', 'ejec', 'loc'], cortes: [['tipo', 'Tipo'], ['est', 'Estado'], ['disc', 'Especialidad'], ['proy', 'Módulo'], ['ejec', 'Contratista']], mini: ['codigo', 'tipo', 'disc', 'ejec', 'est', 'f'],
     b: r => [r.codigo, r.proy, r.ejec, r.loc, r.desc, r.disc, r.tipo, r.estado] },
 };
 // Filtros de cada barra: [campo, nombre, oculto]. Los ocultos solo se ponen con un clic en su gráfica.
 const FIL = {
-  as: [['proy', 'Proyecto'], ['disc', 'Disciplina'], ['ejec', 'Ejecutor'], ['ubic', 'Ubicación'], ['est', 'Estado'], ['tipo', 'Tipo de visita', 1], ['tramo', 'Antigüedad', 1], ['mes', 'Mes de la visita', 1]],
-  nc: [['proy', 'Proyecto'], ['disc', 'Disciplina'], ['tipo', 'Tipo de hallazgo'], ['ejec', 'Ejecutor'], ['ubic', 'Ubicación'], ['est', 'Estado'], ['mes', 'Mes del hallazgo', 1]],
-  do: [['proy', 'Proyecto'], ['ejec', 'Ejecutor / aliado'], ['ubic', 'Ubicación'], ['estatus', 'Estatus']],
-  st: [['proy', 'Proyecto'], ['disc', 'Disciplina'], ['tipo', 'Tipo'], ['ejec', 'Ejecutor'], ['loc', 'Localización'], ['est', 'Estado'], ['mes', 'Mes de emisión', 1]],
+  as: [['proy', 'Módulo'], ['ejec', 'Contratista'], ['disc', 'Especialidad'], ['ubic', 'Ubicación'], ['est', 'Estado'], ['tipo', 'Tipo de visita', 1], ['tramo', 'Antigüedad', 1], ['comp', 'Compromiso', 1], ['mes', 'Mes de la visita', 1]],
+  nc: [['proy', 'Módulo'], ['ejec', 'Contratista'], ['tipo', 'Tipo'], ['disc', 'Especialidad'], ['ubic', 'Ubicación'], ['est', 'Estado'], ['tramo', 'Antigüedad', 1], ['mes', 'Mes del hallazgo', 1]],
+  do: [['proy', 'Módulo'], ['ejec', 'Contratista'], ['ubic', 'Ubicación'], ['estatus', 'Estado'], ['rev', 'Última revisión', 1]],
+  st: [['proy', 'Módulo'], ['ejec', 'Contratista'], ['tipo', 'Tipo'], ['disc', 'Especialidad'], ['loc', 'Ubicación', 1], ['est', 'Estado'], ['mes', 'Mes de emisión', 1]],
 };
 const CHIPS = { as: [{ k: 'hall', t: 'Con hallazgo', test: r => r.hay }], st: [{ k: 'dc', t: 'DDR + CR', test: r => r.tipo === 'DDR' || r.tipo === 'CR' }] };
 const estNom = (s, v) => v === 'abierto' ? (SEC[s].fem ? 'Abierta' : 'Abierto') : v === 'cerrado' ? (SEC[s].fem ? 'Cerrada' : 'Cerrado') : v;
-const rotulo = (s, k) => k === 'est' ? v => estNom(s, v) : k === 'estatus' ? v => ROT_DO[v] || frase(v) : k === 'mes' ? mesCorto : v => v;
-const ordenDe = k => k === 'tramo' ? TRAMOS : k === 'estatus' ? EST_DO : k === 'est' ? ['abierto', 'cerrado'] : null;
-// Cómo se apila cada barra: [clase de la barra, clase de la muestra, nombre] y la parte de cada registro.
-const ESQ = {
-  as: { partes: [['', 'on', 'Cerradas'], ['acento', 'acento', 'Abiertas']], de: r => r.ab ? 1 : 0 },
-  nc: { partes: [...TIPOS.nc.map((t, i) => [...TONOS[i], t]), ['claro', 'resto', 'Otros', 1]], de: r => r.pt },
-  do: { partes: [['', 'on', 'Avalados'], ['suave', 'pend', 'En tiempo'], ['gris', 'gris', 'Moderados'], ['acento', 'acento', 'Críticos'], ['claro', 'resto', 'Otros', 1]], de: r => r.pe },
-  st: { partes: [...TIPOS.st.map((t, i) => [...TONOS[i], t]), ['claro', 'resto', 'Otros', 1]], de: r => r.pt },
-};
-const leyenda = esq => esq.partes.filter(p => !p[3]).map(p => mu(p[1], p[2])).join('');
+const rotulo = (s, k) => k === 'est' ? v => estNom(s, v) : k === 'estatus' ? v => ROT_DO[v] || frase(v) : k === 'mes' ? mesCorto : k === 'disc' ? v => s === 'st' && v === 'MC' ? 'Mecánica (MC)' : rotDisc(v) : k === 'ejec' ? v => v === SIN ? 'Sin contratista' : v : k === 'proy' ? rotProy : k === 'ubic' || k === 'loc' ? lugar : k === 'comp' ? v => ROT_COMP[v] || v : k === 'tipo' ? v => NOM_TIPO[v] || v : v => v;
+const ROT_COMP = { venc: 'Vencido', p30: 'Próximos 30 días', futuro: 'Más de 30 días', sin: 'Sin fecha' };
+const ordenDe = k => k === 'tramo' ? TRAMOS : k === 'rev' ? REV : k === 'comp' ? Object.keys(ROT_COMP) : k === 'estatus' ? EST_DO : k === 'est' ? ['abierto', 'cerrado'] : null;
 
 // --- Datos --------------------------------------------------------------------------
 export async function cargar({ texto: leer, constante, tablero }) {
@@ -81,18 +82,20 @@ export async function cargar({ texto: leer, constante, tablero }) {
         r.estatus = r.estatus.toUpperCase(); r.aval = r.estatus === 'AVALADO' || r.estatus === 'FINALIZADO';
         r.pe = r.aval ? 0 : r.estatus === 'EN TIEMPO' ? 1 : r.estatus === 'MODERADO' ? 2 : r.estatus === 'CRITICO' ? 3 : 4;
         r.av = pct100(r.avance); r.atr = pct100(r.atraso); r.obra = pct100(r.pctObra);
+        r.rev = r.aval ? '' : !r.frevu ? REV[0] : REV[1 + tramoDe(Math.max(0, diasEntre(r.frevu, D.hoy)))];
       } else {
         const e = String(r.estado || '').toUpperCase();
         r.ab = e.includes('ABIERT'); r.ce = !r.ab && e.includes('CERRAD'); r.est = r.ab ? 'abierto' : r.ce ? 'cerrado' : limpio(r.estado);
         r.f = r[S.fecha] || ''; r.fn = r.f ? +r.f.replace(/-/g, '') : null; r.mes = r.f.slice(0, 7);
         r.mc = r.ab ? '' : r.fcie && r.fcie.slice(0, 7) > r.mes ? r.fcie.slice(0, 7) : r.mes;   // mes en que dejó de estar abierto
         const d = r.ab && r.f && D.hoy ? diasEntre(r.f, D.hoy) : null;
-        r.edad = d != null && d >= 0 ? d : null;
+        r.edad = d != null && d >= 0 ? d : null; r.ti = r.edad == null ? -1 : tramoDe(r.edad); r.tramo = r.ti < 0 ? '' : TRAMOS[r.ti];
         if (TIPOS[s]) { const t = TIPOS[s].indexOf(r.tipo); r.pt = t < 0 ? TIPOS[s].length : t; }
       }
       if (s === 'as') {
         r.hay = ['SÍ', 'SI'].includes(String(r.hall || '').trim().toUpperCase());
-        r.ti = r.edad == null ? -1 : r.edad <= 30 ? 0 : r.edad <= 60 ? 1 : r.edad <= 90 ? 2 : r.edad <= 180 ? 3 : 4; r.tramo = r.ti < 0 ? '' : TRAMOS[r.ti];
+        r.quedan = r.fcom && D.hoy ? diasEntre(D.hoy, r.fcom) : null; r.comp = !r.ab ? '' : r.quedan == null ? 'sin' : r.quedan < 0 ? 'venc' : r.quedan <= 30 ? 'p30' : 'futuro';   // fecha de compromiso contra el corte
+        r.dd = r.ab ? r.edad : r.dur;
         if (r.dias != null && r.dias < -9000) r.dias = null;
       }
       if (s === 'nc') r.dd = r.dur || (r.ab ? r.edad : r.f && r.fcie ? Math.max(0, diasEntre(r.f, r.fcie)) : null);
@@ -113,6 +116,11 @@ export async function cargar({ texto: leer, constante, tablero }) {
   let P = null;
   try { P = constante(html, 'PREV'); } catch (e) { P = null; }
   D.prev = previo(P, D);
+  // Cada tabla abre por lo más urgente: lo abierto primero, de más a menos días; en dossieres, los críticos con más atraso.
+  const PESO = [9, 2, 1, 0, 3];
+  D.urg = Object.fromEntries(CLAVES.map(s => [s, [...D[s]].sort(s === 'do' ? (a, b) => PESO[a.pe] - PESO[b.pe] || b.atr - a.atr : (a, b) => b.ab - a.ab || (a.ab ? (b.edad ?? -1) - (a.edad ?? -1) : (b.fn || 0) - (a.fn || 0)))]));
+  // Las cuatro secciones en una lista, para el resumen. `falta`: sigue abierto o sin avalar; `urg`: vencido o crítico.
+  D.todo = CLAVES.flatMap(s => D[s].map(r => ({ k: s, r, ejec: r.ejec, proy: rotProy(r.proy), disc: s === 'do' ? '' : r.disc, falta: s === 'do' ? !r.aval : r.ab, urg: s === 'as' ? r.comp === 'venc' : s === 'do' ? r.pe === 3 : r.ti === 4, ti: r.ti ?? -1, _b: r._b })));
   return D;
 }
 
@@ -127,7 +135,8 @@ function previo(P, D) {
     let m = (k && idx[k].get(k === 'do' ? `${limpio(x.cod)}|${limpio(x.ejec)}|${limpio(det[1])}` : x.cod)) || [];
     const mismo = m.filter(j => D[k][j].ejec === limpio(x.ejec));
     if (mismo.length) m = mismo;
-    return { ...x, i, k, secN: k ? SEC[k].nombre : String(x.sec || ''), m, _b: plano([x.sec, x.cambio, x.cod, x.antes, x.ahora, x.ejec, x.det].join(' ')) };
+    const r = m.length ? D[k][m[0]] : null;
+    return { ...x, i, k, proy: r ? rotProy(r.proy) : '', disc: r && k !== 'do' ? r.disc : '', nom: !r ? x.cod : k === 'as' ? r.aspecto || x.cod : k === 'st' ? r.desc || x.cod : k === 'do' ? lugar(r.loc) : UNO_TIPO[r.tipo] || r.tipo, secN: k ? SEC[k].nombre : String(x.sec || ''), m, _b: plano([x.sec, x.cambio, x.cod, x.antes, x.ahora, x.ejec, x.det].join(' ')) };
   });
   const ant = isoDe(P.corte_ant), act = isoDe(P.corte_act);
   return { ant, act, antT: ant ? fechaCorta(ant) : String(P.corte_ant || ''), actT: act ? fechaCorta(act) : String(P.corte_act || ''), antC: ant ? diaMes(ant) : 'Antes', actC: act ? diaMes(act) : 'Ahora',
@@ -139,43 +148,41 @@ export const cabecera = c => `<span class="eti" data-tip="${h(c.D.meta.fuente ||
 
 // --- Columnas -----------------------------------------------------------------------
 const rid = (s, r) => `${s}:${r.i}`;
-const enl = (s, r, t) => `<button class="enl-f" ${abre(rid(s, r))}>${h(t)}</button>`;
-const insEst = (s, r) => r.ab ? `<span class="ins e-INDETERMINADA">${ico('reloj')}${estNom(s, 'abierto')}</span>` : r.ce ? `<span class="ins e-ELEGIBLE">${ico('ok')}${estNom(s, 'cerrado')}</span>` : `<span class="ins">${h(r.est)}</span>`;
-const insDo = v => v === 'AVALADO' || v === 'FINALIZADO' ? `<span class="ins e-ELEGIBLE">${ico('ok')}${ROT_DO[v]}</span>` : v === 'CRITICO' ? `<span class="ins e-INDETERMINADA">${ico('alerta')}Crítico</span>`
-  : v === 'EN TIEMPO' ? '<span class="ins"><i class="m-pend"></i>En tiempo</span>' : `<span class="ins">${h(ROT_DO[v] || frase(v))}</span>`;
+const insEst = (s, r) => r.ab ? `<span class="ins">${ico('reloj')}${estNom(s, 'abierto')}</span>` : r.ce ? `<span class="ins e-ELEGIBLE">${ico('ok')}${estNom(s, 'cerrado')}</span>` : `<span class="ins">${h(r.est)}</span>`;
+const insDo = v => v === 'AVALADO' || v === 'FINALIZADO' ? `<span class="ins e-ELEGIBLE">${ico('ok')}${ROT_DO[v]}</span>` : v === 'CRITICO' ? `<span class="ins e-INDETERMINADA">${ico('alerta')}Crítico</span>` : `<span class="ins">${h(ROT_DO[v] || frase(v))}</span>`;
 const insTipo = r => `<span class="ins" data-tip="${h(NOM_TIPO[r.tipo] || '')}">${h(r.tipo)}</span>`;
-const tonoAv = v => v >= 90 ? '' : v >= 50 ? 'suave' : 'acento';   // 90 % o más, de 50 a 90 %, menos de 50 %
-const barraAv = r => `<span class="av"><span class="pista"><i class="${tonoAv(r.av)}" style="width:${Math.max(0, Math.min(100, r.av)).toFixed(1)}%"></i></span><b>${num(r.av)} %</b></span>`;
-const dias = (r, abierto, cerrado) => r.dd == null ? '—' : `<b class="${r.ab ? 'mal' : ''}" data-tip="${r.ab ? abierto : cerrado}">${num(r.dd)}</b>`;
-const T = (k, t, n) => ({ k, t, val: r => r['o_' + k], html: r => h(n ? corta(r[k], n) : r[k]) });
+const barraAv = r => `<span class="qa-av"><span class="pista"><i class="${r.pe === 3 ? 'acento' : ''}" style="width:${Math.max(0, Math.min(100, r.av)).toFixed(1)}%"></i></span><b>${num(r.av)} %</b></span>`;
+const dos = (a, b) => `${a}<small class="bl">${b}</small>`;
+const dias = (r, abierto, cerrado) => r.dd == null ? '—' : `<b class="${r.ab && r.dd > 180 ? 'mal' : ''}" data-tip="${r.ab ? abierto : cerrado}">${num(r.dd)}</b>`;
+const T = (k, t, rot) => ({ k, t, val: r => r['o_' + k], html: r => h(rot ? rot(r[k]) : r[k]) });
 const Fe = (k, t) => ({ k, t, val: r => r[k], html: r => h(fechaCorta(r[k])) });
-// El código lleva debajo el proyecto, y el ejecutor su ubicación: así la tabla cabe sin desplazarse a los lados.
-const codigo = (s, sub = r => r.proy) => ({ k: 'codigo', t: 'Código', val: r => r.o_codigo, html: r => `${enl(s, r, r.codigo || 'Sin código')}<small class="bl">${h(sub(r))}</small>`, mini: r => `<b>${h(r.codigo || 'Sin código')}</b><small class="bl">${h(sub(r))}</small>` });
-const ejecutor = (t, sub, n = 30) => ({ k: 'ejec', t, val: r => r.o_ejec, html: r => `${h(corta(r.ejec, n))}<small class="bl">${h(r[sub])}</small>` });
+// Primero el nombre que se entiende y debajo, en pequeño, el código.
+const nombreCod = (t, nombre, sub = r => `${r.codigo || 'Sin código'} · ${rotDisc(r.disc)}`) => ({ k: 'codigo', t, clase: 'qa-nom', val: r => r.o_codigo, html: r => dos(`<b>${h(palabras(nombre(r), 84))}</b>`, h(sub(r))) });
+const ejecutor = (sub, n = 30) => ({ k: 'ejec', t: 'Contratista', val: r => r.o_ejec, html: r => dos(h(corta(r.ejec, n)), h(lugar(r[sub]))) });
 const estado = s => ({ k: 'est', t: 'Estado', val: r => r.ab ? 0 : 1, html: r => insEst(s, r) });
 const fecha = t => ({ k: 'f', t, val: r => r.fn, html: r => h(fechaCorta(r.f)) });
+const diasDe = cerrado => ({ k: 'dd', t: 'Días', n: 1, val: r => r.dd, html: r => dias(r, 'Días abierto hasta el corte', cerrado) });
+const compromiso = { k: 'fcom', t: 'Compromiso', val: r => r.fcom, html: r => !r.fcom ? 'Sin fecha' : !r.ab ? h(fechaCorta(r.fcom)) : dos(h(fechaCorta(r.fcom)), r.quedan < 0 ? `<span class="qa-mal">hace ${plural(-r.quedan, 'día', 'días')}</span>` : r.quedan ? `en ${plural(r.quedan, 'día', 'días')}` : 'hoy') };
 const COLS = {
-  as: [codigo('as', r => `${r.tipo} · ${r.proy}`), T('disc', 'Disc.'), ejecutor('Ejecutor', 'ubic'),
-    { k: 'hall', t: 'Hallazgo', val: r => r.hay ? 0 : 1, html: r => r.hay ? `<span class="ins e-INDETERMINADA">${ico('alerta')}Sí</span>` : 'No' }, estado('as'), fecha('Visita'),
-    { k: 'aspecto', t: 'Aspecto', clase: 'ancha larga', html: r => h(corta(r.aspecto, 140)) }],
-  nc: [codigo('nc'), { k: 'tipo', t: 'Tipo', val: r => r.pt, html: insTipo }, T('disc', 'Disc.'), ejecutor('Ejecutor', 'ubic', 28), estado('nc'), fecha('Hallazgo'), Fe('fcie', 'Cierre'),
-    { k: 'dd', t: 'Días', n: 1, val: r => r.dd, html: r => dias(r, 'Días abierto hasta el corte', 'Días entre el hallazgo y el cierre') }],
-  do: [{ k: 'loc', t: 'Locación', val: r => r.o_loc, html: r => `${enl('do', r, corta(r.loc, 32))}<small class="bl">${h(r.ubic)}</small>`, mini: r => `<b>${h(corta(r.loc, 32))}</b><small class="bl">${h(r.ubic)}</small>` },
-    ejecutor('Ejecutor / aliado', 'proy'), { k: 'estatus', t: 'Estatus', val: r => r.pe, html: r => insDo(r.estatus) }, { k: 'av', t: 'Avance', val: r => r.av, html: barraAv },
-    { k: 'atr', t: 'Atraso', n: 1, val: r => r.atr, html: r => `<b class="${r.atr > 0.5 ? 'mal' : ''}">${num(r.atr)} %</b>` }, Fe('fpdt', 'PDT'), { k: 'frevu', t: 'Última revisión', val: r => r.frevu, html: r => `${h(fechaCorta(r.frevu))}${r.frev1 ? `<small class="bl">primera ${h(fechaCorta(r.frev1))}</small>` : ''}` }, Fe('faval', 'Aval')],
-  st: [codigo('st'), { k: 'tipo', t: 'Tipo', val: r => r.pt, html: insTipo }, T('disc', 'Disc.'), ejecutor('Ejecutor', 'loc', 28), estado('st'), { ...fecha('Emisión'), html: r => `${h(fechaCorta(r.f))}${r.fcie ? `<small class="bl">cierre ${h(fechaCorta(r.fcie))}</small>` : ''}` },
-    { k: 'dd', t: 'Días', n: 1, val: r => r.dd, html: r => dias(r, 'Días abierta hasta el corte', 'Duración total, de la emisión al cierre') }, { k: 'desc', t: 'Descripción', clase: 'ancha larga', html: r => h(corta(r.desc, 110)) }],
+  as: [nombreCod('Aspecto', r => r.aspecto || 'Sin descripción'), ejecutor('ubic'), fecha('Visita'), compromiso, diasDe('Días entre la visita y el cierre'), estado('as')],
+  nc: [nombreCod('Hallazgo', r => UNO_TIPO[r.tipo] || r.tipo), ejecutor('ubic'), fecha('Detectado'), diasDe('Días entre el hallazgo y el cierre'), estado('nc')],
+  do: [{ k: 'loc', t: 'Dossier', clase: 'qa-nom', val: r => r.o_loc, html: r => dos(`<b>${h(corta(lugar(r.loc), 70))}</b>`, h(rotProy(r.proy))) }, ejecutor('ubic'), { k: 'estatus', t: 'Estado', val: r => r.pe, html: r => insDo(r.estatus) }, { k: 'av', t: 'Avance', val: r => r.av, html: barraAv },
+    { k: 'atr', t: 'Atraso', n: 1, val: r => r.atr, html: r => `<b class="${r.pe === 3 ? 'mal' : ''}" data-tip="Avance de obra: ${num(r.obra)} %">${num(r.atr)} %</b>` }, { k: 'frevu', t: 'Última revisión', val: r => r.frevu, html: r => h(r.frevu ? fechaCorta(r.frevu) : 'Sin revisión') }],
+  st: [nombreCod('Solicitud', r => r.desc || 'Sin descripción'), ejecutor('loc', 28), { k: 'tipo', t: 'Tipo', val: r => r.pt, html: insTipo }, fecha('Emitida'), diasDe('Duración total, de la emisión al cierre'), estado('st')],
 };
+// Columnas de las listas de las ventanas, y las que solo salen en la tabla cuando se pide ordenar por ellas.
+const MAS = { codigo: { k: 'codigo', t: 'Código', html: r => dos(`<b>${h(r.codigo || 'Sin código')}</b>`, h(rotProy(r.proy))) }, disc: T('disc', 'Especialidad', rotDisc), tipo: { k: 'tipo', t: 'Tipo', val: r => r.pt ?? r.o_tipo, html: insTipo }, fcie: Fe('fcie', 'Cierre'), fpdt: Fe('fpdt', 'PDT'), faval: Fe('faval', 'Aval'), hall: { k: 'hall', t: 'Hallazgo', val: r => r.hay ? 0 : 1, html: r => r.hay ? 'Sí' : 'No' } };
 
 // --- Filtro de una sección ------------------------------------------------------------
 // La búsqueda se resuelve en una pasada y cada filtro puesto se prueba una vez por fila; F(...salvo) devuelve
 // las filas sin los filtros nombrados (cada gráfica ignora el suyo, para que lo elegido se vea junto a lo demás).
 function seccion(c, s) {
   const S = SEC[s];
-  const d = { id: S.id, cosa: S.cosa, titulo: S.titulo, icono: 'lista', filas: c.D[s], por: 25, sinBarra: true, orden: S.fecha ? ['f', -1] : null, cols: COLS[s],
+  const d = { id: S.id, cosa: S.cosa, titulo: S.primero, icono: 'lista', filas: c.D.urg[s], por: 8, sinBarra: true, cols: COLS[s],
     filtros: FIL[s].map(([k, t, oculto]) => ({ k, t, oculto: !!oculto, test: (r, x) => r[k] === x, nombre: rotulo(s, k) })), chips: CHIPS[s] || [],
     busca: r => r._b, fila: r => `class="clic" ${abre(rid(s, r))}`, vacio: 'Sin registros' };
   const e = estadoTabla(c.v, d.id), todos = [...d.filtros, ...d.chips], vivos = todos.filter(x => e.f[x.k]);
+  if (e.col && MAS[e.col] && !d.cols.some(x => x.k === e.col)) d.cols = [...d.cols, MAS[e.col]];
   const Q = filtrar(c.v, d, todos.map(x => x.k)), falla = new Uint16Array(Q.length), memo = new Map();
   if (vivos.length) for (let i = 0; i < Q.length; i++) { let b = 0; for (let j = 0; j < vivos.length; j++) if (!vivos[j].test(Q[i], e.f[vivos[j].k])) b |= 1 << j; falla[i] = b; }
   const F = (...salvo) => {
@@ -203,210 +210,165 @@ function grupos(rs, k, parte, np) {
   return [...g.values()].sort((a, b) => b.n - a.n || orden.compare(a.k, b.k));
 }
 const distintos = (rs, k) => { const v = new Set(); for (const r of rs) if (r[k] !== SIN) v.add(r[k]); return v.size; };
-const abiertos = rs => { let n = 0; for (const r of rs) if (r.ab) n++; return n; };
+const cuenta = (rs, f) => { let n = 0; for (const r of rs) if (f(r)) n++; return n; };
+const abiertos = rs => cuenta(rs, r => r.ab);
+const ley = ps => `<span class="qa-ley">${ps.map(p => mu(p[1], p[2])).join('')}</span>`;
 
-// Tarjeta con las barras de un campo, apiladas según el esquema de la sección. Un clic en una barra filtra por ese valor.
-function campo(E, { k, titulo, icono, ancho = 'c6', rs = E.F(k), esq = ESQ[E.s], tope, extra = '' }) {
-  const S = E.S, nombre = rotulo(E.s, k), todos = grupos(rs, k, esq.de, esq.partes.length), xs = tope ? todos.slice(0, tope) : todos;
-  const cuerpo = !xs.length ? nada() : barras(xs.map(o => ({ etiqueta: nombre(o.k), partes: esq.partes.map((p, i) => ({ valor: o.p[i], tipo: p[0] })), valor: o.n,
-    html: `<b>${num(o.n)}</b><small>${porc(o.n, rs.length)}</small>`, tip: `${nombre(o.k)} · ${plural(o.n, S.uno, S.cosa)} · ${esq.partes.map((p, i) => o.p[i] ? `${p[2]} ${num(o.p[i])}` : '').filter(Boolean).join(' · ')}`,
-    sel: E.f[k] === o.k, attr: filtra(S.id, k, o.k) })), { max: xs[0].n * 1.05 });
-  return tarjeta({ ancho, titulo, icono, extra: `${tope && todos.length > tope ? `<span class="eti">${tope} de ${num(todos.length)}</span>` : ''}${leyenda(esq)}${extra}`, cuerpo });
+// Barras partidas de mayor a menor. Una sola de más se muestra; las otras se cuentan en la nota.
+function apiladas(gs, partes, { rot = v => v, clic, n = 8, otros = 'más', sel, vacio } = {}) {
+  if (!gs.length) return nada(vacio);
+  if (gs.length === n + 1) n++;
+  const resto = gs.slice(n);
+  return barras(gs.slice(0, n).map(o => ({ etiqueta: rot(o.k), partes: partes.map((p, i) => ({ valor: o.p[i], tipo: p[0] })), valor: o.n, texto: num(o.n), tip: `${rot(o.k)}: ${partes.map((p, i) => o.p[i] ? `${num(o.p[i])} · ${p[2].toLowerCase()}` : '').filter(Boolean).join(', ')}`, sel: sel === o.k, attr: clic(o.k) })))
+    + (resto.length ? `<p class="nota">Otros ${num(resto.length)} ${otros}: ${num(resto.reduce((t, o) => t + o.n, 0))}</p>` : '');
 }
-
-// Registros creados cada mes: en negro los que ya se cerraron y en naranja los que siguen abiertos. Un clic filtra el mes.
-function porMes(c, E) {
-  const S = E.S, g = new Map(), fin0 = c.D.hoy.slice(0, 7);
-  let ini = '', fin = fin0;
-  for (const r of E.F('mes')) { if (!r.mes) continue; let o = g.get(r.mes); if (!o) g.set(r.mes, o = [0, 0]); o[r.ab ? 1 : 0]++; if (!ini || r.mes < ini) ini = r.mes; if (r.mes > fin) fin = r.mes; }
-  const ms = [];
-  for (let m = ini; m && m <= fin; m = sigMes(m)) ms.push(m);
-  const ran = c.e['ran_' + E.s] || '24', vistos = ran === 'todo' ? ms : ms.slice(-ran), n = vistos.length;
-  const rot = m => n <= 14 ? mesCorto(m).split(' ')[0] : m.slice(5) === '01' ? m.slice(0, 4) : n <= 30 && ['04', '07', '10'].includes(m.slice(5)) ? mesCorto(m).split(' ')[0] : '';
-  const items = vistos.map(m => { const [ce, ab] = g.get(m) || [0, 0]; return { m, ce, ab, etiqueta: rot(m), tip: `${mesCorto(m)} · ${num(ce + ab)} ${S.creadas} · ${num(ce)} ya cerrad${S.fem ? 'a' : 'o'}s · ${num(ab)} abiert${S.fem ? 'a' : 'o'}s` }; });
-  const mayor = Math.max(1, ...items.map(i => i.ce + i.ab)), paso = pasoDe(mayor), tope = Math.ceil(mayor / paso) * paso, ticks = Array.from({ length: Math.round(tope / paso) + 1 }, (_, i) => i * paso).reverse();
-  const cuerpo = !n ? nada() : `<div class="gc gmes${n > 30 ? ' denso' : ''}"><div class="gc-y">${ticks.map(t => `<span style="bottom:${t / tope * 100}%">${num(t)}</span>`).join('')}</div>
-    <div class="gc-a"><div class="gc-r">${ticks.map(t => `<hr style="bottom:${t / tope * 100}%">`).join('')}</div>
-      ${items.map((i, j) => `<div class="gc-c${E.f.mes === i.m ? ' sel' : ''}" data-tip="${h(i.tip)}" ${filtra(S.id, 'mes', i.m)} ${boton}><div class="gc-b">${i.ce + i.ab ? `<div style="height:${(100 * (i.ce + i.ab) / tope).toFixed(2)}%;animation-delay:${j * 12}ms">${i.ab ? `<i class="acento" style="flex:${i.ab}"></i>` : ''}${i.ce ? `<i style="flex:${i.ce}"></i>` : ''}</div>` : ''}</div><span>${h(i.etiqueta)}</span></div>`).join('')}
-    </div></div>`;
-  return tarjeta({ ancho: 'c8', titulo: S.porMes, icono: 'barras', extra: `${mu('on', `Ya cerrad${S.fem ? 'a' : 'o'}s ${num(items.reduce((t, i) => t + i.ce, 0))}`)}${mu('acento', `Abiert${S.fem ? 'a' : 'o'}s ${num(items.reduce((t, i) => t + i.ab, 0))}`)}${selector('ran_' + E.s, ran, [['12', '12 meses'], ['24', '24 meses'], ['todo', 'Todo']])}`, cuerpo });
+// Lo que miran los gráficos: lo que sigue abierto. Si el filtro pide lo ya cerrado, eso mismo, en gris.
+// partes: [clase de la barra, clase de la muestra, nombre]; `de` dice en qué parte cae cada registro.
+function foco(E) {
+  const g = E.S.fem ? 'a' : 'o';
+  if (E.s === 'st') return { si: () => true, partes: [['acento', 'acento', 'Abiertas'], ['', 'on', 'Cerradas']], de: r => r.ab ? 0 : 1 };
+  if (E.s === 'do') return E.f.estatus === 'AVALADO' || E.f.estatus === 'FINALIZADO' ? { cerrado: true, si: r => r.aval, partes: [['gris', 'gris', 'Avalados']], de: () => 0 }
+    : { si: r => !r.aval, partes: [['acento', 'acento', 'Crítico'], ['gris', 'gris', 'Moderado'], ['', 'on', 'En tiempo'], ['claro', 'resto', 'Otros']], de: r => [3, 2, 1].indexOf(r.pe) < 0 ? 3 : 3 - r.pe };
+  if (E.f.est === 'cerrado') return { cerrado: true, si: r => !r.ab, partes: [['gris', 'gris', `Cerrad${g}s`]], de: () => 0 };
+  return { si: r => r.ab, ...(E.s === 'as' ? { partes: [['acento', 'acento', 'Compromiso vencido'], ['', 'on', 'Vigente o sin fecha']], de: r => r.comp === 'venc' ? 0 : 1 } : { partes: [['acento', 'acento', 'Más de 180 días'], ['', 'on', '180 días o menos']], de: r => r.ti === 4 ? 0 : 1 }) };
 }
-
-// Cuántos quedaban abiertos al final de cada mes, hasta el mes del corte.
-function saldo(rs, fin) {
-  const nace = new Map(), cierra = new Map(), v = [];
-  let ini = '', t = 0;
-  for (const r of rs) { if (!r.mes) continue; nace.set(r.mes, (nace.get(r.mes) || 0) + 1); if (!r.ab) cierra.set(r.mc, (cierra.get(r.mc) || 0) + 1); if (!ini || r.mes < ini) ini = r.mes; }
-  for (let m = ini; m && m <= fin; m = sigMes(m)) { t += (nace.get(m) || 0) - (cierra.get(m) || 0); v.push(t); }
-  return v.length > 1 ? v : [0, v[0] || 0];
+const clic = (E, k) => v => filtra(E.S.id, k, v);
+// Lo que cuentan los gráficos de la sección, para sus títulos.
+const sujeto = (E, P) => E.s === 'st' ? 'Solicitudes' : E.s === 'do' ? `Dossieres ${P.cerrado ? 'avalados' : 'sin avalar'}` : `${E.S.titulo} ${P.cerrado ? 'cerrados' : 'abiertos'}`;
+// Tarjeta con las barras de un campo. Un clic en una barra filtra por ese valor.
+function campo(E, { k, por, icono, ancho = 'c6', n, otros }) {
+  const P = foco(E), ps = P.partes.filter(p => p[1] !== 'resto');
+  return tarjeta({ ancho, titulo: `${sujeto(E, P)} por ${por}`, icono, extra: ps.length > 1 ? ley(ps) : '', cuerpo: apiladas(grupos(E.F(k).filter(P.si), k, P.de, P.partes.length), P.partes, { rot: rotulo(E.s, k), clic: clic(E, k), sel: E.f[k], n, otros, vacio: 'Sin registros abiertos para el filtro' }) });
 }
-// Pieza negra de las secciones con estado: lo que sigue abierto. Un clic deja solo lo abierto.
-function heroAbiertos(c, E) {
-  const S = E.S, fe = E.F('est'), ab = abiertos(fe), n = fe.length, masVieja = fe.reduce((m, r) => r.ab && r.edad > m ? r.edad : m, 0);
-  return `<section class="hero c5${E.f.est === 'abierto' ? ' sel' : ''}" ${filtra(S.id, 'est', 'abierto')} ${boton} data-tip="La línea es lo que quedaba abierto al final de cada mes"><header><span class="hero-ic">${ico(S.icono)}</span><div><span class="eti">${S.abiertos}</span></div>
-    <span class="hero-i"><span class="ins">${porc(n - ab, n, 1)} cerrado</span>${ab ? `<span class="ins" data-tip="Días que lleva abiert${S.fem ? 'a' : 'o'} ${S.fem ? 'la' : 'el'} más antigu${S.fem ? 'a' : 'o'}, al corte">hasta ${plural(masVieja, 'día', 'días')}</span>` : ''}</span></header>
-    <p class="xl">${num(ab)}<small class="suf">de ${plural(n, S.uno, S.cosa)}</small></p>
-    ${chispa(saldo(fe, c.D.hoy.slice(0, 7)))}
-  </section>`;
+// Cuánto llevan abiertos, por rangos de días. Con el filtro en cerrados, cuánto tardaron en cerrarse.
+function antiguedad(E, ancho = 'c5') {
+  const P = foco(E), rs = E.F('tramo').filter(P.si), tr = [0, 0, 0, 0, 0];
+  rs.forEach(r => { const i = !P.cerrado ? r.ti : r.dd != null && r.dd >= 0 ? tramoDe(r.dd) : -1; if (i >= 0) tr[i]++; });
+  return tarjeta({ ancho, titulo: P.cerrado ? 'Tiempo de cierre' : `Antigüedad de ${E.S.cosa} abiertos`, icono: 'reloj', cuerpo: tr.some(Boolean) ? barras(TRAMOS.map((k, i) => ({ etiqueta: k, valor: tr[i], texto: num(tr[i]), tipo: P.cerrado ? 'gris' : i === 4 ? 'acento' : '', tip: `${k}: ${num(tr[i])}`, sel: E.f.tramo === k, attr: P.cerrado || !tr[i] ? '' : filtra(E.S.id, 'tramo', k) }))) : nada('Sin registros abiertos para el filtro') });
 }
-function cifraCerradas(E) {
-  const S = E.S, fe = E.F('est'), ab = abiertos(fe), ce = fe.length - ab, g = S.fem ? 'a' : 'o';
-  return cifra({ titulo: `Cerrad${g}s`, icono: 'visto', valor: fe.length ? num(100 * ce / fe.length, 1) : '—', sufijo: '%', sel: E.f.est === 'cerrado', attr: filtra(S.id, 'est', 'cerrado'),
-    grafico: partida([{ valor: ce, clase: 'on', tip: `Cerrad${g}s: ${num(ce)}` }, { valor: ab, clase: 'acento', tip: `Abiert${g}s: ${num(ab)}` }]), pie: `${mu('on', `Cerrad${g}s ${num(ce)}`)}${mu('acento', `Abiert${g}s ${num(ab)}`)}` });
+// Lo que entra contra lo que se cierra cada mes. Un clic deja los registros que entraron ese mes.
+function ritmo(c, E, ancho = 'c12') {
+  const S = E.S, g = S.fem ? 'a' : 'o', entra = new Map(), sale = new Map(), fin = c.D.hoy.slice(0, 7), mas = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+  let ini = '';
+  for (const r of E.F('mes')) { if (!r.mes) continue; mas(entra, r.mes); if (!r.ab) mas(sale, r.mc); if (!ini || r.mes < ini) ini = r.mes; }
+  const todos = [];
+  for (let m = ini; m && m <= fin; m = sigMes(m)) todos.push(m);
+  const ran = c.e['ran_' + E.s] || '24', ms = ran === 'todo' ? todos : todos.slice(-ran);
+  // lineas() rotula un mes de cada tantos y además el último: se quitan los primeros que hagan falta para que no se monten.
+  while (ms.length > 12 && (ms.length - 1) % Math.ceil(ms.length / 12)) ms.shift();
+  return tarjeta({ ancho, titulo: S.ritmo, icono: 'grafico', extra: `${ley([['', 'gris', S.entran], ['', 'on', `Cerrad${g}s`]])}${selector('ran_' + E.s, ran, [['12', '12 meses'], ['24', '24 meses'], ['todo', 'Todo']])}`,
+    cuerpo: ms.length > 1 ? lineas([{ nombre: S.entran, tipo: 'gris', puntos: ms.map(m => entra.get(m) || 0) }, { nombre: `Cerrad${g}s`, tipo: '', puntos: ms.map(m => sale.get(m) || 0) }], { etiquetas: ms.map(mesCorto), attr: i => filtra(S.id, 'mes', ms[i]) }) : nada() });
 }
-// Una cifra por tipo: cuántos hay, qué parte del total y cuántos siguen abiertos. Un clic filtra el tipo.
-function cifraTipo(E, rs, t, attr, sel) {
-  const S = E.S, de = rs.filter(Array.isArray(t) ? r => t.includes(r.tipo) : r => r.tipo === t), ab = abiertos(de), nombre = Array.isArray(t) ? t.join(' + ') : t;
-  return cifra({ titulo: nombre, icono: 'doc', valor: num(de.length), sufijo: `de ${num(rs.length)}`, sel, attr, tip: Array.isArray(t) ? t.map(x => NOM_TIPO[x]).join(' y ') : NOM_TIPO[t],
-    grafico: partida([{ valor: de.length - ab, clase: 'on', tip: `Cerrad${S.fem ? 'a' : 'o'}s: ${num(de.length - ab)}` }, { valor: ab, clase: 'acento', tip: `Abiert${S.fem ? 'a' : 'o'}s: ${num(ab)}` }, { valor: de.length ? 0 : 1, clase: 'resto', tip: '' }]),
-    pie: `<span>${porc(de.length, rs.length, 1)} del total</span><span><b>${porc(de.length - ab, de.length)}</b> cerrado</span>` });
-}
-// Lista corta de lo que más espera: cada renglón abre su ficha.
-const cola = (titulo, icono, rs, linea, vacio) => `<section class="card kpi dos-c riesgo"><span class="eti">${ico(icono)}${titulo}</span>${rs.length
-  ? `<ul>${rs.slice(0, 3).map(linea).join('')}</ul>${rs.length > 3 ? `<p class="pie"><span>y ${num(rs.length - 3)} más</span></p>` : ''}` : `<p class="nada-g corta">${vacio}</p>`}</section>`;
-const masAntiguos = (E, titulo) => cola(titulo, 'reloj', E.x.filter(r => r.ab && r.edad != null).sort((a, b) => b.edad - a.edad),
-  r => `<li ${abre(rid(E.s, r))} ${boton}><b>${h(r.codigo || 'Sin código')}</b><span>${h(r.ejec)}<small>${h(r.tipo)} · ${h(r.disc)}</small></span><em>${num(r.edad)} d</em></li>`, 'Nada abierto con este filtro');
+const kpi = (E, titulo, icono, k, v, de) => { const [n, sufijo, pie] = de(E.F(k)); return cifra({ titulo, icono, valor: num(n), sufijo, pie: `<span>${h(pie)}</span>`, sel: E.f[k] === v, attr: filtra(E.S.id, k, v) }); };
+const masViejo = (rs, no) => { const m = rs.reduce((a, r) => r.edad != null && r.edad > a ? r.edad : a, -1); return m < 0 ? no : `Antigüedad máxima: ${plural(m, 'día', 'días')}`; };
+const cuatro = xs => `<div class="c12 mosaico cuatro">${xs.join('')}</div>`;
+const EJE = { max: 100, ticks: [0, 50, 100], fmt: t => `${t} %` };
 
 // --- Pestañas -----------------------------------------------------------------------
-function aspectos(c, E) {
-  const { S, F, f, x } = E, T_ = S.id, fh = F('hall'), ft = F('tramo'), tr = [0, 0, 0, 0, 0], porAnio = new Map(), modo = c.e.eje === 'ab' ? 'ab' : 'todos';
-  let hay = 0, hayAb = 0, abT = 0, vieja = 0;
-  for (const r of fh) if (r.hay) { hay++; if (r.ab) hayAb++; }
-  for (const r of ft) if (r.ab) { abT++; if (r.ti >= 0) { tr[r.ti]++; if (r.edad > vieja) vieja = r.edad; } }
-  for (const r of x) { const a = r.f.slice(0, 4) || 'Sin fecha'; porAnio.set(a, (porAnio.get(a) || 0) + 1); }
-  const anios = [...porAnio.keys()].sort(), gd = grupos(x, 'disc', () => 0, 1).filter(o => o.k !== SIN), ge = grupos(x, 'ejec', () => 0, 1).filter(o => o.k !== SIN);
-  const primeros = g => g.length ? `<span>${h(corta(empatados(g.filter(o => o.n === g[0].n).map(o => o.k)), 34))} <b>${num(g[0].n)}</b></span>` : '';
-  return `${heroAbiertos(c, E)}
-    <div class="c7 mosaico">
-      ${cifra({ titulo: 'Aspectos', icono: 'lista', valor: num(x.length), attr: abre('as', 'desglose'), grafico: minicols(anios.map(a => ({ valor: porAnio.get(a), tip: `${a}: ${num(porAnio.get(a))} ${S.cosa}` }))), pie: anios.length ? `<span>${h(anios[0])}</span><span>${h(anios[anios.length - 1])}</span>` : '' })}
-      ${cifraCerradas(E)}
-      ${cifra({ titulo: 'Con hallazgo', icono: 'alerta', valor: num(hay), sufijo: `de ${num(fh.length)}`, sel: !!f.hall, attr: `data-a="tch" data-t="${T_}" data-k="hall"`,
-        grafico: partida([{ valor: hay, clase: 'acento', tip: `Con hallazgo: ${num(hay)}` }, { valor: fh.length - hay, clase: 'gris', tip: `Sin hallazgo: ${num(fh.length - hay)}` }]), pie: `<span>${porc(hay, fh.length, 1)} del total</span><span><b>${num(hayAb)}</b> ${hayAb === 1 ? 'abierto' : 'abiertos'}</span>` })}
-      ${cifra({ titulo: 'Más de 180 días abiertas', icono: 'reloj', valor: num(tr[4]), sufijo: `de ${num(abT)}`, sel: f.tramo === TRAMOS[4], attr: filtra(T_, 'tramo', TRAMOS[4]), tip: `Días desde la visita hasta el corte del ${fechaCorta(c.D.hoy)}`,
-        grafico: minicols(TRAMOS.map((k, i) => ({ valor: tr[i], tipo: i === 4 ? 'acento' : '', tip: `${k}: ${num(tr[i])}` }))), pie: abT ? `<span>la más antigua <b>${num(vieja)} días</b></span>` : '' })}
-      ${cifra({ titulo: 'Disciplinas', icono: 'resumen', valor: num(gd.length), attr: abre('as', 'desglose'), grafico: minicols(gd.map(o => ({ valor: o.n, tip: `${o.k}: ${num(o.n)}` }))), pie: primeros(gd) })}
-      ${cifra({ titulo: 'Ejecutores', icono: 'equipo', valor: num(ge.length), attr: abre('as', 'desglose'), grafico: minicols(ge.slice(0, 24).map(o => ({ valor: o.n, tip: `${o.k}: ${num(o.n)}` }))), pie: primeros(ge) })}
-    </div>
-    ${porMes(c, E)}
-    ${tarjeta({ ancho: 'c4', titulo: 'Antigüedad de abiertas', icono: 'reloj', extra: `<span class="eti" data-tip="Días desde la visita hasta la fecha de corte de los datos">al ${h(fechaCorta(c.D.hoy))}</span>`,
-      cuerpo: abT ? barras(TRAMOS.map((k, i) => ({ etiqueta: k, valor: tr[i], cero: true, tipo: i === 4 ? 'acento' : '', html: `<b>${num(tr[i])}</b><small>${porc(tr[i], abT)}</small>`, tip: `${k}: ${num(tr[i])} de ${num(abT)} abiertas`, sel: f.tramo === k, attr: filtra(T_, 'tramo', k) }))) : nada('No hay aspectos abiertos con este filtro') })}
-    ${campo(E, { k: 'disc', titulo: 'Disciplinas', icono: 'resumen' })}
-    ${campo(E, { k: 'tipo', titulo: 'Tipo de visita', icono: 'ojo' })}
-    ${campo(E, { k: 'ejec', titulo: 'Ejecutores', icono: 'equipo', tope: 15, rs: modo === 'ab' ? F('ejec').filter(r => r.ab) : F('ejec'), extra: selector('eje', modo, [['todos', 'Todas'], ['ab', 'Solo abiertas']]) })}
-    ${campo(E, { k: 'ubic', titulo: 'Ubicaciones', icono: 'ruta', tope: 12 })}`;
-}
-
+const aspectos = (c, E) => `${cuatro([
+    kpi(E, 'Aspectos abiertos', 'ojo', 'est', 'abierto', rs => [abiertos(rs), `de ${num(rs.length)}`, `${porc(rs.length - abiertos(rs), rs.length, 1)} cerrado`]),
+    kpi(E, 'Compromisos vencidos', 'alerta', 'comp', 'venc', rs => [cuenta(rs, r => r.comp === 'venc'), '', 'Abiertos con fecha superada']),
+    kpi(E, 'Compromisos a 30 días', 'calendario', 'comp', 'p30', rs => [cuenta(rs, r => r.comp === 'p30'), '', `${num(cuenta(rs, r => r.comp === 'sin'))} abiertos sin fecha`]),
+    kpi(E, 'Abiertos más de 180 días', 'reloj', 'tramo', TRAMOS[4], rs => [cuenta(rs, r => r.ti === 4), '', masViejo(rs, 'Sin registros abiertos')])])}
+  ${campo(E, { k: 'ejec', por: 'contratista', icono: 'equipo', ancho: 'c7', n: 12, otros: 'contratistas' })}
+  <div class="c5 qa-col">${antiguedad(E, '')}
+    ${campo(E, { k: 'disc', por: 'especialidad', icono: 'llave', ancho: '' })}</div>
+  ${campo(E, { k: 'ubic', por: 'ubicación', icono: 'ruta', ancho: 'c5', n: 6, otros: 'frentes' })}
+  ${ritmo(c, E, 'c7')}`;
 function hallazgos(c, E) {
-  const { S, F, f } = E, ft = F('tipo');
-  return `${heroAbiertos(c, E)}
-    <div class="c7 mosaico">
-      ${TIPOS.nc.map(t => cifraTipo(E, ft, t, filtra(S.id, 'tipo', t), f.tipo === t)).join('')}
-      ${cifraCerradas(E)}
-      ${masAntiguos(E, 'Abiertos más antiguos')}
-    </div>
-    ${porMes(c, E)}
-    ${campo(E, { k: 'disc', titulo: 'Disciplinas', icono: 'resumen', ancho: 'c4' })}
-    ${campo(E, { k: 'ejec', titulo: 'Ejecutores', icono: 'equipo', ancho: 'c7', tope: 15 })}
-    <div class="col c5">${campo(E, { k: 'proy', titulo: 'Proyectos', icono: 'caja', ancho: '' })}${campo(E, { k: 'ubic', titulo: 'Ubicaciones', icono: 'ruta', ancho: '' })}</div>`;
+  const tipo = (t, titulo) => kpi(E, titulo, 'doc', 'tipo', t, rs => { const x = rs.filter(r => r.tipo === t); return [abiertos(x), `de ${num(x.length)}`, `${porc(x.length - abiertos(x), x.length)} cerrado`]; });
+  return `${cuatro([
+      kpi(E, 'Hallazgos abiertos', 'alerta', 'est', 'abierto', rs => [abiertos(rs), `de ${num(rs.length)}`, `${porc(rs.length - abiertos(rs), rs.length)} cerrado`]),
+      kpi(E, 'Abiertos más de 180 días', 'reloj', 'tramo', TRAMOS[4], rs => [cuenta(rs, r => r.ti === 4), '', masViejo(rs, 'Sin registros abiertos')]),
+      tipo('NCR', 'No conformidades abiertas'), tipo('PNC', 'Producto no conforme abierto')])}
+    ${campo(E, { k: 'ejec', por: 'contratista', icono: 'equipo', ancho: 'c7', n: 8, otros: 'contratistas' })}
+    ${antiguedad(E)}
+    ${campo(E, { k: 'tipo', por: 'tipo', icono: 'doc', ancho: 'c4' })}
+    ${campo(E, { k: 'disc', por: 'especialidad', icono: 'llave', ancho: 'c4' })}
+    ${campo(E, { k: 'ubic', por: 'ubicación', icono: 'ruta', ancho: 'c4', n: 6, otros: 'frentes' })}
+    ${ritmo(c, E)}`;
 }
 
 function dossieres(c, E) {
-  const { S, F, f, x } = E, fe = F('estatus'), p = [0, 0, 0, 0, 0], n = x.length, fp = F('proy'), porProy = new Map(), tramos = new Array(11).fill(0);
-  let av = 0, obra = 0, atr = 0;
-  for (const r of fe) p[r.pe]++;
-  for (const r of x) { av += r.av; obra += r.obra; atr += r.atr; tramos[Math.max(0, Math.min(10, Math.floor(r.av / 10)))]++; }
-  for (const r of fp) { const o = porProy.get(r.proy) || porProy.set(r.proy, { k: r.proy, n: 0, t: 0 }).get(r.proy); o.n++; o.t += r.av; }
-  const proys = [...porProy.values()].map(o => ({ ...o, m: o.t / o.n })).sort((a, b) => b.m - a.m || orden.compare(a.k, b.k));
-  const est = (i, k, titulo, icono, clase) => cifra({ titulo, icono, valor: num(p[i]), sufijo: `de ${num(fe.length)}`, sel: f.estatus === k, attr: filtra(S.id, 'estatus', k),
-    grafico: partida([{ valor: p[i], clase, tip: `${titulo}: ${num(p[i])}` }, { valor: fe.length - p[i], clase: 'resto', tip: `Los demás: ${num(fe.length - p[i])}` }]), pie: `<span>${porc(p[i], fe.length, 1)} del total</span>` });
-  return `<section class="hero c5" ${abre('do', 'desglose')} ${boton}><header><span class="hero-ic">${ico(S.icono)}</span><div><span class="eti">Avance promedio</span></div><span class="hero-i"><span class="ins">${plural(n, S.uno, S.cosa)}</span></span></header>
-      <p class="xl">${n ? num(av / n, 1) : '—'}<small class="suf">%</small></p>
-      ${minicols(tramos.map((v, i) => ({ valor: v, tipo: i < 5 ? 'acento' : i < 9 ? 'pend' : '', tip: `${i === 10 ? 'Avance del 100 %' : `Avance del ${i * 10} al ${i * 10 + 9} %`}: ${plural(v, S.uno, S.cosa)}` })))}
-      <p class="eje-h"><span>0 %</span><span>50 %</span><span>100 %</span></p>
-      <div class="trio"><div><span class="eti">Avance de obra</span><b class="dato">${n ? `${num(obra / n, 1)} %` : '—'}</b></div><div><span class="eti">Atraso medio</span><b class="dato">${n ? `${num(atr / n, 1)} %` : '—'}</b></div><div><span class="eti">Sin avalar</span><b class="dato">${num(x.reduce((t, r) => t + (r.aval ? 0 : 1), 0))}</b></div></div>
-    </section>
-    <div class="c7 mosaico">
-      ${cifra({ titulo: 'Avalados', icono: 'visto', valor: fe.length ? num(100 * p[0] / fe.length, 1) : '—', sufijo: '%', sel: f.estatus === 'AVALADO', attr: filtra(S.id, 'estatus', 'AVALADO'), tip: 'Avalados o finalizados',
-        grafico: partida(ESQ.do.partes.map((q, i) => ({ valor: p[i], clase: q[1], tip: `${q[2]}: ${num(p[i])}` }))), pie: `<span><b>${num(p[0])}</b> de ${num(fe.length)}</span>` })}
-      ${est(1, 'EN TIEMPO', 'En tiempo', 'reloj', 'pend')}
-      ${est(2, 'MODERADO', 'Moderados', 'info', 'gris')}
-      ${est(3, 'CRITICO', 'Críticos', 'alerta', 'acento')}
-      ${cola('Críticos con más atraso', 'alerta', x.filter(r => r.pe === 3).sort((a, b) => b.atr - a.atr), r => `<li ${abre(rid('do', r))} ${boton}><b>${h(corta(r.loc, 30))}</b><span>${h(r.ejec)}<small>avance ${num(r.av)} %</small></span><em>${num(r.atr)} %</em></li>`, 'Ningún crítico con este filtro')}
-    </div>
-    ${campo(E, { k: 'ejec', titulo: 'Ejecutores y aliados', icono: 'equipo', ancho: 'c7', tope: 15 })}
-    <div class="col c5">${tarjeta({ ancho: '', titulo: 'Avance por proyecto', icono: 'caja', extra: `${mu('on', '90 % o más')}${mu('pend', '50 a 90 %')}${mu('acento', 'Menos de 50 %')}`,
-      cuerpo: proys.length ? barras(proys.map(o => ({ etiqueta: o.k, valor: o.m, cero: true, tipo: tonoAv(o.m), html: `<b>${num(o.m, 1)} %</b><small>${plural(o.n, S.uno, S.cosa)}</small>`, tip: `${o.k} · avance promedio ${num(o.m, 1)} % · ${plural(o.n, S.uno, S.cosa)}`, sel: f.proy === o.k, attr: filtra(S.id, 'proy', o.k) })), { max: 100, ticks: [0, 50, 100], fmt: t => `${t} %` }) : nada() })}
-      ${campo(E, { k: 'ubic', titulo: 'Ubicaciones', icono: 'ruta', ancho: '' })}</div>`;
+  const { S, F, f, x } = E, n = x.length, P = foco(E), prom = k => n ? x.reduce((t, r) => t + r[k], 0) / n : 0;
+  const est = (titulo, icono, pe, v) => kpi(E, titulo, icono, 'estatus', v, rs => { const y = rs.filter(r => r.pe === pe); return [y.length, `de ${num(rs.length)}`, y.length ? `Atraso máximo: ${num(Math.max(...y.map(r => r.atr)))} %` : 'Ninguno']; });
+  const fp = F('proy'), porProy = grupos(fp, 'proy', r => r.aval ? 0 : 1, 2).map(o => ({ ...o, m: fp.reduce((t, r) => t + (r.proy === o.k ? r.av : 0), 0) / o.n })).sort((a, b) => b.m - a.m);
+  const lejos = P.cerrado ? [] : x.filter(r => !r.aval && r.atr > 0).sort((a, b) => b.atr - a.atr).slice(0, 8), rev = grupos(F('rev').filter(r => r.rev), 'rev', P.de, P.partes.length).sort((a, b) => REV.indexOf(a.k) - REV.indexOf(b.k));
+  return `${cuatro([
+      cifra({ titulo: 'Dossieres sin avalar', icono: 'doc', valor: num(cuenta(x, r => !r.aval)), sufijo: `de ${num(n)}`, pie: `<span>${porc(cuenta(x, r => r.aval), n)} avalado</span>` }),
+      est('Críticos', 'alerta', 3, 'CRITICO'), est('Moderados', 'reloj', 2, 'MODERADO'),
+      cifra({ titulo: 'Avance promedio', icono: 'grafico', valor: n ? num(prom('av'), 1) : '—', sufijo: '%', pie: `<span>Avance de obra: ${num(prom('obra'), 1)} %</span>`, tip: `Atraso medio: ${num(prom('atr'), 1)} %` })])}
+    ${campo(E, { k: 'ejec', por: 'contratista', icono: 'equipo', n: 8, otros: 'contratistas' })}
+    ${tarjeta({ ancho: 'c6', titulo: 'Dossieres con mayor atraso frente a obra', icono: 'alerta', extra: ley([['', 'on', 'Dossier'], ['', 'gris', 'Obra']]), cuerpo: lejos.length ? barras(lejos.map(r => ({ etiqueta: lugar(r.loc), valor: r.av, antes: r.obra, html: `<b>${num(r.av)} %</b><small>obra ${num(r.obra)} %</small>`, tip: `${r.loc} · ${r.ejec} · atraso ${num(r.atr)} %`, attr: abre(rid('do', r)) })), EJE) : nada('Sin atrasos para el filtro') })}
+    ${campo(E, { k: 'ubic', por: 'ubicación', icono: 'ruta', n: 8, otros: 'frentes' })}
+    ${tarjeta({ ancho: 'c6', titulo: 'Antigüedad de la última revisión', icono: 'reloj', extra: P.cerrado ? '' : ley(P.partes.slice(0, 3)), cuerpo: apiladas(rev, P.partes, { clic: clic(E, 'rev'), sel: f.rev, vacio: 'Sin dossieres por avalar para el filtro' }) })}
+    ${tarjeta({ titulo: 'Avance por proyecto', icono: 'barras', cuerpo: porProy.length ? barras(porProy.map(o => ({ etiqueta: rotProy(o.k), valor: o.m, html: `<b>${num(o.m)} %</b><small>${o.p[1] ? `${num(o.p[1])} sin avalar` : 'completo'}</small>`, tip: `${rotProy(o.k)}: avance promedio ${num(o.m, 1)} % en ${plural(o.n, S.uno, S.cosa)}`, sel: f.proy === o.k, attr: filtra(S.id, 'proy', o.k) })), EJE) : nada() })}
+`;
 }
 
 function solicitudes(c, E) {
-  const { S, F, f } = E, ft = F('tipo', 'dc'), ciclo = new Map(), lugar = k => { const i = TIPOS.st.indexOf(k); return i < 0 ? 99 : i; };
+  const { S, F, f, x } = E, ciclo = new Map(), vieja = x.filter(r => r.ab && r.edad != null).sort((a, b) => b.edad - a.edad)[0], todas = F('tipo', 'dc'), dc = todas.filter(r => r.tipo === 'DDR' || r.tipo === 'CR');
   // Días promedio por etapa: solo valores entre 0 y 730 días.
-  for (const r of ft) { const o = ciclo.get(r.tipo) || ciclo.set(r.tipo, { k: r.tipo, n: 0, s: [0, 0, 0], c: [0, 0, 0] }).get(r.tipo); o.n++; ETAPAS.forEach(([k], i) => { const v = r[k]; if (typeof v === 'number' && v >= 0 && v <= 730) { o.s[i] += v; o.c[i]++; } }); }
-  const cs = [...ciclo.values()].map(o => ({ ...o, m: o.s.map((t, i) => o.c[i] ? t / o.c[i] : 0) })).map(o => ({ ...o, t: o.m[0] + o.m[1] + o.m[2] })).sort((a, b) => lugar(a.k) - lugar(b.k));
-  return `${heroAbiertos(c, E)}
-    <div class="c7 mosaico">
-      ${cifraCerradas(E)}
-      ${cifraTipo(E, ft, 'TQ', filtra(S.id, 'tipo', 'TQ'), f.tipo === 'TQ')}
-      ${cifraTipo(E, ft, ['DDR', 'CR'], `data-a="tch" data-t="${S.id}" data-k="dc"`, !!f.dc)}
-      ${cifraTipo(E, ft, 'MoC', filtra(S.id, 'tipo', 'MoC'), f.tipo === 'MoC')}
-      ${masAntiguos(E, 'Abiertas más antiguas')}
-    </div>
-    ${porMes(c, E)}
-    ${tarjeta({ ancho: 'c4', titulo: 'Tiempo de ciclo', icono: 'reloj', extra: `<span class="eti" data-tip="Promedio de cada etapa. No cuentan los valores negativos ni los de más de 730 días.">días promedio</span>`,
-      cuerpo: cs.length ? `${barras(cs.map(o => ({ etiqueta: o.k, sub: num(o.n), partes: o.m.map((v, i) => ({ valor: v, tipo: TONOS[i][0] })), valor: o.t, html: `<b>${num(o.t, 1)} d</b>`,
-        tip: `${o.k} · ${plural(o.n, S.uno, S.cosa)} · ${ETAPAS.map(([, t], i) => `${t} ${num(o.m[i], 1)} d`).join(' · ')}`, sel: f.tipo === o.k, attr: filtra(S.id, 'tipo', o.k) })), { max: Math.max(1, ...cs.map(o => o.t)) * 1.1 })}
-        <p class="fichas ley-q">${ETAPAS.map(([, t], i) => mu(TONOS[i][1], t)).join('')}</p>` : nada() })}
-    ${campo(E, { k: 'ejec', titulo: 'Ejecutores', icono: 'equipo', ancho: 'c7', tope: 15 })}
-    <div class="col c5">${campo(E, { k: 'disc', titulo: 'Disciplinas', icono: 'resumen', ancho: '' })}${campo(E, { k: 'proy', titulo: 'Proyectos', icono: 'caja', ancho: '' })}</div>`;
+  for (const r of todas) { const o = ciclo.get(r.tipo) || ciclo.set(r.tipo, { k: r.tipo, n: 0, s: [0, 0, 0], c: [0, 0, 0] }).get(r.tipo); o.n++; ETAPAS.forEach(([k], i) => { const v = r[k]; if (typeof v === 'number' && v >= 0 && v <= 730) { o.s[i] += v; o.c[i]++; } }); }
+  const cs = [...ciclo.values()].map(o => ({ ...o, m: o.s.map((t, i) => o.c[i] ? t / o.c[i] : 0) })).map(o => ({ ...o, t: o.m[0] + o.m[1] + o.m[2] })).sort((a, b) => b.t - a.t);
+  const cerr = rs => `${porc(rs.length - abiertos(rs), rs.length, 1)} cerrado`;
+  return `${cuatro([
+      kpi(E, 'Solicitudes abiertas', 'chat', 'est', 'abierto', rs => [abiertos(rs), `de ${num(rs.length)}`, cerr(rs)]),
+      cifra({ titulo: 'Antigüedad máxima', icono: 'reloj', valor: vieja ? num(vieja.edad) : '—', sufijo: vieja ? vieja.edad === 1 ? 'día' : 'días' : '', pie: `<span>${vieja ? h(`${vieja.ejec} · ${rotDisc(vieja.disc)}`) : 'Sin registros abiertos'}</span>`, attr: vieja ? abre(rid('st', vieja)) : '' }),
+      kpi(E, 'Consultas técnicas', 'doc', 'tipo', 'TQ', () => { const y = todas.filter(r => r.tipo === 'TQ'); return [y.length, `de ${num(todas.length)}`, cerr(y)]; }),
+      cifra({ titulo: 'Cambios y desviaciones', icono: 'reinicio', valor: num(dc.length), sufijo: `de ${num(todas.length)}`, sel: !!f.dc, attr: `data-a="tch" data-t="${S.id}" data-k="dc"`, pie: `<span>${cerr(dc)}</span>` })])}
+    ${campo(E, { k: 'ejec', por: 'contratista', icono: 'equipo', ancho: 'c7', n: 6, otros: 'contratistas' })}
+    ${tarjeta({ ancho: 'c5', titulo: 'Tiempo promedio de gestión por tipo (días)', icono: 'reloj', cuerpo: cs.length ? `${barras(cs.map(o => ({ etiqueta: NOM_TIPO[o.k] || o.k, sub: `${num(o.n)} ${o.k}`, partes: o.m.map((v, i) => ({ valor: v, tipo: TONOS[i][0] })), valor: o.t, texto: num(o.t),
+        tip: `${ETAPAS.map(([, t], i) => `${t}: ${num(o.m[i], 1)} días`).join(' · ')}. Promedio, sin valores negativos ni de más de 730 días`, sel: f.tipo === o.k, attr: filtra(S.id, 'tipo', o.k) })))}<div class="qa-pie">${ley(ETAPAS.map(([, t], i) => ['', TONOS[i][1], t]))}</div>` : nada() })}
+    ${ritmo(c, E, 'c7')}
+    ${campo(E, { k: 'disc', por: 'especialidad', icono: 'llave', ancho: 'c5' })}`;
 }
 const VISTAS = { as: aspectos, nc: hallazgos, do: dossieres, st: solicitudes };
 const totales = E => {
-  const x = E.x, S = E.S;
-  if (E.s === 'do') return `<span class="eti">${plural(x.length, S.uno, S.cosa)} · avance promedio ${x.length ? num(x.reduce((t, r) => t + r.av, 0) / x.length, 1) : '—'} %</span>`;
-  const ab = abiertos(x), g = S.fem ? 'a' : 'o';
-  return `<span class="eti">${plural(ab, `abiert${g}`, `abiert${g}s`)} · ${plural(x.length - ab, `cerrad${g}`, `cerrad${g}s`)}${E.s === 'as' ? ` · ${num(x.reduce((t, r) => t + (r.hay ? 1 : 0), 0))} con hallazgo` : ''}</span>`;
+  if (E.s === 'do') return '';
+  const x = E.x, ab = abiertos(x), g = E.S.fem ? 'a' : 'o';
+  return `<span class="eti">${plural(ab, `abiert${g}`, `abiert${g}s`)} · ${plural(x.length - ab, `cerrad${g}`, `cerrad${g}s`)}${E.s === 'as' ? ` · ${num(cuenta(x, r => r.hay))} con hallazgo` : ''}</span>`;
 };
 
-// Resumen: pulso de las cuatro secciones (sin filtros) y lo que cambió frente al corte anterior.
-const insValor = v => { const t = String(v || '').toUpperCase(); return !v || v === '—' ? '—' : /ABIERT|CRITICO/.test(t) ? `<span class="ins e-INDETERMINADA">${h(ROT_DO[t] || frase(v))}</span>` : /CERRAD|AVALADO|FINALIZADO/.test(t) ? `<span class="ins e-ELEGIBLE">${h(ROT_DO[t] || frase(v))}</span>` : `<span class="ins">${h(ROT_DO[t] || frase(v))}</span>`; };
+// Resumen: lo que sigue abierto en las cuatro secciones y lo que cambió desde el corte anterior. Los mismos filtros mueven las dos cosas.
+const insValor = v => { const t = String(v || '').toUpperCase(); return !v || v === '—' ? '—' : h(ROT_DO[t] || frase(v)); };
 const insCambio = v => v === 'Nuevo' ? '<span class="ins min"><i></i>Nuevo</span>' : v === 'Cerrado' ? `<span class="ins e-ELEGIBLE">${ico('ok')}Cerrado</span>` : v === 'Reabierto' ? `<span class="ins e-INDETERMINADA">${ico('reinicio')}Reabierto</span>` : v === 'Retirado' ? '<span class="ins e-DUPLICADA">Retirado</span>' : `<span class="ins">${h(v)}</span>`;
 function defCambios(c) {
-  const P = c.D.prev, n = (k, v) => P.cambios.filter(x => x[k] === v).length;
-  return { id: 'qa-cam', cosa: 'cambios', titulo: 'Cambios registro a registro', icono: 'reinicio', filas: P.cambios, por: 25,
-    cols: [{ k: 'sec', t: 'Sección', val: x => CLAVES.indexOf(x.k), html: x => h(x.secN) }, { k: 'cambio', t: 'Cambio', val: x => x.cambio, html: x => insCambio(x.cambio) },
-      { k: 'cod', t: 'Código', val: x => x.cod, html: x => x.m.length ? `<button class="enl-f" ${abre(x.i, 'cambio')}>${h(x.cod)}</button>` : `<b>${h(x.cod)}</b>` },
-      { k: 'antes', t: 'Antes', val: x => x.antes, html: x => insValor(x.antes) }, { k: 'ahora', t: 'Ahora', val: x => x.ahora, html: x => insValor(x.ahora) },
-      { k: 'ejec', t: 'Ejecutor', val: x => x.ejec, html: x => h(x.ejec || '—') }, { k: 'det', t: 'Ubicación o detalle', clase: 'ancha', html: x => h(corta(x.det, 120) || '—') }],
-    filtros: [{ k: 'sec', t: 'Sección', ops: P.secs.filter(s => s.k).map(s => [s.k, `${s.nombre} · ${s.n}`]), test: (x, v) => x.k === v, nombre: v => (SEC[v] || {}).nombre || v },
-      { k: 'cambio', t: 'Cambio', ops: [...new Set(P.cambios.map(x => x.cambio))].sort(orden.compare).map(v => [v, `${v} · ${n('cambio', v)}`]), test: (x, v) => x.cambio === v, nombre: v => v }],
-    busca: x => x._b, fila: x => x.m.length ? `class="clic" ${abre(x.i, 'cambio')}` : '', vacio: 'Sin cambios de registros entre los dos cortes' };
+  const D = c.D, cs = D.prev ? D.prev.cambios : [], valores = (k, fs) => [...new Set(fs.map(x => x[k]))].filter(Boolean).sort(orden.compare);
+  const d = { id: 'qa-cam', cosa: 'cambios', titulo: D.prev ? `Detalle de cambios desde el ${D.prev.antT}` : 'Detalle de cambios', icono: 'reinicio', filas: cs, por: 8, sinBarra: true,
+    cols: [{ k: 'cod', t: 'Registro', clase: 'qa-nom', val: x => x.cod, html: x => dos(`<b>${h(palabras(x.nom, 60))}</b>`, h(x.k === 'do' ? x.proy : x.cod)) }, { k: 'sec', t: 'Tema', val: x => CLAVES.indexOf(x.k), html: x => h(x.secN) }, { k: 'ejec', t: 'Contratista', val: x => x.ejec, html: x => h(x.ejec || '—') },
+      { k: 'cambio', t: 'Cambio', val: x => x.cambio, html: x => insCambio(x.cambio) }, { k: 'antes', t: 'Estado anterior', val: x => x.antes, html: x => insValor(x.antes) }, { k: 'ahora', t: 'Estado actual', val: x => x.ahora, html: x => insValor(x.ahora) }],
+    filtros: [{ k: 'sec', t: 'Tema', ops: CLAVES.map(s => [s, SEC[s].nombre]), test: (x, v) => x.k === v, nombre: v => (SEC[v] || {}).nombre || v },
+      { k: 'proy', t: 'Módulo', test: (x, v) => x.proy === v, nombre: v => v }, { k: 'ejec', t: 'Contratista', test: (x, v) => x.ejec === v, nombre: sinEjec }, { k: 'disc', t: 'Especialidad', test: (x, v) => x.disc === v, nombre: rotDisc },
+      { k: 'cambio', t: 'Cambio', ops: valores('cambio', cs).map(v => [v, v]), test: (x, v) => x.cambio === v, nombre: v => v }],
+    busca: x => x._b, fila: x => x.m.length ? `class="clic" ${abre(x.i, 'cambio')}` : '', vacio: 'Sin cambios entre los dos cortes con este filtro' };
+  // Lo abierto pasa por los mismos filtros, menos el tipo de cambio, que solo existe en los cambios.
+  const base = { ...d, filas: D.todo, filtros: d.filtros.filter(x => x.k !== 'cambio') }, F = (...salvo) => filtrar(c.v, base, salvo);
+  ['proy', 'ejec', 'disc'].forEach(k => { d.filtros.find(x => x.k === k).ops = valores(k, [...F(k).filter(r => r.falta), ...filtrar(c.v, d, [k])]).map(v => [v, k === 'disc' ? rotDisc(v) : k === 'ejec' ? sinEjec(v) : v]); });
+  return { d, F, f: estadoTabla(c.v, 'qa-cam').f };
 }
-function resumen(c) {
-  const D = c.D, p = D.pulso, P = D.prev, g = s => SEC[s].fem ? 'a' : 'o';
-  const pulso = (s, extra) => cifra({ titulo: SEC[s].nombre, icono: SEC[s].icono, valor: num(p[s].n), sufijo: `${porc(p[s].n - p[s].ab, p[s].n, 1)} cerrado`, attr: pon('tab', s),
-    grafico: partida([{ valor: p[s].n - p[s].ab, clase: 'on', tip: `Cerrad${g(s)}s: ${num(p[s].n - p[s].ab)}` }, { valor: p[s].ab, clase: 'acento', tip: `Abiert${g(s)}s: ${num(p[s].ab)}` }]),
-    pie: `${mu('acento', `${num(p[s].ab)} abiert${g(s)}s`)}<span>${extra}</span>` });
+const sinEjec = v => v === SIN ? 'Sin contratista' : v;
+function resumen(c, { d, F, f }) {
+  const P = c.D.prev, id = 'qa-cam', por = F('sec'), partes = [['acento', 'acento', 'Vencido o crítico'], ['', 'on', 'Otros pendientes']], falta = (...s) => F(...s).filter(r => r.falta), tr = [0, 0, 0, 0, 0], conEdad = falta().filter(r => r.ti >= 0);
+  const uno = (s, titulo, icono, pie) => { const y = por.filter(r => r.k === s), z = y.filter(r => r.falta); return cifra({ titulo, icono, valor: num(z.length), sufijo: `de ${num(y.length)}`, pie: `<span>${h(pie(z))}</span>`, sel: f.sec === s, attr: filtra(id, 'sec', s) }); };
+  conEdad.forEach(r => tr[r.ti]++);
   const fila = ([t, a, b, inv]) => { const dif = (Number(b) || 0) - (Number(a) || 0), bueno = inv ? dif < 0 : dif > 0;
-    return `<tr><th>${h(t)}</th><td class="n">${num(a)}</td><td class="n"><b>${num(b)}</b></td><td class="n">${dif ? `<span class="ins ${bueno ? 'e-ELEGIBLE' : 'e-INDETERMINADA'}" data-tip="${bueno ? 'Cambio favorable' : 'Cambio desfavorable'}">${dif > 0 ? '+' : '−'}${num(Math.abs(dif))}</span>` : '<span class="eti">=</span>'}</td></tr>`; };
-  const fc = P ? estadoTabla(c.v, 'qa-cam').f : {};
-  return `<div class="c12 mosaico cuatro">
-      ${pulso('as', `<b>${num(p.as.hay)}</b> con hallazgo`)}
-      ${pulso('nc', `<b>${num(p.nc.ncr)}</b> NCR`)}
-      ${cifra({ titulo: SEC.do.nombre, icono: SEC.do.icono, valor: num(p.do.n), sufijo: `avance ${num(p.do.av)} %`, attr: pon('tab', 'do'), grafico: partida(ESQ.do.partes.map((q, i) => ({ valor: p.do.p[i], clase: q[1], tip: `${q[2]}: ${num(p.do.p[i])}` }))),
-        pie: `${mu('acento', `${num(p.do.p[3])} críticos`)}<span><b>${num(p.do.p[2])}</b> moderados</span>` })}
-      ${pulso('st', `<b>${num(p.st.tq)}</b> TQ`)}
-    </div>
-    ${!P ? '' : `${tarjeta({ ancho: 'c12', titulo: `Corte del ${P.actT} frente al del ${P.antT}`, icono: 'tabla', extra: `<span class="eti" data-tip="${h(`Anterior: ${P.fuenteAnt} · Actual: ${P.fuenteAct}`)}">${ico('doc')}${h(corta(P.fuenteAct, 46))}</span>`,
-      cuerpo: `<div class="cortes">${P.secs.map(s => `<div><h3>${h(s.nombre)}${s.k ? `<button class="chip" aria-pressed="${fc.sec === s.k}" ${filtra('qa-cam', 'sec', s.k)}>${plural(s.n, 'cambio', 'cambios')}</button>` : ''}</h3>
-        <table class="tabla"><thead><tr><th>Indicador</th><th class="n">${h(P.antC)}</th><th class="n">${h(P.actC)}</th><th class="n">Variación</th></tr></thead><tbody>${s.filas.map(fila).join('')}</tbody></table></div>`).join('')}</div>` })}
-    ${tarjetaTabla(c.v, defCambios(c))}`}`;
+    return `<tr><th>${h(t)}</th><td class="n">${num(a)}</td><td class="n">${num(b)}</td><td class="n">${dif ? `<b class="${bueno ? '' : 'qa-mal'}">${dif > 0 ? '+' : '−'}${num(Math.abs(dif))}</b>` : '='}</td></tr>`; };
+  const cam = P ? grupos(filtrar(c.v, d, ['cambio']), 'cambio', () => 0, 1) : [];
+  return `${cuatro([
+      uno('as', 'Aspectos abiertos', 'ojo', z => `${num(cuenta(z, r => r.urg))} con compromiso vencido`), uno('nc', 'Hallazgos abiertos', 'alerta', z => `${num(cuenta(z, r => r.r.tipo === 'NCR'))} no conformidades`),
+      uno('do', 'Dossieres sin avalar', 'doc', z => `${num(cuenta(z, r => r.urg))} críticos`), uno('st', 'Solicitudes abiertas', 'chat', z => masViejo(z.map(r => r.r), 'Sin registros abiertos'))])}
+    <div class="c7 qa-col">${tarjeta({ ancho: '', titulo: 'Pendientes de cierre por contratista', icono: 'equipo', extra: ley(partes), cuerpo: apiladas(grupos(falta('ejec'), 'ejec', r => r.urg ? 0 : 1, 2), partes, { rot: sinEjec, clic: v => filtra(id, 'ejec', v), sel: f.ejec, n: 8, otros: 'contratistas', vacio: 'Sin registros abiertos para el filtro' }) })}
+      ${tarjeta({ ancho: '', titulo: 'Antigüedad de pendientes', icono: 'reloj', extra: '<span class="eti">Excluye dossieres</span>', cuerpo: conEdad.length ? barras(TRAMOS.map((k, i) => ({ etiqueta: k, valor: tr[i], texto: num(tr[i]), tipo: i === 4 ? 'acento' : '', tip: `${k}: ${num(tr[i])}` }))) : nada('Sin registros con fecha para el filtro') })}
+      ${P ? tarjeta({ ancho: '', titulo: 'Cambios por tipo', icono: 'reinicio', extra: `<span class="eti">Desde el ${h(P.antT)}</span>`, cuerpo: cam.length ? barras(cam.map(o => ({ etiqueta: o.k, valor: o.n, texto: num(o.n), tipo: o.k === 'Reabierto' ? 'acento' : '', tip: `${o.k}: ${num(o.n)}`, sel: f.cambio === o.k, attr: filtra(id, 'cambio', o.k) }))) : nada('Sin cambios para el filtro') }) : ''}</div>
+    ${P ? `${tarjeta({ ancho: 'c5', titulo: 'Comparativo entre cortes', icono: 'tabla', extra: `<span class="eti" data-tip="${h(`Anterior: ${P.fuenteAnt} · Actual: ${P.fuenteAct}`)}">Todo el tablero</span>`,
+      cuerpo: `<div class="rollo"><table class="tabla qa-comp"><thead><tr><th></th><th class="n">${h(P.antC)}</th><th class="n">${h(P.actC)}</th><th class="n">Variación</th></tr></thead><tbody>${P.secs.filter(s => !f.sec || s.k === f.sec).map(s => `<tr class="qa-gr"><th colspan="4">${h(s.nombre)}</th></tr>${s.filas.map(fila).join('')}`).join('')}</tbody></table></div>` })}${tarjetaTabla(c.v, d)}` : ''}`;
 }
 
 export function vista(c) {
   const D = c.D, tab = CLAVES.includes(c.e.tab) ? c.e.tab : 'res';
-  const tabs = pestanas('tab', tab, [['res', 'Resumen', D.prev ? num(D.prev.cambios.length) : null], ...CLAVES.map(s => [s, SEC[s].nombre, num(D[s].length)])]);
-  if (tab === 'res') return `${tabs}<div class="bento">${resumen(c)}</div>`;
+  const tabs = pestanas('tab', tab, [['res', 'Resumen'], ...CLAVES.map(s => [s, SEC[s].nombre, num(D[s].length)])]);
+  if (tab === 'res') { const R = defCambios(c); return `${tabs}${barraFiltros(c.v, R.d)}<div class="bento">${resumen(c, R)}</div>`; }
   const E = seccion(c, tab);
   return `${tabs}${barraFiltros(c.v, E.d)}
   <div class="bento">${VISTAS[tab](c, E)}${tarjetaTabla(c.v, { ...E.d, cabecera: `${totales(E)}<button class="btn mini" ${abre(tab, 'desglose')}>${ico('lista')}Desglose</button>` })}</div>`;
@@ -418,7 +380,7 @@ export function vista(c) {
 const va = (tipo, id, k, val, p) => `data-a="ficha" data-tipo="${h(tipo)}" data-id="${h(id)}"${k ? ` data-k="${h(k)}" data-val="${h(val)}"` : ''} data-p="${+p || 0}"`;
 const ordenados = (s, rs) => SEC[s].fecha ? [...rs].sort((a, b) => (b.fn || 0) - (a.fn || 0)) : rs;
 function listado(s, rs, origen, p) {
-  const cols = SEC[s].mini.map(k => COLS[s].find(x => x.k === k)), por = 25, pags = Math.max(1, Math.ceil(rs.length / por)), pag = Math.max(0, Math.min(+p || 0, pags - 1)), ver = rs.slice(pag * por, pag * por + por);
+  const cols = SEC[s].mini.map(k => MAS[k] || COLS[s].find(x => x.k === k)), por = 25, pags = Math.max(1, Math.ceil(rs.length / por)), pag = Math.max(0, Math.min(+p || 0, pags - 1)), ver = rs.slice(pag * por, pag * por + por);
   const de = h(JSON.stringify([...origen, pag]));
   if (!rs.length) return '<p class="nada-g corta">Sin registros</p>';
   return `<div class="rollo"><table class="tabla tg"><thead><tr>${cols.map(x => `<th class="${x.n ? 'n' : ''}">${h(x.t)}</th>`).join('')}</tr></thead>
@@ -430,7 +392,7 @@ function sumario(s, rs) {
   const n = f => num(rs.reduce((t, r) => t + (f(r) ? 1 : 0), 0)), S = SEC[s], g = S.fem ? 'as' : 'os';
   if (s === 'do') return [['Dossieres', num(rs.length)], ['Avalados', n(r => r.pe === 0)], ['En tiempo', n(r => r.pe === 1)], ['Moderados', n(r => r.pe === 2)], ['Críticos', n(r => r.pe === 3)], ['Avance promedio', rs.length ? `${num(rs.reduce((t, r) => t + r.av, 0) / rs.length, 1)} %` : '—']];
   const base = [[frase(S.cosa), num(rs.length)], [`Abiert${g}`, n(r => r.ab)], [`Cerrad${g}`, n(r => r.ce)]];
-  if (s === 'as') return [...base, ['Con hallazgo', n(r => r.hay)], ['Disciplinas', num(distintos(rs, 'disc'))], ['Ejecutores', num(distintos(rs, 'ejec'))]];
+  if (s === 'as') return [...base, ['Con hallazgo', n(r => r.hay)], ['Especialidades', num(distintos(rs, 'disc'))], ['Contratistas', num(distintos(rs, 'ejec'))]];
   return [...base, ...(s === 'nc' ? TIPOS.nc.map(t => [t, n(r => r.tipo === t)]) : [['TQ', n(r => r.tipo === 'TQ')], ['DDR + CR', n(r => r.tipo === 'DDR' || r.tipo === 'CR')], ['MoC', n(r => r.tipo === 'MoC')]])];
 }
 // Un corte del desglose: los 15 valores con más registros. Con `clic`, cada uno abre su detalle.
@@ -472,18 +434,18 @@ function vRegistro(s, r, de) {
   const volver = Array.isArray(o) ? `<p class="fichas"><button class="btn mini" ${va(o[0], o[1], o[2], o[3], o[4])}>${ico('atras')}Volver al listado</button></p>` : '';
   const abierta = r.ab && r.edad != null ? [`Días abiert${S.fem ? 'a' : 'o'} al corte`, dd(r.edad)] : null;
   if (s === 'as') return ventana({ titulo: r.codigo || 'Sin código', sub: `${S.nombre} · ${r.proy} · ${r.ejec}`, insignias: `${insEst(s, r)}${r.hay ? `<span class="ins e-INDETERMINADA">${ico('alerta')}Con hallazgo</span>` : ''}`, cuerpo: `${volver}
-    ${datos([['Tipo de visita', v(r.tipo)], ['Disciplina', v(r.disc)], ['Ejecutor', v(r.ejec)], ['Ubicación', v(r.ubic)], ['Locación o clúster', v(r.loc)], ['Subproyecto', v(r.subProy)], ['Detectado por', v(r.detect)], ['Asignado a', v(r.asign)], ['Líder', v(r.lider)],
+    ${datos([['Tipo de visita', v(r.tipo)], ['Especialidad', v(rotDisc(r.disc))], ['Contratista', v(r.ejec)], ['Ubicación', v(r.ubic)], ['Locación o clúster', v(r.loc)], ['Subproyecto', v(r.subProy)], ['Detectado por', v(r.detect)], ['Asignado a', v(r.asign)], ['Líder', v(r.lider)],
       ['Contiene hallazgo', r.hay ? 'Sí' : 'No'], ['Visita', fe(r.fvis)], ['Compromiso', fe(r.fcom)], ['Cierre', fe(r.fcie)], abierta, ['Días a fecha', r.dias == null ? '' : num(r.dias)], ['Duración de la gestión', dd(r.dur)], ['ODS', v(r.ods)], ['Proyecto', v(r.proy)], ['Código', v(r.codigo)]])}
     ${texto('Aspecto', r.aspecto)}` });
   if (s === 'nc') return ventana({ titulo: r.codigo || 'Sin código', sub: `${S.nombre} · ${r.proy} · ${r.ejec}`, insignias: `${insEst(s, r)}${insTipo(r)}`, cuerpo: `${volver}
-    ${datos([['Tipo', v(NOM_TIPO[r.tipo] ? `${r.tipo} · ${NOM_TIPO[r.tipo]}` : r.tipo)], ['Disciplina', v(r.disc)], ['Ejecutor', v(r.ejec)], ['Ubicación', v(r.ubic)], ['Locación o clúster', v(r.loc)], ['Detectado por', v(r.detect)], ['Asignado a', v(r.asign)], ['Líder', v(r.lider)],
+    ${datos([['Tipo', v(NOM_TIPO[r.tipo] ? `${r.tipo} · ${NOM_TIPO[r.tipo]}` : r.tipo)], ['Especialidad', v(rotDisc(r.disc))], ['Contratista', v(r.ejec)], ['Ubicación', v(r.ubic)], ['Locación o clúster', v(r.loc)], ['Detectado por', v(r.detect)], ['Asignado a', v(r.asign)], ['Líder', v(r.lider)],
       ['Hallazgo', fe(r.fhall)], ['Compromiso', fe(r.fcom)], ['Cierre', fe(r.fcie)], abierta, ['Duración de la gestión', r.ab ? '' : dd(r.dd)], ['ODS', v(r.ods)], ['Proyecto', v(r.proy)], ['Código', v(r.codigo)]])}
     ${texto('Detectado en', r.detectH)}` });
   if (s === 'do') return ventana({ titulo: r.loc, sub: `${S.nombre} · ${r.proy} · ${r.ejec}`, insignias: insDo(r.estatus), cuerpo: `${volver}
-    ${datos([['Avance', barraAv(r)], ['Atraso', pc(r.atr)], ['Avance de obra', pc(r.obra)], ['Proyecto', v(r.proy)], ['Ejecutor o aliado', v(r.ejec)], ['Ubicación', v(r.ubic)], ['Locación o clúster', v(r.loc)], ['Año', v(r.anio)], ['Requerido', v(r.req)],
+    ${datos([['Avance', barraAv(r)], ['Atraso', pc(r.atr)], ['Avance de obra', pc(r.obra)], ['Proyecto', v(r.proy)], ['Contratista', v(r.ejec)], ['Ubicación', v(r.ubic)], ['Locación o clúster', v(r.loc)], ['Año', v(r.anio)], ['Requerido', v(r.req)],
       ['PDT del dossier', fe(r.fpdt)], ['Primera revisión', fe(r.frev1)], ['Última revisión', fe(r.frevu)], ['Aval', fe(r.faval)], ['Terminación contractual', fe(r.termCtr)], ['Estado de la ODS', v(frase(r.estOds))], ['Líder', v(r.lider)], ['ODS', v(r.ods)], ['Duración de la gestión', dd(r.dur)]])}` });
   return ventana({ titulo: r.codigo || 'Sin código', sub: `${S.nombre} · ${r.proy} · ${r.ejec}`, insignias: `${insEst(s, r)}${insTipo(r)}`, cuerpo: `${volver}
-    ${datos([['Tipo', v(NOM_TIPO[r.tipo] ? `${r.tipo} · ${NOM_TIPO[r.tipo]}` : r.tipo)], ['Disciplina', v(r.disc)], ['Ejecutor', v(r.ejec)], ['Localización', v(r.loc)], ['Emisión', fe(r.femit)], ['Cierre', fe(r.fcie)], abierta, ['Duración total', r.ab ? '' : dd(r.dur)],
+    ${datos([['Tipo', v(NOM_TIPO[r.tipo] ? `${r.tipo} · ${NOM_TIPO[r.tipo]}` : r.tipo)], ['Especialidad', v(rotDisc(r.disc))], ['Contratista', v(r.ejec)], ['Localización', v(r.loc)], ['Emisión', fe(r.femit)], ['Cierre', fe(r.fcie)], abierta, ['Duración total', r.ab ? '' : dd(r.dur)],
       ['Autorización técnica', dd(r.durAT)], ['Respuesta', dd(r.durResp)], ['Aprobación', dd(r.durAprob)], ['ODS', v(r.ods)], ['Proyecto', v(r.proy)], ['Código', v(r.codigo)]])}
     ${texto('Descripción', r.desc)}` });
 }

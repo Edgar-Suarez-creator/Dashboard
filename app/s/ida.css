@@ -3,29 +3,21 @@
 :is(.s-ida, #dlg) .ida-av { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 :is(.s-ida, #dlg) .ida-av b { min-width: 52px; text-align: right; font-weight: 600; }
 :is(.s-ida, #dlg) .ida-b { display: block; width: 56px; height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; flex: none; }
-:is(.s-ida, #dlg) .ida-b i { display: block; height: 100%; min-width: 2px; border-radius: 4px; background: var(--ink); }
+:is(.s-ida, #dlg) .ida-b i { display: block; height: 100%; border-radius: 4px; background: var(--ink); }
 :is(.s-ida, #dlg) .ida-b.gris i { background: var(--g3); }
 :is(.s-ida, #dlg) .ida-b.acento i { background: var(--acc); }
-.s-ida .ida-t tbody th { font-weight: 600; }
-.s-ida .ida-t .ida-gr th { padding: 16px 0 6px; border-top: 0; font-size: var(--f1); font-weight: 500; color: var(--ink3); }
-.s-ida .ida-t tfoot > tr > * { border-top: 1px solid var(--line2); font-weight: 600; }
-/* Los anillos de disciplina, dentro de la pieza negra. */
-.s-ida .hero .xl { margin-bottom: 14px; }
-.s-ida .hero .ga { margin: auto -6px -8px; }
-.s-ida .hero .ga .base { stroke: var(--h-sub); }
-.s-ida .hero .ga .val { stroke: var(--h-fg); }
-.s-ida .hero .ga-c small { color: var(--h-mut); }
-.s-ida .hero .ga-c .dato { font-size: var(--f2); }
-.s-ida .hero .ga-i { padding: 10px 2px; gap: 8px; }
-.s-ida .hero .ga-p { min-height: 0; }
-.s-ida .hero .ga-i[data-a]:hover { background: var(--h-sub); }
+.s-ida .gb-e { max-width: 210px; }
+.s-ida .gb-e b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-ida .barra-f .tf { max-width: 210px; }
+.ida-ley { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.ida-col { display: grid; gap: 16px; align-content: stretch; min-width: 0; }
+.s-ida .tg td.ida-paso { min-width: 220px; max-width: 520px; white-space: normal; }
 /* Curvas semanales */
 :is(.s-ida, #dlg) .ida-cv { display: flex; flex: 1; }
 :is(.s-ida, #dlg) .ida-cv.junta .gl-x > div:nth-last-child(2) span { visibility: hidden; }
 /* Pasos: el nombre es largo y va en varias líneas. */
-:is(.s-ida, #dlg) .ida-pasos .gb-e { max-width: 230px; align-items: flex-start; padding-block: 6px; }
-:is(.s-ida, #dlg) .ida-pasos .gb-e b { font-weight: 500; }
-:is(.s-ida, #dlg) .ida-pasos .gb-e .letra { margin-top: -2px; }
+:is(.s-ida, #dlg) .ida-pasos .gb-e { max-width: 260px; align-items: flex-start; padding-block: 6px; }
+:is(.s-ida, #dlg) .ida-pasos .gb-e b { font-weight: 500; white-space: normal; }
 #dlg .ida-pasos .gb-e { max-width: 420px; }
 #dlg .ida-g h3 .eti { margin-left: auto; }
 @container vista (max-width: 640px) {

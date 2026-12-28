@@ -1,47 +1,24 @@
 /* Panorama 3 meses: lo que solo usa este tablero. Todo va bajo .s-panorama o dentro de la ficha. */
-.s-panorama .hero.sel { box-shadow: var(--sh), 0 0 0 2px var(--acc); }
-.s-panorama .trio .eti { white-space: normal; }
-.s-panorama .trio > div[data-a]:hover .dato { text-decoration: underline; text-underline-offset: 4px; }
-.s-panorama .tabla .bl.mal { color: var(--acc-t); }
-.s-panorama .mu i.rombo { width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); }
-.s-panorama .mu i.rombo.gris { background: var(--g2); }
-.s-panorama .mu i.hoy { width: 2px; height: 12px; border-radius: 1px; background: var(--acc); }
-
-/* Pieza negra: los clústeres en riesgo, del que entra primero al último */
-.s-panorama .xl { margin-bottom: 18px; }
-.s-panorama .pan-rg { display: grid; margin: 0 0 18px; padding: 0; list-style: none; }
-.s-panorama .pan-rg li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--h-line); font-size: var(--f1); cursor: pointer; }
-.s-panorama .pan-rg li.mas { cursor: default; }
-.s-panorama .pan-rg b { font-size: var(--f2); font-weight: 600; }
-.s-panorama .pan-rg span { color: var(--h-mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.s-panorama .pan-rg em { font-style: normal; font-weight: 600; color: var(--h-acc); white-space: nowrap; }
-.s-panorama .pan-rg li[data-a]:hover b { text-decoration: underline; text-underline-offset: 3px; }
-
-/* Tabla de clústeres: un contador por detalle; el que no pide nada queda en gris. Cabe entera en el ancho de la pantalla. */
-.s-panorama #t-pan .tabla th, .s-panorama #t-pan .tabla td { padding-inline: 7px; }
-.s-panorama #t-pan .tabla tr > :first-child { padding-left: 0; min-width: 116px; }
-.s-panorama #t-pan .tabla tr > :last-child { padding-right: 0; }
-.s-panorama #t-pan .ord:not(.on) .ico { display: none; }
-.s-panorama #t-pan button.ins { height: 26px; padding: 0 7px; gap: 4px; }
-.s-panorama #t-pan small.bl.nb { white-space: nowrap; }
-.s-panorama .pan-ok { height: 26px; padding: 0 7px; font-size: var(--f1); font-weight: 600; color: var(--ink3); }
-.s-panorama .pan-ok:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-
-/* Equipos mayores con ODB abierta: el nombre del equipo y el proveedor se parten en renglones */
-.s-panorama #t-pan-lleg td.ancha { min-width: 220px; }
-
-/* Próximas semanas: barras más altas, con el nombre del clúster dentro, y cabecera de semanas */
-.s-panorama .gg-f { min-height: 42px; }
-.s-panorama .gg-t i { height: 24px; margin-top: -12px; border-radius: 8px; }
-.s-panorama .gg-t i b { font-size: var(--f1); }
-.s-panorama .gg-t i.pend b { margin-left: 4px; padding: 1px 6px; border-radius: 5px; background: var(--card); }
-.s-panorama .gg-t s[data-a]:hover { box-shadow: 0 0 0 2px var(--acc); }
-.s-panorama .gg-f.sem { min-height: 26px; border-top: 0; }
-.s-panorama .gg-f.sem .gg-t { min-height: 26px; }
-.s-panorama .gg-f.sem .gg-e b { font-weight: 500; color: var(--ink3); }
-.s-panorama .gg-t i.sem { top: 0; height: 100%; margin-top: 0; border-radius: 0; background: none; border-left: 1px solid var(--line2); }
-.s-panorama .gg-t i.sem b { padding: 0 6px; font-weight: 500; color: var(--ink3); }
-.s-panorama .gg-l u.sem { width: 1px; margin-left: 0; background: var(--line); pointer-events: none; }
+.s-panorama .pan-le { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.s-panorama .mu i.rombo { width: 10px; height: 10px; border-radius: 2px; transform: rotate(45deg); background: var(--card); box-shadow: inset 0 0 0 2px var(--ink); }
+.s-panorama .mu i.rombo.acento { background: var(--acc); box-shadow: none; }
+.s-panorama .gca-t s.pan-no { background: var(--acc); box-shadow: 0 0 0 2px var(--sub); }
+.s-panorama .gca-t s { bottom: 13px; }
+/* La línea de hoy pasa por detrás de las barras para que el nombre se lea */
+.s-panorama .gca-t u.hoy { z-index: 0; }
+.s-panorama .gca-b { z-index: 1; }
+.s-panorama .gca-b.gris { background: var(--g3); color: #111315; }
+/* Dos o tres tarjetas en el mismo renglón: las filas llenan la más baja */
+.s-panorama .pan-alta .gb { flex: 1; align-content: space-between; }
+.s-panorama .pan-mes .gc { flex: 1; min-height: 240px; }
+.s-panorama .gb-e { max-width: 200px; }
+.s-panorama #t-pan td:first-child small, .s-panorama #t-pan td:nth-child(2) small { white-space: nowrap; }
+.s-panorama .barra-f select.tf { max-width: 150px; }
+.s-panorama .barra-f .buscar { flex: 0 1 190px; min-width: 130px; }
+/* Tabla: qué falta en cada clúster, un motivo por renglón */
+.s-panorama .pan-m { display: block; font-size: var(--f1); line-height: 1.5; }
+.s-panorama .tabla .bl.mal, .s-panorama .tabla b.mal { color: var(--acc-t); }
+@media (max-width: 700px) { .s-panorama .gca-e { max-width: 96px; font-size: var(--f1); } }
 
 /* Ventana del clúster */
 #dlg .pan-v { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; }
@@ -68,10 +45,3 @@
 #dlg .pan-reg > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: start; }
 #dlg .pan-reg dd { margin: 0; font-size: var(--f1); line-height: 1.55; color: var(--ink2); }
 @media (max-width: 640px) { #dlg .pan-mot { columns: 1; } #dlg .pan-reg > div { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
-
-/* En portátil la tabla de clústeres (12 columnas) aprieta sus celdas para caber sin desplazamiento lateral. */
-@container vista (max-width: 1100px) {
-  .s-panorama #t-pan .tabla th, .s-panorama #t-pan .tabla td { padding-inline: 5px; }
-  .s-panorama #t-pan .tabla tr > :first-child { padding-left: 0; min-width: 104px; }
-  .s-panorama #t-pan .tabla tr > :last-child { padding-right: 0; }
-}

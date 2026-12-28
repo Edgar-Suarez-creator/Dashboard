@@ -88,7 +88,7 @@ export const cabecera = c => `<span class="eti" data-tip="${h(`Fuente: ${c.D.met
 const etapaMu = a => mu(ET_M[a.ei], ETAPAS[a.ei]);
 const semMu = a => { const [n, m, t] = semDe(a.sem); return `<span data-tip="${h([t, a.mot].filter(Boolean).join(' · '))}">${mu(m, n)}</span>`; };
 const cuadros = (a, CK) => `<span class="chk">${a.chk.map((v, j) => `<i class="${v === 'Sí' ? 'si' : v === 'No' ? 'no' : v === 'N.A.' ? 'na' : ''}" data-tip="${h(`${CK[j]}: ${v || 'vacío'}`)}"></i>`).join('')}</span>`;
-const LEY_CHK = `${mu('on', 'Lo tiene')}${mu('acento', 'Le falta')}${mu('gris', 'No aplica')}${mu('resto', 'Sin dato')}`;
+const LEY_CHK = `${mu('on', 'Lo tiene')}${mu('acento', 'Requisito pendiente')}${mu('gris', 'No aplica')}${mu('resto', 'Sin dato')}`;
 const ley = (...x) => `<span class="as-ley">${x.join('')}</span>`;
 const alClic = (f, k, x) => ({ sel: es(f[k], x), attr: filtra(T, k, x) });
 // «en 12 días», «hace 9 días», «hoy»: la distancia a la fecha del control.
@@ -99,21 +99,21 @@ function def(c, tab) {
   const D = c.D, CK = D.meta.chk, hoy = D.meta.hoy, larga = tab === 'lista';
   const COL = {
     eq: { k: 'eq', t: 'Asistencia', clase: 'as-w', val: a => a.eq, html: a => `<button class="enl-f" ${abre(a.i)}>${h(a.eq)}</button><small class="bl">${h(a.id)} · ${h(a.ven)}</small>` },
-    ubic: { k: 'ubic', t: 'Dónde', clase: 'as-u', val: a => a.ubic, html: a => `${h(a.ubic)}<small class="bl">${h(frente(a.fr))}${a.mod ? ` · ${h(a.mod)}` : ''}</small>` },
-    sem: { k: 'sem', t: 'En qué va', val: a => SEM_O.indexOf(a.sem) * 10 + a.ei, html: a => `${semMu(a)}<small class="bl">${h(ETAPAS[a.ei])}</small>` },
+    ubic: { k: 'ubic', t: 'Ubicación', clase: 'as-u', val: a => a.ubic, html: a => `${h(a.ubic)}<small class="bl">${h(frente(a.fr))}${a.mod ? ` · ${h(a.mod)}` : ''}</small>` },
+    sem: { k: 'sem', t: 'Etapa', val: a => SEM_O.indexOf(a.sem) * 10 + a.ei, html: a => `${semMu(a)}<small class="bl">${h(ETAPAS[a.ei])}</small>` },
     chk: { k: 'chk', t: 'Documentos', val: a => a.listos, html: a => `${cuadros(a, CK)}<small class="bl">${a.listos} de ${CK.length} listos</small>` },
-    falta: { k: 'falta', t: 'Qué le falta', clase: 'as-q', val: a => a.ei < 6 ? a.docs.length : -1, html: a => a.docs.length || a.pend ? `<span data-tip="${h(a.pend)}">${h(a.docs.length ? a.docs.map(j => doc(D, j)).join(', ') : corta(a.pend, 95))}</span>` : 'Nada pendiente' },
-    urg: { k: 'urg', t: 'Cuándo', val: a => a.urg, html: a => { const x = cuando(a); return !x ? '<span class="eti">Sin fecha</span>' : `<span data-tip="${x[1]}">${h(fechaCorta(x[0]))}</span><small class="bl${x[0] < hoy && a.ei < 4 ? ' mal' : ''}">${falta(x[0], hoy)}</small>`; } },
+    falta: { k: 'falta', t: 'Requisitos pendientes', clase: 'as-q', val: a => a.ei < 6 ? a.docs.length : -1, html: a => a.docs.length || a.pend ? `<span data-tip="${h(a.pend)}">${h(a.docs.length ? a.docs.map(j => doc(D, j)).join(', ') : corta(a.pend, 95))}</span>` : 'Nada pendiente' },
+    urg: { k: 'urg', t: 'Fecha requerida', val: a => a.urg, html: a => { const x = cuando(a); return !x ? '<span class="eti">Sin fecha</span>' : `<span data-tip="${x[1]}">${h(fechaCorta(x[0]))}</span><small class="bl${x[0] < hoy && a.ei < 4 ? ' mal' : ''}">${falta(x[0], hoy)}</small>`; } },
     cons: { k: 'cons', t: 'Obra', n: 1, val: a => a.cons, html: a => a.cons == null ? '—' : `<span data-tip="Avance de construcción">${num(a.cons * 100)} %</span>` },
   };
   const d = {
-    id: T, cosa: 'asistencias', titulo: larga ? 'Asistencia por asistencia' : 'Qué atender primero', icono: larga ? 'lista' : 'alerta', filas: D.ats, por: larga ? 10 : 8, sinBarra: true, orden: ['urg', 1], vacio: 'Ninguna asistencia con este filtro',
+    id: T, cosa: 'asistencias', titulo: larga ? 'Detalle de asistencias' : 'Prioridades de atención', icono: larga ? 'lista' : 'alerta', filas: D.ats, por: larga ? 10 : 8, sinBarra: true, orden: ['urg', 1], vacio: 'Ninguna asistencia con este filtro',
     cols: larga ? [COL.eq, COL.ubic, COL.sem, COL.chk, COL.urg, COL.cons] : [COL.eq, COL.ubic, COL.sem, COL.falta, COL.urg],
     filtros: [
       { k: 'ven', t: 'Vendor' },
       { k: 'fr', t: 'Frente', rot: frente },
       { k: 'etapa', t: 'Etapa', de: a => a.ei, rot: i => ETAPAS[i] || i, pos: i => +i },
-      { k: 'doc', t: 'Le falta', de: a => a.ei < 6 ? a.docs : [], rot: j => CK[j] ? doc(D, j) : j, pos: j => +j },
+      { k: 'doc', t: 'Requisito', de: a => a.ei < 6 ? a.docs : [], rot: j => CK[j] ? doc(D, j) : j, pos: j => +j },
       { k: 'est', t: 'Vigencia', oculto: tab !== 'contratos', pos: e => VIG.findIndex(v => v[0] === e) },
       // Los demás se ponen con un clic en su gráfica o desde el asistente; puestos, aparecen en la barra.
       { k: 'sem', t: 'Semáforo', oculto: true, rot: s => semDe(s)[0], pos: s => SEM_O.indexOf(+s) },
@@ -124,7 +124,7 @@ function def(c, tab) {
       { k: 'pas', t: 'Días sin registrar', oculto: true, de: a => a.pas > 0 ? '1' : '', rot: () => 'Con días sin registrar' },
       { k: 'inf', t: 'Informes diarios', oculto: true, de: a => a.infp > 0 ? '1' : '', rot: () => 'Debe informes diarios' },
       { k: 'mreq', t: 'Fecha requerida', oculto: true, rot: m => m === 'sin' ? 'Sin fecha requerida' : `Se requiere en ${mesCorto(m)}` },
-      { k: 'nf', t: 'Documentos que faltan', oculto: true, rot: i => NF[i] || i, pos: i => +i },
+      { k: 'nf', t: 'Documentos pendientes', oculto: true, rot: i => NF[i] || i, pos: i => +i },
       { k: 'mov', t: 'Último movimiento', oculto: true, rot: i => MOV[i] || i, pos: i => +i },
     ],
     busca: a => a.txt,
@@ -148,12 +148,12 @@ export function contratosDe(D, R, e) {
   return D.contratos.filter(k => (!f.fr || k.fr === f.fr) && (!f.marco || k.marco === f.marco) && (!f.ods || k.ods === f.ods) && (!activo || ods.has(k.ods) || (!f.ods && ven.has(k.clave))));
 }
 const defCon = Co => ({
-  id: TC, cosa: 'contratos', titulo: 'Contrato por contrato', icono: 'doc', filas: Co, por: 10, sinBarra: true, orden: ['est', 1], vacio: 'Ningún contrato con este filtro',
+  id: TC, cosa: 'contratos', titulo: 'Detalle de contratos', icono: 'doc', filas: Co, por: 10, sinBarra: true, orden: ['est', 1], vacio: 'Ningún contrato con este filtro',
   cols: [
     { k: 'ven', t: 'Contrato', clase: 'as-w', val: k => k.ven, html: k => `<button class="enl-f" ${abre(k.i, 'ods')}>${h(k.ven)}</button><small class="bl">ODS ${h(k.ods)}</small>` },
     { k: 'est', t: 'Vigencia', val: k => 'fabcde'[VIG_O.indexOf(k.est) + 1] + (k.fin || '9999'), html: k => `${mu(vigDe(k.est)[1], k.est)}<small class="bl">${k.fin ? `hasta ${h(fechaCorta(k.fin))}` : 'sin fecha de fin'}</small>` },
     { k: 'dc', t: 'Días contratados', n: 1, val: k => k.dc, html: k => k.dc ? `<b>${dia(k.dc)}</b><small class="bl">${dia(k.hechos)} ejecutados</small>` : '—' },
-    { k: 'saldo', t: 'Días por usar', n: 1, val: k => k.saldo, html: k => k.saldo == null ? '—' : `<b class="${k.saldo > 0 && k.est === 'Vencida' ? 'mal' : ''}">${dia(k.saldo)}</b>${k.dpro ? `<small class="bl">${dia(k.dpro)} programados aparte</small>` : ''}` },
+    { k: 'saldo', t: 'Días disponibles', n: 1, val: k => k.saldo, html: k => k.saldo == null ? '—' : `<b class="${k.saldo > 0 && k.est === 'Vencida' ? 'mal' : ''}">${dia(k.saldo)}</b>${k.dpro ? `<small class="bl">${dia(k.dpro)} programados aparte</small>` : ''}` },
     { k: 'val', t: 'Valor', n: 1, val: k => k.val || null, html: k => k.val ? `<b data-tip="${h(pesos(k.val))}">${corto(k.val)}</b><small class="bl" data-tip="${h(`Ejecutado estimado ${pesos(k.ejec)}`)}">${porc(k.ejec, k.val)} ejecutado</small>` : '—' },
   ],
   busca: k => [k.ven, k.ods, k.marco, k.adm, k.obj, k.notas].join(' '),
@@ -196,7 +196,7 @@ export function proximos(R, hoy) {
 const HOY = a => a.sem === 2, LEY_HOY = ley(mu('acento', 'Atender hoy'), mu('', 'Las demás'));
 const barraAsis = (rs, etiqueta, clic, extra = {}) => { const n = rs.filter(HOY).length; return { etiqueta, valor: rs.length, partes: [{ valor: n, tipo: 'acento' }, { valor: rs.length - n }], html: `<b>${num(rs.length)}</b>`, tip: `${etiqueta}: ${plural(rs.length, 'asistencia', 'asistencias')}, ${num(n)} para atender hoy`, ...clic, ...extra }; };
 // Los días contratados con cada vendor: lo ejecutado, lo que pasó sin registrar, lo que viene y lo que no tiene fecha.
-const USO = [['Ejecutados', '', a => a.dejec || 0], ['Pasaron sin registrar', 'acento', a => a.pas || 0], ['Programados', 'prog', a => Math.max(0, (a.dpend || 0) - (a.pas || 0))], ['Sin fecha', 'resto', a => Math.max(0, (a.dias || 0) - (a.dejec || 0) - (a.dpend || 0))]];
+const USO = [['Ejecutados', '', a => a.dejec || 0], ['Vencidos sin registro', 'acento', a => a.pas || 0], ['Programados', 'prog', a => Math.max(0, (a.dpend || 0) - (a.pas || 0))], ['Sin fecha', 'resto', a => Math.max(0, (a.dias || 0) - (a.dejec || 0) - (a.dpend || 0))]];
 const LEY_USO = ley(...USO.map(([t, m]) => mu(m, t)));
 const barraUso = (rs, etiqueta, sub, clic) => { const p = USO.map(([t, tipo, de]) => ({ t, tipo, valor: suma(rs, de) })), dc = suma(rs, a => a.dias); return { etiqueta, sub, valor: suma(p, x => x.valor), partes: p, html: `<b>${dia(p[0].valor)}</b><small>${dc ? `de ${dia(dc)}` : 'sin contratar'}</small>`, tip: `${etiqueta}: ${dia(dc)} días contratados · ${p.filter(x => x.valor).map(x => `${x.t.toLowerCase()} ${dia(x.valor)}`).join(' · ')}`, ...clic }; };
 
@@ -209,14 +209,14 @@ function resumen(x) {
   return `
     <div class="c12 mosaico cuatro">
       ${cifra({ titulo: 'Atender hoy', icono: 'alerta', valor: num(nS(2)), sufijo: `de ${num(Fs.length)}`, ...alClic(f, 'sem', 2), tip: SEM[2][2], pie: `<span>${num(nS(3))} más para esta semana</span>` })}
-      ${cifra({ titulo: 'Entran en 21 días', icono: 'calendario', valor: num(nPx), sufijo: nPx === 1 ? 'asistencia' : 'asistencias', attr: pon('tab', 'dias'), tip: 'Con días programados desde hoy hasta dentro de 21 días', pie: px.length ? `<span>La primera, ${h(falta(px[0][0], hoy))}</span>` : '<span>Ninguna programada</span>' })}
-      ${cifra({ titulo: 'Días que pasaron sin registrar', icono: 'reloj', valor: dia(suma(Fp, a => a.pas)), ...alClic(f, 'pas', '1'), tip: 'Días programados que ya pasaron y nadie registró', pie: `<span>En ${plural(Fp.length, 'asistencia', 'asistencias')}</span>` })}
+      ${cifra({ titulo: 'Ingresos en 21 días', icono: 'calendario', valor: num(nPx), sufijo: nPx === 1 ? 'asistencia' : 'asistencias', attr: pon('tab', 'dias'), tip: 'Con días programados desde hoy hasta dentro de 21 días', pie: px.length ? `<span>La primera, ${h(falta(px[0][0], hoy))}</span>` : '<span>Ninguna programada</span>' })}
+      ${cifra({ titulo: 'Días vencidos sin registro', icono: 'reloj', valor: dia(suma(Fp, a => a.pas)), ...alClic(f, 'pas', '1'), tip: 'Días programados que ya pasaron y nadie registró', pie: `<span>En ${plural(Fp.length, 'asistencia', 'asistencias')}</span>` })}
       ${cifra({ titulo: 'Días ejecutados', icono: 'visto', valor: dia(dj), sufijo: `de ${dia(dc)}`, attr: pon('tab', 'dias'), tip: 'Días ejecutados frente a los días contratados', pie: `<span>${porc(dj, dc)} de lo contratado</span>` })}
     </div>
-    ${tarjeta({ ancho: 'c7', titulo: 'Qué documento falta', icono: 'doc', extra: LEY_HOY, cuerpo: docs.length ? barras(docs.map(o => barraAsis(o.rs, o.t, alClic(f, 'doc', o.j)))) : nada('No falta ningún documento') })}
-    ${tarjeta({ ancho: 'c5', titulo: 'En qué etapa van', icono: 'barras', extra: LEY_HOY, cuerpo: Fe.length ? barras(ETAPAS.map((n, i) => barraAsis(Fe.filter(a => a.ei === i), n, alClic(f, 'etapa', i)))) : nada() })}
-    ${tarjeta({ ancho: 'c5', titulo: 'Con qué vendor', icono: 'usuario', extra: LEY_HOY, cuerpo: porN.length ? barras(porN.map(([v, rs]) => barraAsis(rs, corta(v, 34), alClic(f, 'ven', v)))) : nada() })}
-    ${tarjeta({ ancho: 'c7', titulo: 'Cómo van los días contratados', icono: 'calendario', extra: LEY_USO, cuerpo: porD.length ? barras(porD.map(([v, rs]) => barraUso(rs, corta(v, 34), '', alClic(f, 'ven', v)))) : nada('Sin días contratados con este filtro') })}
+    ${tarjeta({ ancho: 'c7', titulo: 'Documentos pendientes por tipo', icono: 'doc', extra: LEY_HOY, cuerpo: docs.length ? barras(docs.map(o => barraAsis(o.rs, o.t, alClic(f, 'doc', o.j)))) : nada('Sin documentos pendientes') })}
+    ${tarjeta({ ancho: 'c5', titulo: 'Asistencias por etapa', icono: 'barras', extra: LEY_HOY, cuerpo: Fe.length ? barras(ETAPAS.map((n, i) => barraAsis(Fe.filter(a => a.ei === i), n, alClic(f, 'etapa', i)))) : nada() })}
+    ${tarjeta({ ancho: 'c5', titulo: 'Asistencias por vendor', icono: 'usuario', extra: LEY_HOY, cuerpo: porN.length ? barras(porN.map(([v, rs]) => barraAsis(rs, corta(v, 34), alClic(f, 'ven', v)))) : nada() })}
+    ${tarjeta({ ancho: 'c7', titulo: 'Ejecución de días contratados', icono: 'calendario', extra: LEY_USO, cuerpo: porD.length ? barras(porD.map(([v, rs]) => barraUso(rs, corta(v, 34), '', alClic(f, 'ven', v)))) : nada('Sin días contratados con este filtro') })}
     ${tarjetaTabla(x.c.v, x.d)}`;
 }
 
@@ -229,11 +229,11 @@ function lista(x) {
     <div class="c12 mosaico cuatro">
       ${cifra({ titulo: 'Asistencias abiertas', icono: 'llave', valor: num(ab.length), sufijo: `de ${num(R.length)}`, pie: `<span>${plural(new Set(ab.map(a => a.ven)).size, 'vendor', 'vendors')}</span>` })}
       ${cifra({ titulo: 'Sin ODS creada', icono: 'doc', valor: num(jo < 0 ? 0 : F('doc').filter(a => a.ei < 6 && a.docs.includes(jo)).length), ...alClic(f, 'doc', jo), pie: `<span>de ${num(F('doc').filter(a => a.ei < 6).length)} abiertas</span>` })}
-      ${cifra({ titulo: 'Con el equipo en sitio', icono: 'caja', valor: num(je < 0 ? 0 : con(je, 'Sí')), sufijo: `de ${num(ab.length)}`, pie: `<span>${num(ab.filter(a => a.chk[je] === 'Sí' && a.ei < 4).length)} todavía sin ingresar</span>` })}
-      ${cifra({ titulo: 'Se les pasó la fecha', icono: 'alerta', valor: num(venc.length), tip: 'La ruta del taladro ya las requería y no han entrado', pie: '<span>Requeridas y sin ingresar</span>' })}
+      ${cifra({ titulo: 'Con equipo en sitio', icono: 'caja', valor: num(je < 0 ? 0 : con(je, 'Sí')), sufijo: `de ${num(ab.length)}`, pie: `<span>${num(ab.filter(a => a.chk[je] === 'Sí' && a.ei < 4).length)} todavía sin ingresar</span>` })}
+      ${cifra({ titulo: 'Fecha requerida vencida', icono: 'alerta', valor: num(venc.length), tip: 'La ruta del taladro ya las requería y no han entrado', pie: '<span>Requeridas y sin ingresar</span>' })}
     </div>
-    ${tarjeta({ ancho: 'c5', titulo: 'Cuántos documentos les faltan', icono: 'doc', extra: LEY_HOY, cuerpo: Fn.length ? barras(NF.map((n, i) => barraAsis(Fn.filter(a => a.nf === i), n, alClic(f, 'nf', i)))) : nada('Ninguna abierta con este filtro') })}
-    ${tarjeta({ ancho: 'c7', titulo: 'Para cuándo las requiere el taladro', icono: 'calendario', extra: LEY_HOY, cuerpo: meses.length ? `${apiladas(meses.map((m, i) => { const rs = Fm.filter(a => a.mreq === m), n = rs.filter(HOY).length; return { etiqueta: rotMes(m, !i), partes: [{ valor: rs.length - n, tipo: '' }, { valor: n, tipo: 'acento' }], hoy: m === hm, ...(rs.length ? alClic(f, 'mreq', m) : {}), tip: `${mesCorto(m)}: ${plural(rs.length, 'asistencia', 'asistencias')}${rs.length ? ` · ${rs.map(a => a.ubic).slice(0, 5).join(', ')}` : ''}` }; }))}
+    ${tarjeta({ ancho: 'c5', titulo: 'Número de documentos pendientes', icono: 'doc', extra: LEY_HOY, cuerpo: Fn.length ? barras(NF.map((n, i) => barraAsis(Fn.filter(a => a.nf === i), n, alClic(f, 'nf', i)))) : nada('Ninguna abierta con este filtro') })}
+    ${tarjeta({ ancho: 'c7', titulo: 'Fecha requerida por el taladro', icono: 'calendario', extra: LEY_HOY, cuerpo: meses.length ? `${apiladas(meses.map((m, i) => { const rs = Fm.filter(a => a.mreq === m), n = rs.filter(HOY).length; return { etiqueta: rotMes(m, !i), partes: [{ valor: rs.length - n, tipo: '' }, { valor: n, tipo: 'acento' }], hoy: m === hm, ...(rs.length ? alClic(f, 'mreq', m) : {}), tip: `${mesCorto(m)}: ${plural(rs.length, 'asistencia', 'asistencias')}${rs.length ? ` · ${rs.map(a => a.ubic).slice(0, 5).join(', ')}` : ''}` }; }))}
       ${sin.length ? `<p class="nota"><button class="enl-f" ${filtra(T, 'mreq', 'sin')}>${plural(sin.length, 'asistencia', 'asistencias')} sin fecha requerida</button></p>` : ''}` : nada('Sin fechas requeridas con este filtro') })}
     ${tarjetaTabla(x.c.v, { ...x.d, cabecera: ley(LEY_CHK) })}`;
 }
@@ -269,14 +269,14 @@ function dias(x) {
   return `
     <div class="c12 mosaico cuatro">
       ${cifra({ titulo: 'Días ejecutados', icono: 'visto', valor: dia(dj), sufijo: `de ${dia(dc)}`, pie: `<span>${porc(dj, dc)} de lo contratado</span>` })}
-      ${cifra({ titulo: 'Pasaron sin registrar', icono: 'alerta', valor: dia(suma(Fp, a => a.pas)), ...alClic(f, 'pas', '1'), pie: `<span>En ${plural(Fp.length, 'asistencia', 'asistencias')}</span>` })}
-      ${cifra({ titulo: 'Programados por venir', icono: 'calendario', valor: dia(ven), pie: `<span>${ult ? `Hasta el ${h(fechaCorta(ult))}` : 'Ninguno'}</span>` })}
-      ${cifra({ titulo: 'Informes diarios que faltan', icono: 'doc', valor: dia(suma(Fi, a => a.infp)), ...alClic(f, 'inf', '1'), pie: `<span>En ${plural(Fi.length, 'asistencia', 'asistencias')}</span>` })}
+      ${cifra({ titulo: 'Vencidos sin registro', icono: 'alerta', valor: dia(suma(Fp, a => a.pas)), ...alClic(f, 'pas', '1'), pie: `<span>En ${plural(Fp.length, 'asistencia', 'asistencias')}</span>` })}
+      ${cifra({ titulo: 'Días programados', icono: 'calendario', valor: dia(ven), pie: `<span>${ult ? `Hasta el ${h(fechaCorta(ult))}` : 'Ninguno'}</span>` })}
+      ${cifra({ titulo: 'Informes diarios pendientes', icono: 'doc', valor: dia(suma(Fi, a => a.infp)), ...alClic(f, 'inf', '1'), pie: `<span>En ${plural(Fi.length, 'asistencia', 'asistencias')}</span>` })}
     </div>
-    ${tarjeta({ ancho: 'c12', titulo: 'Quién está y quién viene', icono: 'calendario', clase: 'as-carr', extra: `${lg}${selector('zm', todo ? 'todo' : 'cerca', [['cerca', 'Cerca de hoy'], ['todo', 'Todo']])}`, cuerpo: calendario(R, hoy, todo) })}
+    ${tarjeta({ ancho: 'c12', titulo: 'Programación de asistencias', icono: 'calendario', clase: 'as-carr', extra: `${lg}${selector('zm', todo ? 'todo' : 'cerca', [['cerca', 'Cerca de hoy'], ['todo', 'Todo']])}`, cuerpo: calendario(R, hoy, todo) })}
     ${tarjeta({ ancho: 'c7', titulo: modo === 'sem' ? 'Días por semana' : 'Días por mes', icono: 'barras', extra: `${lg}${selector('dv', modo, [['sem', 'Semana'], ['mes', 'Mes']])}`, cuerpo: porPeriodo(R, hoy, modo) })}
-    ${tarjeta({ ancho: 'c5', titulo: 'Entran en los próximos 21 días', icono: 'reloj', cuerpo: entran.length ? `<ul class="as-ent">${entran.map(([a, ds]) => `<li ${abre(a.i)} ${boton}><p><b>${h(rangos(ds))}</b><small>${falta(ds[0], hoy)}</small></p><div><b>${h(a.eq)}</b><small>${h(a.ven)} · ${h(a.ubic)}</small><small class="${a.docs.length ? 'mal' : ''}">${a.docs.length ? `Le falta ${h(a.docs.map(j => doc(x.D, j)).join(', '))}` : 'Tiene todos los documentos'}</small></div></li>`).join('')}</ul>` : nada('Ninguna programada') })}
-    ${tarjeta({ ancho: 'c12', titulo: 'En qué se han ido los días de cada asistencia', icono: 'llave', extra: LEY_USO, cuerpo: ver.length ? `${barras(ver.map(a => barraUso([a], corta(a.eq, 46), `${a.id} · ${corta(a.ven, 26)}`, { attr: abre(a.i) })))}${uso.length > ver.length ? `<p class="nota">Y otras ${num(uso.length - ver.length)} asistencias: búsquelas arriba o ábralas en la pestaña Asistencias.</p>` : ''}` : nada('Sin días con este filtro') })}`;
+    ${tarjeta({ ancho: 'c5', titulo: 'Ingresos de los próximos 21 días', icono: 'reloj', cuerpo: entran.length ? `<ul class="as-ent">${entran.map(([a, ds]) => `<li ${abre(a.i)} ${boton}><p><b>${h(rangos(ds))}</b><small>${falta(ds[0], hoy)}</small></p><div><b>${h(a.eq)}</b><small>${h(a.ven)} · ${h(a.ubic)}</small><small class="${a.docs.length ? 'mal' : ''}">${a.docs.length ? `Le falta ${h(a.docs.map(j => doc(x.D, j)).join(', '))}` : 'Tiene todos los documentos'}</small></div></li>`).join('')}</ul>` : nada('Ninguna programada') })}
+    ${tarjeta({ ancho: 'c12', titulo: 'Distribución de días por asistencia', icono: 'llave', extra: LEY_USO, cuerpo: ver.length ? `${barras(ver.map(a => barraUso([a], corta(a.eq, 46), `${a.id} · ${corta(a.ven, 26)}`, { attr: abre(a.i) })))}${uso.length > ver.length ? `<p class="nota">Y otras ${num(uso.length - ver.length)} asistencias: búsquelas arriba o ábralas en la pestaña Asistencias.</p>` : ''}` : nada('Sin días con este filtro') })}`;
 }
 
 // --- Contratos ----------------------------------------------------------------------
@@ -290,15 +290,15 @@ function contratos(x) {
       ${cifra({ titulo: 'Valor de las ODS', icono: 'moneda', valor: cv.length ? corto(t1) : '—', tip: `${pesos(t1)} · valor inicial ${pesos(t0)} · adiciones ${pesos(t1 - t0)}`, pie: `<span>${num(cv.length)} de ${num(Co.length)} ODS tienen valor</span>` })}
       ${cifra({ titulo: 'Ejecutado estimado', icono: 'visto', valor: cv.length ? porc(te, t1) : '—', tip: `${pesos(te)} · valor actual × días ejecutados ÷ días contratados`, pie: `<span>${corto(te)}, quedan ${corto(t1 - te)}</span>` })}
       ${cifra({ titulo: 'ODS vencidas', icono: 'alerta', valor: num(venc.length), sufijo: `de ${num(CoV.length)}`, ...alClic(f, 'est', 'Vencida'), pie: `<span>Con ${dia(suma(venc, sal))} días sin usar</span>` })}
-      ${cifra({ titulo: 'Vencen en 30 días', icono: 'reloj', valor: num(pronto.length), ...alClic(f, 'est', 'Vence en ≤30 días'), pie: `<span>${pronto.length ? `La primera, el ${h(fechaCorta(pronto.map(k => k.fin).sort()[0]))}` : 'Ninguna'}</span>` })}
+      ${cifra({ titulo: 'Vencimientos en 30 días', icono: 'reloj', valor: num(pronto.length), ...alClic(f, 'est', 'Vence en ≤30 días'), pie: `<span>${pronto.length ? `La primera, el ${h(fechaCorta(pronto.map(k => k.fin).sort()[0]))}` : 'Ninguna'}</span>` })}
     </div>
-    ${tarjeta({ ancho: 'c7', titulo: 'Cuántos días quedan en cada ODS', icono: 'calendario', extra: ley(...LEY_ODS.map(([, n, m]) => mu(m, n))), cuerpo: conDias.length ? barras(conDias.slice(0, 13).map(k => ({ ...rot(k), valor: k.hechos + (k.dpro || 0) + sal(k), partes: LEY_ODS.map(([q, , m]) => ({ valor: q === 'sal' ? sal(k) : k[q] || 0, tipo: m })), html: `<b>${dia(sal(k))}</b><small>de ${dia(k.dc)}</small>`,
+    ${tarjeta({ ancho: 'c7', titulo: 'Días disponibles por ODS', icono: 'calendario', extra: ley(...LEY_ODS.map(([, n, m]) => mu(m, n))), cuerpo: conDias.length ? barras(conDias.slice(0, 13).map(k => ({ ...rot(k), valor: k.hechos + (k.dpro || 0) + sal(k), partes: LEY_ODS.map(([q, , m]) => ({ valor: q === 'sal' ? sal(k) : k[q] || 0, tipo: m })), html: `<b>${dia(sal(k))}</b><small>de ${dia(k.dc)}</small>`,
       tip: `${k.ven} · ${dia(k.dc)} días contratados · ejecutados ${dia(k.hechos)} (${dia(k.dant || 0)} antes del control) · programados ${dia(k.dpro || 0)} · por usar ${dia(sal(k))}` }))) + masDe(conDias.length - 13) : nada('Ninguna ODS con días en este filtro') })}
     <div class="c5 as-col">
-      ${tarjeta({ ancho: '', titulo: 'Cómo está la vigencia', icono: 'escudo', extra: ley(mu('acento', 'Vencidas')), cuerpo: estados.length ? barras(estados.map(o => ({ etiqueta: o.e, valor: o.ks.length, tipo: o.e === 'Vencida' ? 'acento' : '', html: `<b>${num(o.ks.length)}</b>`, tip: `${o.e}: ${o.ks.map(k => k.ven).join(', ')}`, ...alClic(f, 'est', o.e) }))) : nada() })}
+      ${tarjeta({ ancho: '', titulo: 'Vigencia de las ODS', icono: 'escudo', extra: ley(mu('acento', 'Vencidas')), cuerpo: estados.length ? barras(estados.map(o => ({ etiqueta: o.e, valor: o.ks.length, tipo: o.e === 'Vencida' ? 'acento' : '', html: `<b>${num(o.ks.length)}</b>`, tip: `${o.e}: ${o.ks.map(k => k.ven).join(', ')}`, ...alClic(f, 'est', o.e) }))) : nada() })}
       ${tarjeta({ ancho: '', titulo: 'Valor por año de inicio', icono: 'moneda', extra: ley(mu('', 'Ejecutado'), mu('gris', 'Por ejecutar')), cuerpo: anios.length ? barras(anios.map(([y, ks]) => { const v = suma(ks, k => k.val), b = suma(ks, k => k.ejec); return { etiqueta: y, sub: `${num(ks.length)} ODS`, valor: v, partes: [{ valor: b }, { valor: v - b, tipo: 'gris' }], html: `<b>${corto(v)}</b><small>${porc(b, v)}</small>`, attr: abre(y, 'anio'), tip: `${y} · ${num(ks.length)} ODS · valor inicial ${corto(suma(ks, k => k.v0))} · valor actual ${corto(v)} · ejecutado estimado ${corto(b)}` }; })) : nada('Ninguna ODS con valor en este filtro') })}
     </div>
-    ${tarjeta({ ancho: 'c12', titulo: 'Dónde está la plata', icono: 'moneda', extra: ley(mu('', 'Ejecutado estimado'), mu('gris', 'Por ejecutar')), cuerpo: conVal.length ? barras(conVal.slice(0, 10).map(k => ({ ...rot(k), valor: k.val, partes: [{ valor: k.ejec }, { valor: k.val - k.ejec, tipo: 'gris' }], html: `<b>${corto(k.val)}</b><small>${porc(k.ejec, k.val)} ejecutado</small>`,
+    ${tarjeta({ ancho: 'c12', titulo: 'Valor contratado por ODS', icono: 'moneda', extra: ley(mu('', 'Ejecutado estimado'), mu('gris', 'Por ejecutar')), cuerpo: conVal.length ? barras(conVal.slice(0, 10).map(k => ({ ...rot(k), valor: k.val, partes: [{ valor: k.ejec }, { valor: k.val - k.ejec, tipo: 'gris' }], html: `<b>${corto(k.val)}</b><small>${porc(k.ejec, k.val)} ejecutado</small>`,
       tip: `${k.ven} · ODS ${k.ods} · valor actual ${pesos(k.val)} · ejecutado estimado ${pesos(k.ejec)} · por ejecutar ${pesos(k.val - k.ejec)}` }))) + masDe(conVal.length - 10) : nada('Ninguna ODS con valor en este filtro') })}
     ${tarjetaTabla(c.v, defCon(Co))}`;
 }
@@ -312,13 +312,13 @@ function bitacora(x) {
   return `
     <div class="c12 mosaico cuatro">
       ${cifra({ titulo: 'Notas de los últimos 7 días', icono: 'chat', valor: num(u7.length), pie: `<span>${ultima ? `La última, ${h(falta(ultima, hoy))}` : 'Sin notas'}</span>` })}
-      ${cifra({ titulo: 'Abiertas sin ninguna nota', icono: 'alerta', valor: num(nunca.length), sufijo: `de ${num(ab.length)}`, ...alClic(f, 'mov', 4), pie: '<span>Sin entradas en la bitácora</span>' })}
+      ${cifra({ titulo: 'Abiertas sin notas', icono: 'alerta', valor: num(nunca.length), sufijo: `de ${num(ab.length)}`, ...alClic(f, 'mov', 4), pie: '<span>Sin entradas en la bitácora</span>' })}
       ${cifra({ titulo: 'Más de 30 días sin novedad', icono: 'reloj', valor: num(mudas.length), sufijo: `de ${num(ab.length)}`, ...alClic(f, 'mov', 3), pie: `<span>${mudas.length ? `La que más, ${plural(Math.max(...mudas.map(a => a.dsn)), 'día', 'días')}` : 'Ninguna'}</span>` })}
       ${cifra({ titulo: 'Notas en total', icono: 'doc', valor: num(notas.length), pie: `<span>De ${plural(new Set(notas.map(n => n.at)).size, 'asistencia', 'asistencias')}</span>` })}
     </div>
-    ${tarjeta({ ancho: 'c5', titulo: 'Hace cuánto no hay novedad', icono: 'reloj', extra: ley(mu('acento', 'Más de 30 días')), cuerpo: ab.length ? barras(MOV.map((n, i) => { const rs = ab.filter(a => a.mov === i); return { etiqueta: n, valor: rs.length, tipo: i > 2 ? 'acento' : '', html: `<b>${num(rs.length)}</b>`, tip: `${n}: ${rs.map(a => a.id).join(', ') || 'ninguna'}`, ...alClic(f, 'mov', i) }; })) : nada('Ninguna abierta con este filtro') })}
+    ${tarjeta({ ancho: 'c5', titulo: 'Tiempo sin novedad', icono: 'reloj', extra: ley(mu('acento', 'Más de 30 días')), cuerpo: ab.length ? barras(MOV.map((n, i) => { const rs = ab.filter(a => a.mov === i); return { etiqueta: n, valor: rs.length, tipo: i > 2 ? 'acento' : '', html: `<b>${num(rs.length)}</b>`, tip: `${n}: ${rs.map(a => a.id).join(', ') || 'ninguna'}`, ...alClic(f, 'mov', i) }; })) : nada('Ninguna abierta con este filtro') })}
     ${tarjeta({ ancho: 'c7', titulo: sm ? 'Notas por semana' : 'Notas por mes', icono: 'barras', cuerpo: notas.length ? apiladas(per.map((k, i) => { const n = notas.filter(z => sm ? lunes(z.f) === k : z.f.slice(0, 7) === k).length, m = k.slice(0, 7); return { etiqueta: sm ? (per.length < 9 || i % 2 === 0 ? `${+k.slice(8)} ${MESES[+k.slice(5, 7) - 1]}` : '') : rotMes(k, !i), partes: [{ valor: n, tipo: '' }], sel: fb.mes === m, attr: n ? filtra(TB, 'mes', m) : '', tip: `${sm ? `Semana del ${fechaCorta(k)}` : mesCorto(k)}: ${plural(n, 'nota', 'notas')}` }; })) : nada('Sin notas con este filtro') })}
-    ${tarjeta({ ancho: 'c12', titulo: 'Las que llevan más tiempo sin novedad', icono: 'alerta', extra: ley(mu('acento', 'Más de 30 días')), cuerpo: largas.length ? barras(largas.map(a => ({ etiqueta: corta(a.eq, 46), sub: `${a.id} · ${corta(a.ven, 26)}`, valor: a.dsn, tipo: a.dsn > 30 ? 'acento' : '', html: `<b>${plural(a.dsn, 'día', 'días')}</b>`, tip: `${a.eq} · ${a.ven} · ${a.ubic}. Última nota: ${fechaCorta(a.un)}`, attr: abre(a.i) }))) : nada('Ninguna con este filtro') })}
+    ${tarjeta({ ancho: 'c12', titulo: 'Asistencias con mayor tiempo sin novedad', icono: 'alerta', extra: ley(mu('acento', 'Más de 30 días')), cuerpo: largas.length ? barras(largas.map(a => ({ etiqueta: corta(a.eq, 46), sub: `${a.id} · ${corta(a.ven, 26)}`, valor: a.dsn, tipo: a.dsn > 30 ? 'acento' : '', html: `<b>${plural(a.dsn, 'día', 'días')}</b>`, tip: `${a.eq} · ${a.ven} · ${a.ubic}. Última nota: ${fechaCorta(a.un)}`, attr: abre(a.i) }))) : nada('Ninguna con este filtro') })}
     ${tarjetaTabla(c.v, db)}`;
 }
 
@@ -339,7 +339,7 @@ function fichaAsistencia(a, D) {
   const marcas = DCAT.filter(s => a.cc[s[0]]).map(s => mu(s[2], `${s[1]} ${a.cc[s[0]]}`)).join('');
   return ventana({ titulo: `${a.id} · ${a.eq}`, sub: `${a.ven} · ${a.ubic} · ${frente(a.fr)}${a.mod ? ` ${a.mod}` : ''}`,
     insignias: `<span class="ins">${etapaMu(a)}</span><span class="ins" data-tip="${h(st)}">${mu(sm, sn)}</span>`, cuerpo: `
-    ${datos([['Motivo del semáforo', v(a.mot)], ['¿Qué falta?', a.pend ? h(a.pend) : 'Nada pendiente']])}
+    ${datos([['Motivo del semáforo', v(a.mot)], ['Requisitos pendientes', a.pend ? h(a.pend) : 'Nada pendiente']])}
     ${grupo('Contrato', datos([['ODS', v(a.ods)], ['Contrato marco', v(a.marco)], ['Vigencia de la ODS', f(a.vig)], ['Responsable', v(a.resp)]]))}
     ${grupo('Checklist antes de ingresar', `<ol class="as-pasos">${D.meta.chk.map((t, j) => { const val = a.chk[j]; return `<li class="${listo(val) ? 'as-ok' : val === 'No' ? 'as-no' : ''}"><i>${ico(listo(val) ? 'ok' : val === 'No' ? 'x' : 'reloj')}</i><b>${h(t)}</b><small>${v(val)}</small></li>`; }).join('')}</ol>`)}
     ${grupo('Días, fecha límite y construcción', datos([['Días contratados', dia(a.dias)], ['Fecha requerida por la ruta del taladro', f(a.freq)], ['Avance de construcción', a.cons == null ? '—' : `${num(a.cons * 100)} %`]]))}

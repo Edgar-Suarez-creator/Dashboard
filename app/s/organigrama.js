@@ -1,8 +1,9 @@
 // Organigrama: quién es quién en el equipo. Lee las tarjetas de persona (atributos data-*) de la página publicada.
 // Inventario de funciones que cumple: inventario/15_organigrama.md
-import { h, ico, num, filtra, EMPRESA } from '../util.js';
+import { h, ico, num, mu, filtra, EMPRESA } from '../util.js';
 import { tarjetaTabla, barraFiltros, filtrar, estadoTabla, hayFiltro } from '../tabla.js';
-import { cifra, tarjeta, nada, pestanas, datos, ficha as ventana, fechaCorta, plural, abre } from '../comun.js';
+import { barras } from '../graficos.js';
+import { cifra, tarjeta, nada, pestanas, datos, ficha as ventana, fechaCorta, plural, agrupar, abre, boton } from '../comun.js';
 
 export const estilos = true;
 const T = 'org';
@@ -48,12 +49,15 @@ export async function cargar({ texto: leer, tablero }) {
     const area = plano(a('area')), espec = a('espec'), arbol = ini < fin, mini = m[1] === 'mcard';
     const equipo = mini && arbol ? (equiposEn.filter(e => e.i < ini).pop() || { v: '' }).v : '';
     const nivel = area === 'ECOPETROL' ? (jefeDe >= 0 && ini > jefeDe && (jefeA < 0 || ini < jefeA) ? 'jefe' : 'lider') : (!mini && arbol) || plano(espec) === 'COORDINADOR' ? 'coord' : 'equipo';
-    const turno = a('turno').replace(/^-$/, ''), ruta = a('ruta').replace(/^-$/, ''), cc = a('cc');
+    const turno = a('turno').replace(/^-$/, ''), ruta = a('ruta').replace(/^-$/, '').replace(/\s*-\s*/g, ' - '), cc = a('cc');
     const p = { i: personas.length, nombre, nom: nombrePropio(nombre), ini: iniciales(nombre), cargo: a('cargo'), car: frase(a('cargo')), espec, esp: frase(espec), area, ar: frase(area),
       extra: a('extra-areas').split(',').map(x => plano(x.trim())).filter(Boolean), turno, ruta: area === 'ECOPETROL' && plano(ruta) === 'ECOPETROL' ? '' : ruta, foto, nivel, equipo };
     p.grupo = nivel === 'equipo' ? equipo || 'Sin equipo' : nivel === 'coord' ? 'Coordinación ATIP' : 'Ecopetrol';
     porClave.set(clave, p); personas.push(p);
   }
+  // La única persona de su equipo en su área: si falta, ese frente queda sin nadie.
+  const frente = agrupar(personas.filter(p => p.nivel === 'equipo'), p => `${p.area}|${p.grupo}`);
+  personas.forEach(p => { p.sola = p.nivel === 'equipo' && frente.get(`${p.area}|${p.grupo}`).length === 1 ? '1' : ''; });
   if (!personas.length) throw new Error('No se encontraron personas en la página');
   const subs = {};
   for (const x of t.matchAll(/<div class="lbl">([^<]*)<\/div><div class="val"[^>]*>[^<]*<\/div><div class="sub">([^<]*)<\/div>/g)) subs[plano(limpio(decod(x[1])))] = limpio(decod(x[2]));
@@ -71,10 +75,12 @@ export const cabecera = c => `${c.D.proyecto ? `<span class="eti">${ico('equipo'
 // --- Tabla y filtros ---------------------------------------------------------------
 const nombreArea = (D, k) => (D.areas.find(a => a.k === k) || { nombre: frase(k) }).nombre;
 const TURNOS = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true });
+// Las personas de Ecopetrol no llevan turno: no cuentan como «sin turno».
+const sinTurno = p => !p.turno && p.area !== 'ECOPETROL';
 function def(c) {
   const D = c.D, P = D.personas, de = (k, texto = x => x) => [...new Set(P.map(p => p[k]).filter(Boolean))].sort(TURNOS).map(v => [v, texto(v)]);
   return {
-    id: T, cosa: 'personas', titulo: 'Personas', icono: 'lista', filas: P, por: 25, sinBarra: true, orden: ['nom', 1],
+    id: T, cosa: 'personas', titulo: 'Personas', icono: 'lista', filas: P, por: 10, sinBarra: true, orden: ['nom', 1],
     cols: [
       { k: 'nom', t: 'Persona', val: p => p.nom, html: p => `<span class="org-c">${avatar(p)}<button class="enl-f" ${abre(p.i)}>${h(p.nom)}</button></span>` },
       { k: 'esp', t: 'Especialidad y cargo', clase: 'ancha', val: p => `${p.esp} ${p.car}`, html: p => `${h(p.esp) || '—'}${p.car && p.car !== p.esp ? `<small class="bl">${h(p.car)}</small>` : ''}` },
@@ -88,7 +94,10 @@ function def(c) {
       { k: 'area', t: 'Área', ops: D.areas.map(a => [a.k, a.nombre]), test: (p, x) => p.area === x || p.extra.includes(x) },
       { k: 'grupo', t: 'Equipo', ops: D.grupos.map(g => [g, g]), test: (p, x) => p.grupo === x },
       { k: 'car', t: 'Cargo', ops: de('car'), test: (p, x) => p.car === x },
-      { k: 'turno', t: 'Turno', ops: de('turno', v => `Turno ${v}`), test: (p, x) => p.turno === x },
+      { k: 'turno', t: 'Turno', ops: [...de('turno', v => `Turno ${v}`), ...(P.some(sinTurno) ? [['sin', 'Sin turno']] : [])], test: (p, x) => x === 'sin' ? sinTurno(p) : p.turno === x },
+      // Se ponen con un clic en su cifra o en su barra; puestos, aparecen en la barra.
+      { k: 'ruta', t: 'Ruta', oculto: true, ops: de('ruta'), test: (p, x) => p.ruta === x },
+      { k: 'sola', t: 'Equipo de una persona', oculto: true, ops: [['1', 'Única en su equipo']], test: (p, x) => p.sola === x },
     ],
     // La búsqueda de tabla.js ignora tildes y mayúsculas.
     busca: p => p._b || (p._b = [p.nombre, p.espec, p.esp, p.cargo, p.car, p.area, p.grupo, p.ruta].join(' ')),
@@ -119,6 +128,18 @@ function organigrama(D, ve) {
     ${equipos.length ? `<div class="c12 org-eq">${equipos.map(([g, ps]) => `<section class="card"><header class="cab-c"><h2>${h(g)}</h2>${cuenta(vis(ps).length, ps.length)}</header><div class="org-l">${vis(ps).map(p => persona(p)).join('')}</div></section>`).join('')}</div>` : ''}`;
 }
 
+// Quién cubre cada equipo en cada turno. En naranja, los equipos con una sola persona en ese turno; el guion es un turno sin nadie.
+function turnos(D, ps, f) {
+  const eq = ps.filter(p => p.nivel === 'equipo'), base = ['1', '2', '3', '4'].filter(t => D.personas.some(p => p.turno === t)), otro = p => p.turno && !base.includes(p.turno);
+  const cols = [...base.map(t => [t, t, p => p.turno === t]), ...(D.personas.some(p => p.nivel === 'equipo' && otro(p)) ? [['', 'Otro', otro]] : []), ['sin', 'Sin turno', sinTurno]];
+  const filas = D.grupos.map(g => [g, eq.filter(p => p.grupo === g)]).filter(([, x]) => x.length).sort((a, b) => b[1].length - a[1].length);
+  if (!filas.length) return nada('Ninguna persona con este filtro');
+  return `<div class="rollo"><table class="gmx org-t"><thead><tr><th>Equipo</th>${cols.map(k => `<th>${k[1]}</th>`).join('')}<th class="t">Total</th></tr></thead>
+    <tbody>${filas.map(([g, x]) => `<tr class="${f.grupo === g ? 'sel' : ''}"><th ${filtra(T, 'grupo', g)} ${boton}>${h(g)}</th>${cols.map(([v, t, es]) => { const n = x.filter(es), sel = f.grupo === g && v && f.turno === v;
+      return n.length ? `<td class="${n.length === 1 && base.includes(v) ? 'una' : ''}${sel ? ' sel' : ''}" data-a="og" data-g="${h(g)}" data-v="${v}" ${boton} data-tip="${h(`${g} · ${v === 'sin' ? 'sin turno' : v ? `turno ${v}` : 'otros turnos'}: ${n.map(p => `${p.nom}${v ? '' : ` (${p.turno})`}`).join(', ')}`)}">${num(n.length)}</td>` : '<td class="cero">—</td>'; }).join('')}<td class="t">${num(x.length)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+const barrasDe = (gs, k, f, sub = () => '') => gs.length ? barras(gs.map(([v, n, ps]) => ({ etiqueta: n, sub: sub(v), valor: ps.length, html: `<b>${num(ps.length)}</b>`, tip: `${n}: ${cuantas(ps.length)}`, sel: f[k] === v, attr: filtra(T, k, v) }))) : nada('Ninguna persona con este filtro');
+
 // Una tarjeta por área, con Ecopetrol incluido; primero quien coordina.
 function porArea(D, ve) {
   const orden = { jefe: 0, coord: 0, lider: 1, equipo: 2 };
@@ -130,21 +151,34 @@ function porArea(D, ve) {
 }
 
 export function vista(c) {
-  const D = c.D, P = D.personas, d = def(c), f = estadoTabla(c.v, T).f, x = filtrar(c.v, d), sinArea = filtrar(c.v, d, ['area']), tab = c.e.tab || 'org', ve = new Set(x);
-  const ecp = x.filter(p => p.area === 'ECOPETROL').length;
+  const D = c.D, P = D.personas, d = def(c), f = estadoTabla(c.v, T).f, F = (...salvo) => filtrar(c.v, d, salvo), x = F(), tab = c.e.tab || 'org', ve = new Set(x);
+  const ecp = x.filter(p => p.area === 'ECOPETROL').length, solas = F('sola').filter(p => p.sola), sint = F('turno').filter(sinTurno), rem = P.map(p => p.ruta).find(r => plano(r) === 'REMOTO') || 'Remoto', lejos = F('ruta').filter(p => p.ruta === rem);
+  const areas = D.areas.map(a => [a.k, a.nombre, F('area').filter(p => p.area === a.k)]).filter(a => a[2].length).sort((a, b) => b[2].length - a[2].length), rutas = [...agrupar(F('ruta').filter(p => p.ruta), p => p.ruta)].map(([r, ps]) => [r, r, ps]).sort((a, b) => b[2].length - a[2].length);
+  const muestra = ps => h(ps.length ? [...new Set(ps.map(p => p.grupo))].slice(0, 3).join(', ') : 'Ninguna');
   return `${pestanas('tab', tab, [['org', 'Organigrama'], ['area', 'Por área'], ['lista', 'Lista']])}
   ${barraFiltros(c.v, d)}
   <div class="bento">
-    <div class="c12 mosaico org-cifras">
+    <div class="c12 mosaico cuatro">
       ${cifra({ titulo: 'Integrantes', icono: 'equipo', valor: num(x.length), sufijo: x.length === P.length ? '' : `de ${num(P.length)}`, attr: hayFiltro(c.v, T) ? `data-a="tlim" data-t="${T}"` : '', tip: hayFiltro(c.v, T) ? 'Quitar filtros' : '',
         pie: `<span><b>${num(x.length - ecp)}</b> ${h(APPLUS)}</span><span><b>${num(ecp)}</b> Ecopetrol</span>` })}
-      ${D.areas.map(a => { const propios = sinArea.filter(p => p.area === a.k), n = propios.length, mas = sinArea.filter(p => p.area !== a.k && p.extra.includes(a.k)).length, co = propios.filter(p => p.nivel === 'coord').length;
-        return cifra({ titulo: a.nombre, icono: ICO_AREA[a.k] || 'equipo', valor: num(n), sufijo: n === 1 ? 'persona' : 'personas', sel: f.area === a.k, attr: filtra(T, 'area', a.k), pie: a.sub ? `<span>${h(a.sub)}</span>` : '',
-          tip: [a.sub, co ? plural(co, 'coordinador', 'coordinadores') : '', mas ? `más ${mas} de Ecopetrol que ${mas === 1 ? 'atiende' : 'atienden'} el área` : ''].filter(Boolean).join(' · ') }); }).join('')}
+      ${cifra({ titulo: 'Sin respaldo en su equipo', icono: 'alerta', valor: num(solas.length), sufijo: solas.length === 1 ? 'persona' : 'personas', sel: f.sola === '1', attr: filtra(T, 'sola', '1'), tip: 'Son las únicas de su equipo en su área', pie: `<span>${muestra(solas)}</span>` })}
+      ${cifra({ titulo: 'Sin turno asignado', icono: 'reloj', valor: num(sint.length), sufijo: sint.length === 1 ? 'persona' : 'personas', sel: f.turno === 'sin', attr: filtra(T, 'turno', 'sin'), tip: 'Sin contar a Ecopetrol', pie: `<span>${muestra(sint)}</span>` })}
+      ${cifra({ titulo: 'Personal en remoto', icono: 'ruta', valor: num(lejos.length), sufijo: lejos.length === 1 ? 'persona' : 'personas', sel: f.ruta === rem, attr: filtra(T, 'ruta', rem), pie: `<span>${muestra(lejos)}</span>` })}
     </div>
-    ${tab === 'lista' ? tarjetaTabla(c.v, d) : tab === 'area' ? porArea(D, ve) : organigrama(D, ve)}
+    ${tab === 'lista' ? tarjetaTabla(c.v, d) : tab === 'area' ? `
+    <div class="c5 org-col">
+      ${tarjeta({ ancho: '', titulo: 'Personal por área', icono: 'equipo', cuerpo: barrasDe(areas, 'area', f, k => (D.areas.find(a => a.k === k) || {}).sub) })}
+      ${tarjeta({ ancho: '', titulo: 'Por dónde viajan', icono: 'ruta', cuerpo: barrasDe(rutas, 'ruta', f) })}
+    </div>
+    ${tarjeta({ ancho: 'c7', titulo: 'Cobertura por equipo y turno', icono: 'calendario', extra: `<span class="eti">${mu('acento', 'Una sola persona')}</span>`, cuerpo: turnos(D, F('grupo', 'turno'), f) })}
+    ${porArea(D, ve)}` : organigrama(D, ve)}
   </div>`;
 }
+
+// Clic en una casilla de la tabla de turnos: deja ese equipo y ese turno; otro clic los quita.
+export const acciones = {
+  og: (d, c) => c.tabla(T, e => { const puesto = e.f.grupo === d.g && (e.f.turno || '') === d.v; return { f: { ...e.f, grupo: puesto ? '' : d.g, turno: puesto ? '' : d.v } }; }),
+};
 
 // --- Ventana: la ficha de una persona ---------------------------------------------
 export function ficha(d, c) {

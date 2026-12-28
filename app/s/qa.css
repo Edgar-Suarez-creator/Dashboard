@@ -1,35 +1,25 @@
 /* Consolidado QA: lo que solo usa este tablero. Todo va bajo .s-qa o dentro de la ficha. */
-.s-qa .hero.sel { box-shadow: var(--sh), 0 0 0 2px var(--acc); }
-.s-qa .hero .trio .dato { color: var(--h-fg); }
-/* Pieza negra de Dossier: columnas claras sobre el fondo oscuro, una por tramo de avance. */
-.s-qa .hero .gmc { height: 64px; margin: 0; }
-.s-qa .hero .gmc i { background: var(--h-fg); }
-.s-qa .hero .gmc i.acento { background: var(--acc); }
-.s-qa .hero .gmc i.pend { background: repeating-linear-gradient(135deg, var(--acc) 0 1.5px, transparent 1.5px 4px); box-shadow: inset 0 0 0 1.5px var(--acc); }
-.s-qa .hero .eje-h { display: flex; justify-content: space-between; margin: 6px 0 18px; font-size: var(--f1); color: var(--h-mut); }
-/* Barras: quince renglones caben sin alargar la pantalla; tonos neutros para categorías sin estado. */
-.s-qa .gb-f { min-height: 34px; }
+.s-qa .gb-e { max-width: 210px; }
+.s-qa .gb-e b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-qa .barra-f .tf { max-width: 142px; }
+.s-qa .barra-f .buscar { flex-basis: 140px; }
+.qa-ley { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.qa-pie { margin-top: 14px; }
+.qa-col { display: grid; gap: 16px; align-content: stretch; min-width: 0; }
+.qa-mal { color: var(--acc-t); }
+/* Tres etapas de una misma espera: negro, gris medio y gris claro. */
 .s-qa .gb-p i.g2, .s-qa .mu i.g2 { background: var(--g2); }
 .s-qa .gb-p i.claro { background: var(--track); box-shadow: inset 0 0 0 1px var(--line2); }
-.s-qa .ley-q { gap: 6px 14px; margin-top: 14px; }
-/* Columnas por mes cuando son más de treinta. */
-.s-qa .gc.denso .gc-a { gap: 1px; }
-.s-qa .gc.denso .gc-b > div { width: 78%; gap: 1px; }
-.s-qa .gc.denso .gc-b i { min-height: 2px; border-radius: 2px 2px 1px 1px; }
-/* Totales de un corte al otro: una tabla corta por sección. */
-.s-qa .cortes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 32px; }
-.s-qa .cortes h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin-bottom: 8px; font-size: var(--f2); font-weight: 600; }
-.s-qa .cortes .chip { height: 26px; padding: 0 10px; }
-.s-qa .cortes .tabla th, .s-qa .cortes .tabla td { padding: 7px 4px; }
-.s-qa .cortes .tabla tbody th { font-weight: 500; color: var(--ink2); white-space: normal; }
-@container vista (max-width: 940px) { .s-qa .cortes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container vista (max-width: 520px) { .s-qa .cortes { grid-template-columns: minmax(0, 1fr); } }
-/* Tablas: el texto largo va en letra pequeña, y el avance con su barra. */
-.s-qa .tg td.larga { min-width: 220px; font-size: var(--f1); color: var(--ink2); line-height: 1.45; }
-.s-qa .av, #dlg .av { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.s-qa .av .pista, #dlg .av .pista { width: 52px; flex: none; }
-.s-qa .pista i.acento, #dlg .pista i.acento { background: var(--acc); }
-.s-qa .pista i.suave, #dlg .pista i.suave { background: repeating-linear-gradient(135deg, var(--acc) 0 1.5px, transparent 1.5px 4px); box-shadow: inset 0 0 0 1.5px var(--acc); }
+/* Totales de un corte al otro: cada sección con su rótulo. */
+.qa-comp th { font-weight: 500; color: var(--ink2); }
+.qa-comp .qa-gr th { padding: 18px 0 6px; border-top: 0; font-weight: 600; color: var(--ink); }
+.qa-comp .qa-gr:first-child th { padding-top: 6px; }
+/* Tablas: el nombre largo ocupa dos renglones como mucho, y el avance lleva su barra. */
+.s-qa .tg td.qa-nom { min-width: 220px; max-width: 420px; white-space: normal; }
+.s-qa .tg td.qa-nom b { font-weight: 500; }
+:is(.s-qa, #dlg) .qa-av { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+:is(.s-qa, #dlg) .qa-av .pista { width: 52px; flex: none; }
+:is(.s-qa, #dlg) .qa-av .pista i.acento { background: var(--acc); }
 /* Ventana de desglose */
 #dlg .fd-g h3 .eti { font-weight: 500; }
 #dlg .fd-g .fichas + .fichas { margin-top: 8px; }

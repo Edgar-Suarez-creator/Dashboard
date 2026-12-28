@@ -140,7 +140,7 @@ const defRyc = c => {
       { k: 'cl', t: 'Clúster', ops: D.clus, test: (r, x) => r.cluster === x },
       { k: 'ev', t: 'Evento', ops: D.evs.map(k => [k, EV[k][0]]), test: (r, x) => r.ek === x },
       { k: 'est', t: 'Estado', ops: Object.keys(EST).map(k => [k, EST[k][0]]), test: (r, x) => r.estado === x },
-      { k: 'p30', t: 'Perforan en 30 días', oculto: true, ops: [['true', 'Perforan en 30 días']], test: r => r.p30 },
+      { k: 'p30', t: 'Perforaciones en 30 días', oculto: true, ops: [['true', 'Perforaciones en 30 días']], test: r => r.p30 },
       { k: 'tarde', t: 'Después del plan', oculto: true, ops: [['true', 'Después del plan']], test: r => r.estado === 'ejecutado' && r.desvPlan > 0 },
       { k: 'mes', t: 'Mes', oculto: true, ops: mesesDe(...D.ventana).map(m => [m, mesCorto(m)]), test: (r, x) => r.ek === 'PERF' && r.ini.slice(0, 7) === x },
       { k: 'plan', t: 'Fin frente al plan', oculto: true, ops: PLAN.map(p => [p[0], p[1]]), test: (r, x) => planDe(r) === x },
@@ -235,7 +235,7 @@ function vRyc(c) {
     const ps = [...m.values()], ok = ps.filter(p => p.every(r => r.estado === 'ejecutado')).length;
     return { g, n: ps.length, ok, cu: ps.filter(p => p.some(r => r.estado !== 'proyectado')).length - ok };
   });
-  const tabla = { ...d, titulo: 'Qué sigue en cada pozo', icono: 'lista', por: 10, orden: ['cuando', 1], fila: r => `class="clic" ${abre(r.id)}`, vacio: 'Sin eventos con este filtro', cols: [
+  const tabla = { ...d, titulo: 'Próximas actividades por pozo', icono: 'lista', por: 10, orden: ['cuando', 1], fila: r => `class="clic" ${abre(r.id)}`, vacio: 'Sin eventos con este filtro', cols: [
     { k: 'ev', t: 'Evento', val: r => nomEv(r), html: r => `<button class="enl-f" ${abre(r.id)}>${h(nomEv(r))}</button><small class="bl">Pozo ${h(r.sp)}</small>` },
     { k: 'clu', t: 'Clúster', val: r => r.cluster, html: r => `${h(r.cluster)}<small class="bl">${h(nomTal(D, r.tal))}</small>` },
     { k: 'cuando', t: 'Fechas', val: r => turno(r, D.hoy), html: r => `<b>${h(rango(r.ini, r.fin))}</b><small class="bl">${cuandoRyc(r, D.hoy)}</small>` },
@@ -246,20 +246,20 @@ function vRyc(c) {
   <div class="bento">
     <div class="c12 mosaico cuatro">
       ${cifra({ titulo: 'Pozos perforados', icono: 'llave', valor: num(hechos), sufijo: `de ${num(perf.length)}`, pie: `<span>${plural(pozos, 'pozo', 'pozos')} en ${plural(gs.length, 'clúster', 'clústeres')}</span>` })}
-      ${cifra({ titulo: 'Perforan en 30 días', icono: 'calendario', valor: num(p30), sufijo: p30 === 1 ? 'pozo' : 'pozos', sel: !!f.p30, attr: `data-a="tch" data-t="${TY}" data-k="p30"`, tip: 'Pozos con una perforación sin ejecutar que inicia a más tardar en 30 días', pie: `<span>Hasta el ${h(fechaCorta(masDias(D.hoy, 30)))}</span>` })}
-      ${cifra({ titulo: 'Terminaron después del plan', icono: 'alerta', valor: num(tarde), sufijo: `de ${num(desv.length)}`, sel: !!f.tarde, attr: `data-a="tch" data-t="${TY}" data-k="tarde"`, tip: 'Eventos ejecutados que terminaron después del plan táctico, entre los que tienen fecha de plan', pie: '<span>Eventos con fecha de plan</span>' })}
+      ${cifra({ titulo: 'Perforaciones en 30 días', icono: 'calendario', valor: num(p30), sufijo: p30 === 1 ? 'pozo' : 'pozos', sel: !!f.p30, attr: `data-a="tch" data-t="${TY}" data-k="p30"`, tip: 'Pozos con una perforación sin ejecutar que inicia a más tardar en 30 días', pie: `<span>Hasta el ${h(fechaCorta(masDias(D.hoy, 30)))}</span>` })}
+      ${cifra({ titulo: 'Finalizados después del plan', icono: 'alerta', valor: num(tarde), sufijo: `de ${num(desv.length)}`, sel: !!f.tarde, attr: `data-a="tch" data-t="${TY}" data-k="tarde"`, tip: 'Eventos ejecutados que terminaron después del plan táctico, entre los que tienen fecha de plan', pie: '<span>Eventos con fecha de plan</span>' })}
       ${cifra({ titulo: 'En curso', icono: 'reloj', valor: num(curso.length), sufijo: curso.length === 1 ? 'evento' : 'eventos', ...alClic(TY, f, 'est', 'curso'), tip: curso.map(r => `${nomTal(D, r.tal)}: ${nomEv(r)} ${r.sp} hasta ${dia(r.fin)}`).join(' · '), pie: `<span>Al corte del ${h(fechaCorta(D.corte))}</span>` })}
     </div>
-    ${tarjeta({ titulo: 'Ruta de los taladros', icono: 'calendario',
+    ${tarjeta({ titulo: 'Ruta de taladros', icono: 'calendario',
       extra: `${det ? '' : ley(mu('gris', 'Terminado'), mu('on', 'En ejecución'), mu('resto', 'Próximo'))}${resumenODetalle(c)}${det ? controles('zy', String(+c.e.zy || 9), ZY, masDias(D.hoy, -35), 0, `<span class="sel-c"><button class="chip" aria-pressed="${!!c.e.vend}" ${alterna('vend')} data-tip="Entrada de vendors antes de la primera perforación del clúster">Vendors</button></span>`,
         `<button class="chip" data-a="todos" data-v="1" data-tip="Desplegar los clústeres">${ico('abajo')}Desplegar</button><button class="chip" data-a="todos" data-v="0" data-tip="Plegar los clústeres">${ico('arriba')}Plegar</button>`) : ''}`,
       cuerpo: det ? `${ganttRyc(c, gs, f, e.q)}${leyenda(mu('gris', 'Ejecutado'), mu('on', 'En curso'), mu('resto', 'Proyectado'), muestra('gris h1', 'Movilización'), muestra('gris', 'Perforación'), muestra('gris h2', 'Completamiento'),
         D.evs.includes('CONX') ? muestra('gris', 'Conexionado') : '', muestra('lin', 'Hoy'), muestra('lin marca', 'Corte RyC'), c.e.vend ? `${muestra('rombo acento', 'Vendor por entrar')}${muestra('rombo gris', 'Vendor con fecha pasada')}` : '')}`
         : tals.length ? carriles(tals.map(t => ({ etiqueta: t.n, barras: gsc.filter(g => g.tal === t.k).map(g => ({ ini: g.ini, fin: g.fin, ...enBarra(g.cluster, g.ini, g.fin, ...D.ventana), tipo: FASE[g.st], ...alClic(TY, f, 'cl', g.cluster), tip: tipClu(g, D) })) })), { desde: D.ventana[0], hasta: D.ventana[1], hoy: D.hoy }) : nada('Sin eventos con este filtro') })}
-    ${tarjeta({ ancho: 'c7', titulo: 'Pozos que faltan en cada clúster', icono: 'ruta', extra: ley(mu('gris', 'Listos'), mu('on', 'En curso'), mu('resto', 'Por empezar')),
+    ${tarjeta({ ancho: 'c7', titulo: 'Pozos pendientes por clúster', icono: 'ruta', extra: ley(mu('gris', 'Listos'), mu('on', 'En curso'), mu('resto', 'Por empezar')),
       cuerpo: faltan.length ? barras(faltan.map(i => ({ etiqueta: i.g.cluster, sub: dia(i.g.ini), valor: i.n, partes: [{ valor: i.ok, tipo: 'gris' }, { valor: i.cu }, { valor: i.n - i.ok - i.cu, tipo: 'tl-prox' }], html: `<b>${num(i.n - i.ok)}</b>`, ...alClic(TY, f, 'cl', i.g.cluster), tip: `${tipClu(i.g, D)} · ${num(i.ok)} listos · ${num(i.cu)} en curso` }))) : nada('Todos los clústeres terminaron') })}
     <div class="c5 tl-col">${tarjeta({ ancho: '', titulo: 'Perforaciones por mes', icono: 'grafico', extra: ley(mu('gris', 'Meses pasados'), mu('on', 'Este mes y los que vienen')), cuerpo: porMes(mesesDe(...D.ventana), m => fm.filter(r => r.ini.slice(0, 7) === m).length, D.hoy, m => alClic(TY, f, 'mes', m), 'perforación', 'perforaciones') })}
-    ${tarjeta({ ancho: '', titulo: 'Qué tanto se cumple el plan', icono: 'reloj', extra: ley(mu('on', 'Eventos a tiempo'), mu('acento', 'Tarde')),
+    ${tarjeta({ ancho: '', titulo: 'Cumplimiento del plan', icono: 'reloj', extra: ley(mu('on', 'Eventos a tiempo'), mu('acento', 'Tarde')),
       cuerpo: fp.length ? barras(PLAN.map(p => { const n = fp.filter(r => planDe(r) === p[0]).length; return { etiqueta: p[1], valor: n, texto: num(n), tipo: p[0] === 'ok' ? '' : 'acento', ...alClic(TY, f, 'plan', p[0]), tip: `${p[1]}: ${plural(n, 'evento', 'eventos')} de ${num(fp.length)}` }; })) : nada('Sin eventos ejecutados con fecha de plan') })}</div>
     ${tarjetaTabla(c.v, tabla)}
   </div>`;
@@ -310,10 +310,10 @@ function vRuta(c) {
     return cifra({ titulo, icono, valor: num(mios.length), sufijo: mios.length === 1 ? 'equipo' : 'equipos', ...alClic(TR, f, 'est', k), tip: `${ST[k][0]}: equipos de pozo y CCP, trafo o TBT con fin desde hoy`, pie: `<span>${num(np)} de pozo · ${num(mios.length - np)} CCP, trafo o TBT</span>` }); };
   const desde = masDias(hoy, -30), hasta = finMes(cls.reduce((m, k) => k.fin > m ? k.fin : m, masDias(hoy, 120)));
   const urge = r => { const n = diasEntre(hoy, r.ini); return r.fin < hoy ? 1e7 - n : FALTA(r) ? n : 1e5 + n; };   // primero lo que falta, por fecha
-  const tabla = { ...d, cosa: 'equipos', titulo: 'Equipos que pide la ruta', icono: 'caja', filas: R.todo.filter(r => r.tipo !== 'cl'), por: 10, orden: ['cuando', 1], fila: r => r.cl ? `class="clic" ${abre(r.cl.id, 'rcl')}` : '', vacio: 'Sin equipos con este filtro', cols: [
+  const tabla = { ...d, cosa: 'equipos', titulo: 'Equipos requeridos por la ruta', icono: 'caja', filas: R.todo.filter(r => r.tipo !== 'cl'), por: 10, orden: ['cuando', 1], fila: r => r.cl ? `class="clic" ${abre(r.cl.id, 'rcl')}` : '', vacio: 'Sin equipos con este filtro', cols: [
     { k: 'eq', t: 'Equipo', clase: 'ancha', val: r => r.tipo === 'pz' ? r.equipo : r.nombre, html: r => `<button class="enl-f" ${r.cl ? abre(r.cl.id, 'rcl') : ''}>${h((r.tipo === 'pz' ? r.equipo : r.nombre) || 'Sin equipo asignado')}</button><small class="bl">${r.tipo === 'pz' ? `Pozo ${h(r.nombre)}` : 'CCP, trafo o TBT'}</small>` },
     { k: 'clu', t: 'Clúster', val: r => r.cl && r.cl.corto, html: r => `${h(r.cl ? r.cl.corto : '—')}<small class="bl">${h(r.t.n)}</small>` },
-    { k: 'cuando', t: 'Se necesita', val: urge, html: r => `<b>${h(fechaCorta(r.ini))}</b><small class="bl">${enCuanto(r.ini, r.fin, hoy)}</small>` },
+    { k: 'cuando', t: 'Fecha requerida', val: urge, html: r => `<b>${h(fechaCorta(r.ini))}</b><small class="bl">${enCuanto(r.ini, r.fin, hoy)}</small>` },
     { k: 'st', t: 'Estado', val: r => Object.keys(ST).indexOf(r.st), html: r => `${mu(ST[r.st][2], ST[r.st][0])}${r.prov ? `<small class="bl">${h(r.prov)}</small>` : ''}` },
   ] };
   return `${barraFiltros(c.v, d)}
@@ -325,16 +325,16 @@ function vRuta(c) {
       ${cual('comprar', 'Pendiente comprar', 'moneda')}
     </div>
     ${tarjeta({ titulo: 'Ruta de construcción', icono: 'calendario',
-      extra: `${det ? '' : ley(mu('acento', 'Le faltan equipos'), mu('on', 'Equipos listos'))}${resumenODetalle(c)}${det ? controles('zr', String(+c.e.zr || 6), ZR, hoy, .15, `<select class="loc" data-k="desde" aria-label="Desde">${[['hoy', 'Desde un mes antes de hoy'], ['2026', 'Desde el inicio de 2026'], ['todo', `Toda la ruta (${R.rango[0].slice(0, 4)})`]].map(([v, t]) => `<option value="${v}"${v === modo ? ' selected' : ''}>${h(t)}</option>`).join('')}</select>`) : ''}`,
+      extra: `${det ? '' : ley(mu('acento', 'Con equipos pendientes'), mu('on', 'Equipos listos'))}${resumenODetalle(c)}${det ? controles('zr', String(+c.e.zr || 6), ZR, hoy, .15, `<select class="loc" data-k="desde" aria-label="Desde">${[['hoy', 'Desde un mes antes de hoy'], ['2026', 'Desde el inicio de 2026'], ['todo', `Toda la ruta (${R.rango[0].slice(0, 4)})`]].map(([v, t]) => `<option value="${v}"${v === modo ? ' selected' : ''}>${h(t)}</option>`).join('')}</select>`) : ''}`,
       cuerpo: det ? `${ganttRuta(c, x, e.q)}${leyenda(...Object.keys(ST).map(k => mu(ST[k][2], ST[k][0])), muestra('lin', 'Hoy'))}`
         : rigs.length ? carriles(rigs.map(t => ({ etiqueta: t.n, barras: cls.filter(k => k.t === t).map(k => { const n = de(k).filter(FALTA).length;
           return { ini: k.ini, fin: k.fin, ...enBarra(k.corto, k.ini, k.fin, desde, hasta), tipo: n ? 'acento' : '', ...alClic(TR, f, 'cl', k.id), tip: `${k.nombre} · ${rango(k.ini, k.fin)} · ${plural(k.pzs.length, 'pozo', 'pozos')} · ${n ? `${plural(n, 'equipo', 'equipos')} sin llegar o sin comprar` : 'ningún equipo sin llegar'}` }; }) })), { desde, hasta, hoy }) : nada('Ningún clúster por perforar con este filtro') })}
-    ${tarjeta({ ancho: 'c7', titulo: 'Equipos que faltan en cada clúster', icono: 'alerta', extra: ley(mu('acento', 'Sin comprar'), mu('pend', 'Con ODB sin llegar')),
-      cuerpo: falta.length ? barras(falta.map(i => ({ etiqueta: i.k.corto, sub: dia(i.k.ini), valor: i.a + i.b, partes: [{ valor: i.a, tipo: 'acento' }, { valor: i.b, tipo: 'suave' }], texto: num(i.a + i.b), ...alClic(TR, f, 'cl', i.k.id), tip: `${i.k.nombre}: ${num(i.a)} sin comprar · ${num(i.b)} con ODB sin llegar · empieza el ${fechaCorta(i.k.ini)}` }))) : nada('No falta ningún equipo con este filtro') })}
+    ${tarjeta({ ancho: 'c7', titulo: 'Equipos pendientes por clúster', icono: 'alerta', extra: ley(mu('acento', 'Sin comprar'), mu('pend', 'Con ODB sin llegar')),
+      cuerpo: falta.length ? barras(falta.map(i => ({ etiqueta: i.k.corto, sub: dia(i.k.ini), valor: i.a + i.b, partes: [{ valor: i.a, tipo: 'acento' }, { valor: i.b, tipo: 'suave' }], texto: num(i.a + i.b), ...alClic(TR, f, 'cl', i.k.id), tip: `${i.k.nombre}: ${num(i.a)} sin comprar · ${num(i.b)} con ODB sin llegar · empieza el ${fechaCorta(i.k.ini)}` }))) : nada('Sin equipos pendientes con este filtro') })}
     ${tarjeta({ ancho: 'c5', titulo: 'Estado de los equipos', icono: 'caja', extra: ley(mu('acento', 'Falta'), mu('on', 'En Caño Sur')),
       cuerpo: eq.length ? barras(Object.keys(ST).map(k => { const n = eq.filter(r => r.st === k).length, np = eq.filter(r => r.st === k && r.tipo === 'pz').length;
         return { etiqueta: k === 'odb' ? 'Con ODB sin llegar' : ST[k][0], valor: n, texto: num(n), tipo: k === 'odb' || k === 'comprar' ? 'acento' : k === 'sd' ? 'gris' : '', ...alClic(TR, f, 'est', k), tip: `${ST[k][0]}: ${num(np)} de pozo · ${num(n - np)} CCP, trafo o TBT` }; })) : nada('Sin equipos con este filtro') })}
-    ${tarjeta({ titulo: 'Pozos por perforar cada mes', icono: 'grafico', cuerpo: porMes(meses, m => P.filter(r => r.ini.slice(0, 7) === m || (m === meses[0] && r.ini < hoy)).length, hoy, () => ({}), 'pozo', 'pozos') })}
+    ${tarjeta({ titulo: 'Pozos por perforar por mes', icono: 'grafico', cuerpo: porMes(meses, m => P.filter(r => r.ini.slice(0, 7) === m || (m === meses[0] && r.ini < hoy)).length, hoy, () => ({}), 'pozo', 'pozos') })}
     ${tarjetaTabla(c.v, tabla)}
   </div>`;
 }
@@ -437,14 +437,14 @@ function vCmp(c) {
     <div class="c12 mosaico cuatro">
       ${cifra({ titulo: 'Pozos con diferencia', icono: 'distinto', valor: num(base.length - n('ok')), sufijo: `de ${num(base.length)}`, tip: `${num(ambos.length)} pozos están en las dos rutas. Para cada pozo, el RyC va del inicio de la perforación al fin del completamiento; Construcción, la barra del pozo en su ruta`, pie: `<span>Mediana del fin: ${med == null ? '—' : enDias(med)}</span>` })}
       ${una('tarde', 'Construcción más tarde', 'reloj', 'Entrega después que el RyC')}
-      ${una('temprano', 'Construcción más temprano', 'rayo', 'Pide los equipos antes que el RyC')}
+      ${una('temprano', 'Construcción más temprano', 'rayo', 'Requiere equipos antes que el RyC')}
       ${una('ok', 'Coinciden', 'visto', `Dentro de ${h(tolTxt)}`)}
     </div>
-    ${tarjeta({ ancho: 'c7', titulo: 'Diferencia al terminar cada clúster', icono: 'distinto', extra: ley(mu('acento', 'Construcción después'), mu('on', 'Construcción antes')),
+    ${tarjeta({ ancho: 'c7', titulo: 'Diferencia de finalización por clúster', icono: 'distinto', extra: ley(mu('acento', 'Construcción después'), mu('on', 'Construcción antes')),
       cuerpo: cd.length ? desvios(cd.map(r => ({ etiqueta: r.n, valor: r.df, tipo: color(r.df), texto: r.df ? enDias(r.df) : 'Igual', ...alClic(TP, f, 'cl', r.n), tip: `${r.n} · ${nomTal(D, r.tal)} · RyC termina el ${fechaCorta(r.rF)} · Construcción el ${fechaCorta(r.cF)} · inicio ${enDias(r.di)}` }))) : nada('Sin clústeres en las dos rutas con este filtro') })}
     <div class="c5 tl-col tl-par">${tarjeta({ ancho: '', titulo: 'Resultado por pozo', icono: 'filtro', cuerpo: base.length ? barras(Object.keys(CS).map(k => ({ etiqueta: CS[k][0], valor: n(k), texto: num(n(k)), tipo: k === 'tarde' ? 'acento' : k === 'temprano' ? '' : 'gris', ...alClic(TP, f, 'res', k), tip: `${CS[k][0]}: ${plural(n(k), 'pozo', 'pozos')} de ${num(base.length)}` }))) : nada('Sin pozos con este filtro') })}
-    ${tarjeta({ ancho: '', titulo: 'De cuántos días es la diferencia', icono: 'reloj', extra: ley(mu('on', 'Una semana o menos'), mu('acento', 'Más')), cuerpo: fd.length ? barras(DIF.map(b => { const k = fd.filter(o => difDe(o) === b[0]).length; return { etiqueta: b[1], valor: k, texto: num(k), tipo: b[2] > 7 ? 'acento' : '', ...alClic(TP, f, 'dif', b[0]), tip: `${b[1]} entre las dos rutas, en el inicio o en el fin: ${plural(k, 'pozo', 'pozos')}` }; })) : nada('Sin pozos en las dos rutas') })}</div>
-    ${tarjeta({ titulo: 'Las dos rutas, taladro por taladro', icono: 'calendario',
+    ${tarjeta({ ancho: '', titulo: 'Magnitud de la diferencia', icono: 'reloj', extra: ley(mu('on', 'Una semana o menos'), mu('acento', 'Más')), cuerpo: fd.length ? barras(DIF.map(b => { const k = fd.filter(o => difDe(o) === b[0]).length; return { etiqueta: b[1], valor: k, texto: num(k), tipo: b[2] > 7 ? 'acento' : '', ...alClic(TP, f, 'dif', b[0]), tip: `${b[1]} entre las dos rutas, en el inicio o en el fin: ${plural(k, 'pozo', 'pozos')}` }; })) : nada('Sin pozos en las dos rutas') })}</div>
+    ${tarjeta({ titulo: 'Comparación de rutas por taladro', icono: 'calendario',
       extra: `${det ? '' : ley(mu('gris', 'RyC'), mu('acento', 'Construcción termina después'), mu('on', 'Igual o antes'))}${resumenODetalle(c)}${det ? controles('zc', String(+c.e.zc || 6), ZR, D.hoy, .35) : ''}`,
       cuerpo: det ? `${ganttCmp(c, x, ALL)}${leyenda(mu('resto', 'RyC'), mu('gris', 'Coincide'), mu('acento', 'Construcción más tarde'), mu('on', 'Construcción más temprano'), mu('pend', 'Taladro distinto'), muestra('lin', 'Hoy'), muestra('fuera', 'Fuera de la ventana del RyC'))}`
         : rigs.length ? carriles(rigs.flatMap(t => [fila(t, 'RyC', 'rI', 'rF', () => 'gris'), fila(t, 'Construcción', 'cI', 'cF', r => r.df > tol ? 'acento' : '')]), { desde: fechas[0], hasta: finMes(fechas.at(-1)), hoy: D.hoy }) : nada('Sin pozos con este filtro') })}

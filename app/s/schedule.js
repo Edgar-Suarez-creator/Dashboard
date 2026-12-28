@@ -8,8 +8,9 @@
 //   o el ficticio que se elija en «Ingresar»).
 import { h, ico, num, mu, bloq } from '../util.js';
 import { baseDe, usarBase, usuario } from '../sesion.js';
-import { tabla as tablaHtml, opciones } from '../tabla.js';
-import { cifra, nada, pestanas, selector, datos, ficha as ventana, descargarCSV, fechaCorta, plural, pon, alterna, abre, boton } from '../comun.js';
+import { tabla as tablaHtml, tarjetaTabla, opciones, ui } from '../tabla.js';
+import { barras, series } from '../graficos.js';
+import { cifra, tarjeta, nada, pestanas, columnasPar, selector, datos, ficha as ventana, descargarCSV, fechaCorta, plural, pon, alterna, abre, boton } from '../comun.js';
 import { CODES, GROUPS, ESTADOS, GNAME, VAC, CAP, VHOJAS, VAREAS, MES, DIA, fmt, norm, addDays, parseIso, hoyIso, grp, kL, normHab, ccMatch, vHoja, vDir, vTierra, vId, vRt, crearModelo } from './schedule_modelo.js';
 import { R, lee, pone, quita, leeJ, sesion, editor, esAdmin, puedeEditar, sinPermiso, logout, login, enviar, borrarMovimientos, cargarCC, VS, vSave, vDoc, vMail, AV, times, soundOn, proximoAviso, chime, fire, avisosHoy, arrancar, repintar } from './schedule_base.js';
 import { exportXlsx, vExport, leerSolicitud, habActual } from './schedule_excel.js';
@@ -37,6 +38,9 @@ const nombreP = s => String(s || '').toLowerCase().split(' ').map((w, i) => i &&
 const tit = s => String(s || '').split(' ').map(w => w.length <= 3 || /[\d&/]/.test(w) ? w : w[0] + w.slice(1).toLowerCase()).join(' ');   // «EXTERIORES» → «Exteriores»; las siglas quedan
 const fdia = f => `${DIA[parseIso(f).getDay()]} ${+f.slice(8, 10)} ${MES[+f.slice(5, 7) - 1]}`;      // sáb 26 dic
 const fdiaL = f => `${DIA[parseIso(f).getDay()]} ${fechaCorta(f)}`;                                    // sáb 26 dic 2026
+// Las especialidades vienen en sigla: se muestran con su nombre; las que no tienen uno conocido quedan como están.
+const ESPN = { ELE: 'Eléctrico', 'I&C': 'Instrumentación y control', CTRL: 'Control', MEE: 'Mecánica estática', MER: 'Mecánica rotativa', MAT: 'Materiales', CRT: 'Certificación', PLN: 'Planeación', CIV: 'Civil', LOG: 'Logística', PERFO: 'Perforación', TRAC: 'Tracking', COOR: 'Coordinación', 'CIV/COOR': 'Civil y coordinación' };
+const espN = v => { const [a, b] = String(v || '').split(/\s+-\s+/); return `${ESPN[a] || a}${b ? ` ${b}` : ''}`; };
 const hora = ts => { const d = new Date(ts); return isNaN(d) ? String(ts || '') : `${d.getDate()} ${MES[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const habTxt = k => k ? nombreP(String(k).replace('|', ' · ')) : 'Sin hotel';
 const kk = c => c ? `<b class="k ${GK[grp(c)]}" data-tip="${h(CODES[c] ? CODES[c].l : 'Código que no está en la lista')}">${h(c)}</b>` : '';
@@ -56,8 +60,8 @@ const ok = (c, titulo, txt) => { if (!R.sim) c.aviso(`${titulo} · ${String(txt)
 const err = (form, msg) => { const p = form.querySelector('.err'); if (p) p.textContent = msg; };
 
 // --- Filtros de la barra común (510-516) ------------------------------------------------
-const MF = [['area', 'Área', (m, p) => p.area || VAC, tit], ['esp', 'Especialidad', (m, p) => p.esp || VAC], ['cargo', 'Cargo', (m, p) => p.cargo || VAC, tit], ['turno', 'Turno', (m, p) => p.turno || VAC],
-  ['hotel', 'Hotel', (m, p, sel) => m.hotelOf(p, sel), nombreP], ['estado', 'Estado del día', (m, p, sel) => ESTADOS[grp(m.code(p, sel))] || 'Novedad']];
+const MF = [['area', 'Área', (m, p) => p.area || VAC, tit], ['esp', 'Especialidad', (m, p) => p.esp || VAC, espN], ['cargo', 'Cargo', (m, p) => p.cargo || VAC, tit], ['turno', 'Turno', (m, p) => p.turno || VAC],
+  ['hotel', 'Hotel', (m, p, sel) => m.hotelOf(p, sel), nombreP], ['estado', 'Estado', (m, p, sel) => ESTADOS[grp(m.code(p, sel))] || 'Novedad']];
 function passes(c, p, skip) {
   const m = M(c), e = c.e;
   if (skip !== 'txt') { const t = norm(e.q); if (t && !norm(p.nombre).includes(t) && !ccMatch(p, t)) return false; }
@@ -78,18 +82,28 @@ function navFecha(c) {
   return `<span class="sch-nav"><button class="icb mini" data-a="fdia" data-n="-1" aria-label="Día anterior" data-tip="Día anterior">${ico('atras')}</button>
     <input type="date" class="loc" data-k="fecha" id="sch-fecha" value="${sel}" aria-label="Fecha seleccionada">
     <button class="icb mini" data-a="fdia" data-n="1" aria-label="Día siguiente" data-tip="Día siguiente">${ico('flecha')}</button>
-    <button class="chip" data-a="fhoy" aria-pressed="${sel === hoyIso()}">Hoy</button><b class="sch-dia">${h(fdiaL(sel))}</b></span>`;
+    <button class="chip" data-a="fhoy" aria-pressed="${sel === hoyIso()}">Hoy</button></span>`;
 }
+// La fecha y los filtros van en una sola línea; los que se usan menos salen con «Más». Plegada, quedan la fecha y los filtros puestos.
+const barraLoc = (c, id, antes, campos, puestos, act, quita, n = '', extra = '') => {
+  const chips = puestos.map(([a, t]) => `<button class="chip puesto" ${a} aria-label="Quitar ${h(t)}">${h(t)}${ico('x')}</button>`).join(''), q = act ? `<button class="chip quitar" ${quita}>${ico('x')}Quitar filtros</button>` : '', nn = n ? `<span class="cuenta-t">${n}</span>` : '';
+  return `<section class="card barra-f sch-bar${ui.plegada ? ' plegada' : ''}" id="${id}" aria-label="Filtros"><div class="filtros">${antes}
+    ${ui.plegada ? `<button class="chip plegar" data-a="plegar" aria-expanded="false">${ico('filtro')}Filtros${puestos.length ? ` · ${puestos.length}` : ''}${ico('abajo')}</button>${chips}${q}${nn}`
+    : `${campos}${q}${nn}<button class="icb mini plegar" data-a="plegar" aria-expanded="true" aria-label="Plegar los filtros" data-tip="Plegar los filtros">${ico('arriba')}</button>`}</div>${extra}</section>`;
+};
+const buscaLoc = (k, id, v, ph) => `<label class="buscar">${ico('buscar')}<input class="loc" data-k="${k}" id="${id}" value="${h(v || '')}" placeholder="${ph}" aria-label="${ph}" autocomplete="off" maxlength="60"></label>`;
+const listaLoc = (k, id, t, v, ops) => `<select class="loc${v ? ' on' : ''}" data-k="${k}" id="${id}" aria-label="${t}"><option value="">${t}</option>${ops.map(([x, r]) => `<option value="${h(x)}"${x === v ? ' selected' : ''}>${h(r)}</option>`).join('')}</select>`;
+// Clic en una barra o en una cifra: pone el mismo filtro de la lista; otro clic lo quita.
+const elige = (c, k, v) => { const sel = String(c.e[k] || '') === v; return { sel, attr: pon(k, sel ? '' : v) }; };
 function barra(c) {
-  const m = M(c), ps = pers(c), act = MF.some(([k]) => c.e['f_' + k]) || ps.length || String(c.e.q || '').trim(), n = filt(c).length;
-  const otros = m.DATA.personas.filter(p => passes(c, p, 'per') && !ps.includes(p.nombre)).sort((a, b) => a.nombre.localeCompare(b.nombre));
-  return `<section class="card barra-f sch-bar" aria-label="Filtros"><div class="filtros">${navFecha(c)}
-    <label class="buscar">${ico('buscar')}<input class="loc" data-k="q" id="sch-q" value="${h(c.e.q || '')}" placeholder="Persona o cédula" aria-label="Buscar persona o cédula" autocomplete="off" maxlength="60"></label>
-    <select data-sch="per" id="sch-f-per" class="${ps.length ? 'on' : ''}" aria-label="Personas" data-tip="Fija una o varias personas"><option value="">Personas${ps.length ? ` · ${ps.length}` : ''}</option>${otros.map(p => `<option value="${h(p.nombre)}">${h(nombreP(p.nombre))}</option>`).join('')}</select>
-    ${MF.map(f => selFiltro(c, f)).join('')}
-    ${act ? `<button class="chip quitar" data-a="limpia">${ico('x')}Quitar filtros</button>` : ''}
-    <span class="cuenta-t">${act ? `${num(n)} de ${cuenta(m.DATA.personas.length, 'persona', 'personas')}` : cuenta(n, 'persona', 'personas')}</span></div>
-    ${ps.length ? `<div class="fichas sch-pers">${ps.map(x => `<button class="chip puesto" data-a="quitaPer" data-n="${h(x)}" aria-label="Quitar ${h(nombreP(x))}">${h(nombreP(x))}${ico('x')}</button>`).join('')}</div>` : ''}</section>`;
+  const m = M(c), ps = pers(c), act = MF.some(([k]) => c.e['f_' + k]) || ps.length || String(c.e.q || '').trim(), n = filt(c).length, raros = ['cargo', 'hotel'];
+  const otros = m.DATA.personas.filter(p => passes(c, p, 'per') && !ps.includes(p.nombre)).sort((a, b) => a.nombre.localeCompare(b.nombre)), mas = !!c.e.mas;
+  const puestos = [...(String(c.e.q || '').trim() ? [[pon('q', ''), `«${c.e.q}»`]] : []), ...MF.filter(([k]) => c.e['f_' + k]).map(([k, , , rot]) => [pon('f_' + k, ''), rot && c.e['f_' + k] !== VAC ? rot(c.e['f_' + k]) : c.e['f_' + k]])];
+  return barraLoc(c, 'sch-b', navFecha(c), `${buscaLoc('q', 'sch-q', c.e.q, 'Persona o cédula')}
+    ${MF.filter(([k]) => !raros.includes(k) || mas || c.e['f_' + k]).map(f => selFiltro(c, f)).join('')}
+    ${mas || ps.length ? `<select data-sch="per" id="sch-f-per" class="${ps.length ? 'on' : ''}" aria-label="Personas" data-tip="Fija una o varias personas"><option value="">Personas${ps.length ? ` · ${ps.length}` : ''}</option>${otros.map(p => `<option value="${h(p.nombre)}">${h(nombreP(p.nombre))}</option>`).join('')}</select>` : ''}
+    <button class="chip" aria-pressed="${mas}" ${alterna('mas')} data-tip="Cargo, hotel y personas fijadas">Más</button>`, puestos, act, 'data-a="limpia"', act ? `${num(n)} de ${cuenta(m.DATA.personas.length, 'persona', 'personas')}` : '',
+    ps.length ? `<div class="fichas sch-pers">${ps.map(x => `<button class="chip puesto" data-a="quitaPer" data-n="${h(x)}" aria-label="Quitar ${h(nombreP(x))}">${h(nombreP(x))}${ico('x')}</button>`).join('')}</div>` : '');
 }
 
 // --- Cabecera: estado de la conexión, edición, sonido y exportaciones --------------------------
@@ -108,43 +122,79 @@ export const cabecera = c => {
 
 // --- Cifras de arriba (555-560) -----------------------------------------------------------
 function cifras(c, ps) {
-  const m = M(c), sel = selDe(c), g = m.byGroup(sel, ps), man = addDays(sel, 1), gm = m.byGroup(man, ps), fuera = m.idx[sel] === undefined, nw = sinVer(m), tot = m.ED.log.length;
-  const k = (titulo, icono, n, pie, id) => cifra({ titulo, icono, valor: num(n), sufijo: n === 1 ? 'persona' : 'personas', pie: `<span>${h(pie)}</span>`, attr: abre(id, 'grupo') });
-  return `<section class="hero c4 fin" ${abre('encampo', 'grupo')} ${boton}><header><span class="hero-ic">${ico('equipo')}</span><div><span class="eti">En campo</span><b>${h(fdiaL(sel))}</b></div></header>
-      <p class="xl">${fuera ? '—' : num(g.campo.length + g.ingresa.length)}<small class="suf">de ${cuenta(ps.length, 'persona', 'personas')}</small></p>
-      <div class="trio"><div><span class="eti">Ya en turno</span><b class="dato">${num(g.campo.length)}</b></div><div><span class="eti">Ingresan</span><b class="dato">${num(g.ingresa.length)}</b></div><div><span class="eti">Salen</span><b class="dato">${num(g.sale.length)}</b></div></div></section>
-    <div class="c8 mosaico cuatro sch-kp">
-      ${k('Ingresan', 'flecha', g.ingresa.length, 'Entrada a turno', 'ingresa')}${k('Salen', 'atras', g.sale.length, 'DS · RS · cambio', 'sale')}
-      ${k('Ingresan mañana', 'flecha', gm.ingresa.length, fdia(man), 'ingresa:1')}${k('Salen mañana', 'atras', gm.sale.length, fdia(man), 'sale:1')}
-      ${k('Remoto', 'usuario', g.remoto.length, 'Trabajo en casa', 'remoto')}${k('Descanso', 'luna', g.descanso.length, 'Fuera de turno', 'descanso')}
-      ${k('Novedades', 'alerta', g.novedad.length, 'Vacaciones, licencias…', 'novedad')}
-      ${cifra({ titulo: 'Próximo aviso', icono: 'reloj', valor: h({ apagado: 'Apagado', 'mañana': 'Mañana' }[proximoAviso()] || proximoAviso()), attr: pon('tab', 'avi'),
-        pie: `<span>${nw ? `<b>${num(nw)}</b> ${nw === 1 ? 'movimiento sin ver' : 'movimientos sin ver'}` : tot ? cuenta(tot, 'movimiento', 'movimientos') : 'Sin movimientos'}</span>` })}
+  const m = M(c), sel = selDe(c), g = m.byGroup(sel, ps), man = addDays(sel, 1), gm = m.byGroup(man, ps), fuera = m.idx[sel] === undefined, esHoy = sel === hoyIso(), M1 = esHoy ? 'mañana' : `el ${fdia(man)}`;
+  const k = (titulo, icono, valor, sufijo, pie, id) => cifra({ titulo, icono, valor, sufijo, pie: `<span>${h(pie)}</span>`, attr: abre(id, 'grupo') });
+  return `<div class="c12 mosaico cuatro">
+      ${k(`En campo ${esHoy ? 'hoy' : `el ${fdia(sel)}`}`, 'equipo', fuera ? '—' : num(g.campo.length + g.ingresa.length), `de ${num(ps.length)}`, fuera ? 'La fecha no está en el schedule' : `${num(g.campo.length)} ya en turno, ${num(g.ingresa.length)} entrando`, 'encampo')}
+      ${k(`Ingresos ${M1}`, 'flecha', num(gm.ingresa.length), gm.ingresa.length === 1 ? 'persona' : 'personas', `${esHoy ? 'Hoy' : 'Ese día'} entran ${num(g.ingresa.length)}`, 'ingresa:1')}
+      ${k(`Salidas ${M1}`, 'atras', num(gm.sale.length), gm.sale.length === 1 ? 'persona' : 'personas', `${esHoy ? 'Hoy' : 'Ese día'} salen ${num(g.sale.length)}`, 'sale:1')}
+      ${k('Con novedad', 'alerta', num(g.novedad.length), g.novedad.length === 1 ? 'persona' : 'personas', `Otras: ${num(g.descanso.length)} en descanso, ${num(g.remoto.length)} en remoto`, 'novedad')}
     </div>`;
 }
 
-// --- Hoy: seis paneles (561-564) -------------------------------------------------------------
-const ANCHO = { ingresa: 'c4', campo: 'c8', sale: 'c4', remoto: 'c4', novedad: 'c4', descanso: 'c12' };
+// --- Hoy: quién hay, qué está sin gente y qué sigue para cada persona (561-564) ----------------------
+const MAL = n => `<b${n ? '' : ' class="mal"'}>${num(n)}</b>`;
+const enC = (m, p, f) => { const g = grp(m.code(p, f)); return g === 'campo' || g === 'ingresa'; };
+// La primera fecha, desde el día siguiente, en que alguien de la lista vuelve a estar en campo.
+const vuelve = (m, ps, sel, n = 30) => { for (let i = 1; i <= n; i++) { const f = addDays(sel, i); if (ps.some(p => enC(m, p, f))) return f; } return ''; };
+const gruposDe = (c, k) => { const m = M(c), sel = selDe(c), fn = MF.find(x => x[0] === k)[2], G = new Map(); m.DATA.personas.filter(p => passes(c, p, k)).forEach(p => { const v = fn(m, p, sel); (G.get(v) || G.set(v, []).get(v)).push(p); }); return [...G].map(([v, ps]) => ({ v, ps, n: ps.filter(p => enC(m, p, sel)).length })); };
+const LEY_CAMPO = `<span class="sch-leg">${mu('', 'En campo')}${mu('gris', 'Todas las del grupo')}</span>`;
+function barrasCampo(c, k, gs, rot) {
+  const m = M(c), sel = selDe(c), max = Math.max(1, ...gs.map(g => g.ps.length)) * 1.05;
+  return gs.length ? barras(gs.map(g => { const f = g.n ? '' : vuelve(m, g.ps, sel), t = g.v === VAC ? 'Sin dato' : rot(g.v); return { etiqueta: t, sub: g.n ? '' : f ? `hay gente el ${fdia(f)}` : 'sin ingresos en 30 días', valor: g.n, antes: g.ps.length, html: `${MAL(g.n)}<small>de ${num(g.ps.length)}</small>`, tip: `${t}: ${g.n} en campo de ${g.ps.length}`, ...elige(c, 'f_' + k, g.v) }; }), { max }) : nada('Ninguna persona con este filtro');
+}
+const ORDEN_G = ['ingresa', 'sale', 'campo', 'novedad', 'remoto', 'descanso', ''];
+function proximo(m, p, sel) {
+  const dentro = enC(m, p, sel);
+  for (let i = 1; i < 60; i++) { const f = addDays(sel, i), k = m.code(p, f); if (k && enC(m, p, f) !== dentro) return { f, t: dentro ? grp(k) === 'novedad' ? 'Novedad' : 'Sale' : 'Entra' }; }
+  return null;
+}
 function vHoy(c, ps) {
-  const m = M(c), sel = selDe(c), g = m.byGroup(sel, ps);
-  const panel = ([k, t]) => {
-    const arr = m.sortP(g[k]);
-    return `<section class="card ${ANCHO[k]}"><header class="cab-c"><h2><button class="enl-f" ${abre(k, 'grupo')}>${mu(MU[k], t)}</button></h2><span class="eti">${cuenta(arr.length, 'persona', 'personas')}</span></header>
-      ${arr.length ? `<div class="sch-lista">${arr.map(p => { const cd = m.code(p, sel); return `<div class="sch-p">${pp(p.nombre)}${k === 'novedad' || k === 'sale' ? `<small> · ${h(CODES[cd] ? CODES[cd].l : cd)}</small>` : ''}<small class="bl">${h([p.esp, tit(p.area), nombreP(m.habOf(p.nombre, sel) || p.hab)].filter(Boolean).join(' · '))}</small></div>`; }).join('')}</div>` : '<p class="nada-g corta">Nadie</p>'}</section>`;
-  };
-  return `${m.idx[sel] === undefined ? `<section class="card c12"><p class="nada-g corta">${ico('alerta')} La fecha no está en el schedule</p></section>` : ''}${['ingresa', 'campo', 'sale', 'remoto', 'novedad', 'descanso'].map(k => panel(GROUPS.find(x => x[0] === k))).join('')}`;
+  const m = M(c), sel = selDe(c), ar = gruposDe(c, 'area').sort((a, b) => b.n - a.n || b.ps.length - a.ps.length), es = gruposDe(c, 'esp').filter(g => g.v !== VAC).sort((a, b) => a.n - b.n || b.ps.length - a.ps.length);
+  const filas = m.sortP(ps).map(p => { const k = m.code(p, sel), g = grp(k); return { p, k, g, hab: nombreP(m.habOf(p.nombre, sel) || p.hab), sig: proximo(m, p, sel) }; });
+  const def = { id: 'sch-gente', cosa: 'personas', titulo: `Ubicación del personal ${sel === hoyIso() ? 'hoy' : `el ${fdia(sel)}`}`, icono: 'equipo', filas, por: 10, sinBarra: true, orden: ['est', 1], vacio: 'Ninguna persona con este filtro',
+    cols: [
+      { k: 'nom', t: 'Persona', val: r => r.p.nombre, html: r => `${pp(r.p.nombre)}<small class="bl">${h(espN(r.p.esp) || 'Sin especialidad')}</small>` },
+      { k: 'area', t: 'Área', val: r => r.p.area, html: r => `${h(tit(r.p.area) || '—')}<small class="bl">${h([tit(r.p.cargo), r.p.turno && `turno ${r.p.turno}`].filter(Boolean).join(' · '))}</small>` },
+      { k: 'est', t: 'Ese día', val: r => ORDEN_G.indexOf(r.g), html: r => r.k ? `${mu(MU[r.g], ESTADOS[r.g])}<small class="bl">${h(CODES[r.k] ? CODES[r.k].l : r.k)}</small>` : 'Sin código' },
+      { k: 'hab', t: 'Habitación', val: r => r.hab, html: r => h(r.hab) || '—' },
+      { k: 'sig', t: 'Próximo movimiento', val: r => r.sig ? r.sig.f : '', html: r => r.sig ? `${h(fdia(r.sig.f))}<small class="bl">${r.sig.t}</small>` : '—' },
+    ], fila: r => `class="clic" ${abre(r.p.nombre, 'persona')}` };
+  return `${m.idx[sel] === undefined ? `<section class="card c12"><p class="nada-g corta">${ico('alerta')} La fecha no está en el schedule</p></section>` : ''}
+    ${tarjeta({ ancho: 'c5', titulo: 'Personal en campo por área', icono: 'equipo', extra: LEY_CAMPO, cuerpo: barrasCampo(c, 'area', ar, tit) })}
+    ${tarjeta({ ancho: 'c7', titulo: 'Especialidades con menor personal en campo', icono: 'alerta', extra: LEY_CAMPO, cuerpo: barrasCampo(c, 'esp', es.slice(0, 9), espN) + (es.length > 9 ? `<p class="nota">Las otras ${num(es.length - 9)} tienen ${num(es[9].n)} o más personas en campo.</p>` : '') })}
+    ${tarjetaTabla(c.v, def)}`;
 }
 
 // --- Próximos días: 21 días desde la fecha seleccionada (566-570) ------------------------------
+const pasoDe = tope => { const p = Math.pow(10, Math.floor(Math.log10(tope || 1))); return [1, 2, 5, 10].map(k => k * p).find(v => tope / v <= 5) || 10 * p; };
+const columnas = items => { const mayor = Math.max(1, ...items.map(i => i.valor)), paso = pasoDe(mayor), tope = Math.ceil(mayor / paso) * paso; return series(items, { tope, ticks: Array.from({ length: Math.round(tope / paso) + 1 }, (_, k) => k * paso) }); };
+const rotDia = (f, i) => !i || f.slice(8) === '01' ? `${+f.slice(8)} ${MES[+f.slice(5, 7) - 1]}` : String(+f.slice(8));
 function vProx(c, ps) {
-  const m = M(c), sel = selDe(c), hoy = hoyIso(), filas = [];
-  const lista = a => a.length ? m.sortP(a).map(p => `<span class="sch-n">${pp(p.nombre)}${p.esp ? `<small> ${h(p.esp)}</small>` : ''}</span>`).join('') : '<span class="sch-0">—</span>';
-  for (let i = 0; i < 21; i++) {
-    const f = addDays(sel, i); if (m.idx[f] === undefined) continue; const x = m.byGroup(f, ps);
-    filas.push(`<tr class="${f === hoy ? 'hoy' : ''}"><th>${h(fdia(f))}${f === hoy ? ' <span class="ins">Hoy</span>' : ''}</th><td class="n"><b>${num(x.campo.length + x.ingresa.length)}</b></td><td>${lista(x.ingresa)}</td><td>${lista(x.sale)}</td><td>${lista(x.novedad)}</td></tr>`);
-  }
-  return `<section class="card c12"><header class="cab-c"><h2>${ico('calendario')}Próximos 21 días</h2><span class="eti">desde ${h(fdiaL(sel))}</span></header>
-    ${filas.length ? `<div class="rollo"><table class="tabla sch-prox"><thead><tr><th>Día</th><th class="n">En campo</th><th>Ingresan</th><th>Salen</th><th>Novedades</th></tr></thead><tbody>${filas.join('')}</tbody></table></div>` : nada('Esas fechas no están en el schedule')}</section>`;
+  const m = M(c), sel = selDe(c), F = []; for (let i = 0; i < 21; i++) { const f = addDays(sel, i); if (m.idx[f] !== undefined) F.push({ f, i, x: m.byGroup(f, ps) }); }
+  if (!F.length) return `<section class="card c12">${nada('Esas fechas no están en el schedule')}</section>`;
+  const total = d => d.x.campo.length + d.x.ingresa.length, nomA = v => v === VAC ? 'Sin área' : tit(v), cada = gruposDe(c, 'area').map(g => ({ ...g, ds: F.map(d => g.ps.filter(p => enC(m, p, d.f))) })), con = cada.filter(g => g.ds.some(a => a.length)).sort((a, b) => b.ps.length - a.ps.length), sin = cada.filter(g => !g.ds.some(a => a.length));
+  const filas = [], cod = (p, i) => F[i] && grp(m.code(p, F[i].f)) === 'novedad' ? m.code(p, F[i].f) : '';
+  F.forEach((d, i) => {
+    d.x.ingresa.forEach(p => filas.push({ p, f: d.f, t: 'in', g: 'ingresa' })); d.x.sale.forEach(p => filas.push({ p, f: d.f, t: 'out', g: 'sale' }));
+    // Una novedad de varios días seguidos es un solo renglón, con su último día.
+    d.x.novedad.forEach(p => { const k = cod(p, i); if (cod(p, i - 1) === k) return; let j = i; while (cod(p, j + 1) === k) j++; filas.push({ p, f: d.f, t: 'nov', g: 'novedad', n: j - i + 1, hasta: F[j].f }); });
+  });
+  const pm = ['in', 'out', 'nov'].includes(c.e.pm) ? c.e.pm : '', def = { id: 'sch-mov', cosa: 'movimientos', titulo: 'Movimientos programados', icono: 'lista', filas: filas.filter(r => !pm || r.t === pm), por: 10, sinBarra: true, orden: ['f', 1], vacio: 'Sin movimientos con este filtro',
+    cabecera: selector('pm', pm, [['', 'Todo'], ['in', 'Entran'], ['out', 'Salen'], ['nov', 'Novedades']]),
+    cols: [
+      { k: 'f', t: 'Día', val: r => r.f, html: r => `${h(fdia(r.f))}${r.f === hoyIso() ? '<small class="bl">hoy</small>' : ''}` },
+      { k: 'nom', t: 'Persona', val: r => r.p.nombre, html: r => `${pp(r.p.nombre)}<small class="bl">${h(espN(r.p.esp) || 'Sin especialidad')}</small>` },
+      { k: 't', t: 'Movimiento', val: r => ORDEN_G.indexOf(r.g), html: r => { const k = m.code(r.p, r.f); return `${mu(MU[r.g], { in: 'Entra', out: 'Sale', nov: 'Novedad' }[r.t])}<small class="bl">${h(CODES[k] ? CODES[k].l : k)}${r.n > 1 ? h(`, hasta el ${fdia(r.hasta)}`) : ''}</small>`; } },
+      { k: 'area', t: 'Área', val: r => r.p.area, html: r => `${h(tit(r.p.area) || '—')}${r.p.turno ? `<small class="bl">turno ${h(r.p.turno)}</small>` : ''}` },
+      { k: 'hab', t: 'Habitación', val: r => m.habOf(r.p.nombre, r.f) || r.p.hab, html: r => h(nombreP(m.habOf(r.p.nombre, r.f) || r.p.hab)) || '—' },
+    ], fila: r => `class="clic" ${abre(r.p.nombre, 'persona')}` };
+  return `
+    ${tarjeta({ ancho: 'c6', titulo: 'Personal proyectado en campo', icono: 'equipo', cuerpo: columnas(F.map((d, i) => ({ etiqueta: rotDia(d.f, i), valor: total(d), tip: `${fdiaL(d.f)}: ${plural(total(d), 'persona', 'personas')} en campo`, attr: abre(`encampo:${d.i}`, 'grupo') }))) })}
+    ${tarjeta({ ancho: 'c6', titulo: 'Ingresos y salidas por día', icono: 'ruta', extra: `<span class="sch-leg">${mu('', 'Entran')}${mu('gris', 'Salen')}</span>`, cuerpo: columnasPar(F.map((d, i) => ({ etiqueta: rotDia(d.f, i), a: d.x.ingresa.length, b: d.x.sale.length, tip: `${fdiaL(d.f)}: entran ${d.x.ingresa.length}, salen ${d.x.sale.length}`, attr: abre(`${d.x.ingresa.length ? 'ingresa' : 'sale'}:${d.i}`, 'grupo') }))) })}
+    ${tarjeta({ ancho: 'c12', titulo: 'Cobertura diaria por área', icono: 'alerta', extra: `<span class="sch-leg">${mu('acento', 'Nadie en campo')}</span>`, cuerpo: `${con.length ? `<div class="rollo"><table class="gmx sch-ad"><thead><tr><th>Área</th>${F.map((d, i) => `<th class="${d.f === hoyIso() ? 'hoy' : ''}">${h(rotDia(d.f, i))}</th>`).join('')}</tr></thead><tbody>${con.map(g => `<tr class="${c.e.f_area === g.v ? 'sel' : ''}"><th ${elige(c, 'f_area', g.v).attr} ${boton}>${h(nomA(g.v))}</th>${g.ds.map((a, i) => `<td class="${a.length ? '' : 'nadie'}" data-tip="${h(`${nomA(g.v)} · ${fdia(F[i].f)}: ${a.length ? plural(a.length, 'persona', 'personas') : 'nadie en campo'}`)}">${a.length}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : nada('Nadie va a campo en estos días')}
+      ${con.length && sin.length ? `<p class="nota">Sin ingresos a campo en estos días: ${h(sin.map(g => nomA(g.v)).join(', '))}.</p>` : ''}` })}
+    ${tarjetaTabla(c.v, def)}`;
 }
 
 // --- Rejilla persona × día (573-585) -----------------------------------------------------------
@@ -202,7 +252,7 @@ function vCal(c) {
       ${ed ? `<button class="btn mini" data-a="pnueva">${ico('mas')}Agregar persona</button>` : ''}</header>
     ${spec.filas.length ? rejilla(spec) : nada('Ninguna persona con este filtro')}
     <div class="sch-ley"><p class="fichas">${leyenda}<span class="mu"><i class="ovm"></i>Cambiado en la plataforma</span></p>
-      <p class="fichas">${Object.entries(CODES).map(([k, o]) => `<span class="sch-c">${kk(k)}${h(o.l)}</span>`).join('')}</p></div></section>`;
+      <details><summary>Códigos del calendario</summary><p class="fichas">${Object.entries(CODES).map(([k, o]) => `<span class="sch-c">${kk(k)}${h(o.l)}</span>`).join('')}</p></details></div></section>`;
 }
 
 // Barra de selección del calendario (947-959): sumas de las casillas elegidas y, en edición, el cambio masivo.
@@ -225,10 +275,16 @@ function selHtml(c) {
 
 // --- Habitaciones (625-651) ---------------------------------------------------------------------
 const hotelDe = c => { const hs = M(c).hotelesAll(); return hs.includes(c.e.hotel) ? c.e.hotel : ''; };
+// Filtros de Habitaciones: hotel, ocupación de esa noche y texto (habitación o persona). Rigen las cifras, la tabla y el calendario.
+const HEST = [['cruce', 'Con cruce'], ['ocup', 'Ocupadas'], ['cama', 'Con cama libre'], ['libre', 'Libres']];
+function habPasa(c, x, salvo) {
+  const cur = hotelDe(c), q = norm(c.e.hq), e = c.e.hs;
+  return (salvo === 'hotel' || !cur || x.r.hotel === cur) && (e === 'cruce' ? x.cruce : e === 'ocup' ? !x.libre : e === 'cama' ? x.ins.length < CAP : e === 'libre' ? x.libre : true) && (!q || norm(`${x.r.hotel} ${x.r.hab} ${x.r.occ.map(o => o.nombre).join(' ')}`).includes(q));
+}
 function especHab(c) {
-  const m = M(c), sel = selDe(c), modo = modoDe(c, 'hrango'), { dias, a, b } = ventanaDias(c, m.DATA.hab.fechas, sel, modo, 'hab'), cur = hotelDe(c);
+  const m = M(c), sel = selDe(c), modo = modoDe(c, 'hrango'), { dias, a, b } = ventanaDias(c, m.DATA.hab.fechas, sel, modo, 'hab');
   const RA = new Map(), en = f => RA.get(f) || RA.set(f, new Map(m.roomsAt(f).map(r => [r.key, r]))).get(f), filas = [];
-  m.roomsAt(sel).filter(r => !cur || r.hotel === cur).forEach(r => {
+  m.roomsAt(sel).filter(r => habPasa(c, { r, ...m.roomState(r, sel) })).forEach(r => {
     const est = i => m.roomState(en(dias[i]).get(r.key), dias[i]);
     filas.push({ cls: 'hr', izq: `<td class="fi nm" style="left:0"><span class="nmw"><button class="enl-f" ${abre(r.key, 'hab')}>${h(nombreP(r.hotel))} · ${h(nombreP(r.hab))}</button></span></td>`,
       celda: i => { const s = est(i); return s.cruce ? ['sg-i', '!'] : s.libre ? ['', ''] : ['oc', s.ins.length]; },
@@ -243,40 +299,49 @@ function especHab(c) {
   });
   return { id: 'hab', dias, a, b, sel, selIdx: dias.indexOf(sel), modo, virtual: modo === 'todo', fijas: [{ t: 'Hotel · habitación · persona', w: 260 }], fijo: 260, filas };
 }
+function barraHab(c, hs, ed) {
+  const cur = hotelDe(c), est = HEST.some(x => x[0] === c.e.hs) ? c.e.hs : '', q = String(c.e.hq || '').trim();
+  return barraLoc(c, 'sch-bh', navFecha(c), `${buscaLoc('hq', 'sch-hq', c.e.hq, 'Habitación o persona')}${listaLoc('hotel', 'sch-hotel', 'Hotel', cur, hs.map(x => [x, nombreP(x)]))}${listaLoc('hs', 'sch-hs', 'Ocupación', est, HEST)}
+    <button class="chip" aria-pressed="${!!c.e.hcal}" ${alterna('hcal')}>${ico('calendario')}Ver como calendario</button>`,
+    [...(q ? [[pon('hq', ''), `«${q}»`]] : []), ...(cur ? [[pon('hotel', ''), nombreP(cur)]] : []), ...(est ? [[pon('hs', ''), HEST.find(x => x[0] === est)[1]]] : [])], q || cur || est, 'data-a="hlimpia"', '',
+    ed ? `<div class="filtros sch-f2"><span class="der"><button class="btn" data-a="hnueva">${ico('mas')}Nueva habitación u hotel</button><button class="btn" data-a="hren">${ico('llave')}Renombrar hotel</button></span></div>` : '');
+}
 function vHab(c) {
   const m = M(c), H = m.DATA.hab, sel = selDe(c), ed = editando(c);
   if (!H) return `<section class="card barra-f sch-bar"><div class="filtros">${navFecha(c)}</div></section><div class="bento"><section class="card c12">${nada('El archivo no trae la hoja de habitaciones')}</section></div>`;
-  const hs = m.hotelesAll(), cur = hotelDe(c), Rm = m.roomsAt(sel).filter(r => !cur || r.hotel === cur), st = Rm.map(r => ({ r, ...m.roomState(r, sel) }));
-  const occ = st.filter(x => !x.libre).length, cr = st.filter(x => x.cruce).length, alo = st.reduce((t, x) => t + x.ins.length, 0), asig = Rm.reduce((t, r) => t + r.occ.filter(o => o.nombre).length, 0), movs = m.ED.mv.length;
-  const k = (titulo, icono, valor, sufijo, pie, id, clase) => cifra({ titulo, icono, valor, sufijo, pie: `<span>${h(pie)}</span>`, attr: abre(id, 'hl'), clase });
-  const bar = `<section class="card barra-f sch-bar" aria-label="Filtros"><div class="filtros">${navFecha(c)}
-    <select class="loc${cur ? ' on' : ''}" data-k="hotel" id="sch-hotel" aria-label="Hotel"><option value="">Todos los hoteles</option>${hs.map(x => `<option value="${h(x)}"${x === cur ? ' selected' : ''}>${h(nombreP(x))}</option>`).join('')}</select>
-    <button class="chip" aria-pressed="${!!c.e.hcal}" ${alterna('hcal')}>${ico('calendario')}Ver como calendario</button>
-    ${ed ? `<span class="der"><button class="btn" data-a="hnueva">${ico('mas')}Nueva habitación u hotel</button><button class="btn" data-a="hren">${ico('llave')}Renombrar hotel</button></span>` : ''}</div></section>`;
-  const cifrasH = `<div class="c12 mosaico sch-seis sch-kp">
-    ${m.hIdx[sel] === undefined ? cifra({ titulo: 'Fuera de rango', icono: 'alerta', valor: '—', pie: `<span>La hoja va de ${h(fdia(H.fechas[0]))} a ${h(fdiaL(H.fechas[H.fechas.length - 1]))}</span>` }) : ''}
-    ${k('Ocupadas', 'caja', num(occ), `de ${num(Rm.length)}`, 'Con alguien en campo', 'hocc')}
-    ${k('Libres', 'visto', num(Rm.length - occ), Rm.length - occ === 1 ? 'habitación' : 'habitaciones', 'Nadie en campo', 'hlib')}
-    ${k('Personas alojadas', 'equipo', num(alo), alo === 1 ? 'persona' : 'personas', 'En campo esa noche', 'hpers')}
-    ${k('Cruces', 'alerta', num(cr), cr === 1 ? 'habitación' : 'habitaciones', `Más de ${CAP} en campo`, 'hcru', cr ? 'sel' : '')}
-    ${k('Asignadas', 'usuario', num(asig), asig === 1 ? 'persona' : 'personas', 'Total en ternas', 'hall')}
-    ${k('Traslados', 'ruta', num(movs), movs === 1 ? 'traslado' : 'traslados', 'En la plataforma', 'hmov')}</div>`;
+  const hs = m.hotelesAll(), cur = hotelDe(c), todas = m.roomsAt(sel).map(r => ({ r, ...m.roomState(r, sel) })), st = todas.filter(x => habPasa(c, x)), fuera = m.hIdx[sel] === undefined;
+  const occ = st.filter(x => !x.libre).length, cr = st.filter(x => x.cruce).length, alo = st.reduce((t, x) => t + x.ins.length, 0), asig = st.reduce((t, x) => t + x.r.occ.filter(o => o.nombre).length, 0), movs = m.ED.mv.length;
+  const sinH = m.DATA.personas.filter(p => enC(m, p, sel) && m.hotelOf(p, sel) === VAC);
+  const k = (titulo, icono, valor, sufijo, pie, id) => cifra({ titulo, icono, valor, sufijo, pie: `<span>${h(pie)}</span>`, attr: abre(id, 'hl') });
+  const cifrasH = `<div class="c12 mosaico cuatro">
+    ${k('Habitaciones con cruce', 'alerta', num(cr), `de ${num(st.length)}`, `Más de ${CAP} personas en campo`, 'hcru')}
+    ${k('Personas alojadas', 'equipo', num(alo), alo === 1 ? 'persona' : 'personas', `${num(asig)} tienen cama asignada`, 'hpers')}
+    ${k('Habitaciones ocupadas', 'caja', num(occ), `de ${num(st.length)}`, `${cuenta(st.length - occ, 'libre', 'libres')} esa noche`, 'hocc')}
+    ${cifra({ titulo: 'En campo sin habitación', icono: 'usuario', valor: num(sinH.length), sufijo: sinH.length === 1 ? 'persona' : 'personas', attr: 'data-a="sinhab"', tip: 'Están en campo ese día y no tienen hotel asignado. No depende de los filtros de esta pestaña.', pie: `<span>${sinH.length ? h([...new Set(sinH.map(p => tit(p.area) || 'Sin área'))].join(', ')) : 'Todas tienen'}</span>` })}</div>`;
+  const porHotel = hs.map(x => ({ x, rs: todas.filter(y => y.r.hotel === x && habPasa(c, y, 'hotel')) })).filter(o => o.rs.length).map(o => ({ ...o, n: o.rs.reduce((t, y) => t + y.ins.length, 0), camas: o.rs.length * CAP, cr: o.rs.filter(y => y.cruce).length })).sort((a, b) => b.camas - a.camas || b.n - a.n);
+  const noches = []; for (let i = 0; i < 14; i++) { const f = addDays(sel, i); if (m.hIdx[f] !== undefined) noches.push({ f, rs: m.roomsAt(f).filter(r => !cur || r.hotel === cur).filter(r => m.roomState(r, f).cruce) }); }
   let cuerpo;
   if (c.e.hcal) {
     const spec = especHab(c);
     cuerpo = `<section class="card c12 sch-cal"><header class="cab-c"><h2>${ico('calendario')}Ocupación por día</h2>${controles(c, 'hrango', 'hab', spec)}</header>${rejilla(spec)}
       <div class="sch-ley"><p class="fichas"><span class="mu"><i class="resto"></i>Personas en campo esa noche</span>${mu('acento', `Cruce: más de ${CAP}`)}${leyenda}</p></div></section>`;
   } else {
-    cuerpo = hs.filter(x => !cur || x === cur).map(hot => {
-      const rs = st.filter(x => x.r.hotel === hot);
-      return `<section class="card ${rs.length > 3 && !cur ? 'c12' : cur ? 'c12' : 'c6'} sch-hotel"><header class="cab-c"><h2>${ico('caja')}${h(nombreP(hot))}</h2><span class="eti">${num(rs.filter(x => !x.libre).length)} de ${cuenta(rs.length, 'habitación ocupada', 'habitaciones ocupadas')}</span></header>
-        <div class="sch-rooms">${rs.map(x => `<div class="sch-room${x.cruce ? ' cruce' : x.libre ? ' libre' : ''}"><header><button class="enl-f" ${abre(x.r.key, 'hab')}>${h(nombreP(x.r.hab) || 'Sin número')}</button>
-            ${x.cruce ? `<span class="ins e-INDETERMINADA">${ico('alerta')}Cruce · ${x.ins.length} de ${CAP}</span>` : x.libre ? '<span class="ins e-DUPLICADA">Libre</span>' : `<span class="ins">${x.ins.length} de ${CAP} camas</span>`}
-            ${ed ? `<span class="sch-rb"><button class="icb mini" data-a="hasg" data-k="${h(x.r.key)}" aria-label="Asignar una persona" data-tip="Asignar una persona">${ico('mas')}</button><button class="icb mini" data-a="hedita" data-k="${h(x.r.key)}" aria-label="Cambiar número u hotel" data-tip="Cambiar número u hotel">${ico('llave')}</button><button class="icb mini" data-a="hquita" data-k="${h(x.r.key)}" aria-label="Quitar habitación" data-tip="Quitar habitación (debe estar vacía)">${ico('x')}</button></span>` : ''}</header>
-          <ul>${x.r.occ.map(o => { const cd = m.hcode(o, sel) || ''; return `<li class="${o.nombre && m.enCama(o, sel) ? 'in' : ''}"><span>${o.terna ? `<small>T${h(o.terna)}</small>` : ''}${o.nombre ? pp(o.nombre) : '<em>Cupo disponible</em>'}${o.moved ? `<i class="mv" data-tip="Trasladado en la plataforma">${ico('ruta')}</i>` : ''}</span><span>${kk(cd)}${o.nombre && ed ? `<button class="icb mini" data-a="mover" data-n="${h(norm(o.nombre))}" aria-label="Trasladar" data-tip="Trasladar a otra habitación">${ico('flecha')}</button>` : ''}</span></li>`; }).join('')}</ul></div>`).join('')}</div></section>`;
-    }).join('') + `<p class="c12 fichas sch-ley"><span class="mu"><b>Negrita</b>&nbsp;en campo esa noche</span>${mu('acento', `Cruce: más de ${CAP} en campo`)}<span class="mu">${ico('ruta')}Trasladado en la plataforma</span></p>`;
+    const quien = o => `<span class="sch-oc">${o.terna ? `<small data-tip="Terna ${h(o.terna)}">T${h(o.terna)}</small>` : ''}${o.nombre ? pp(o.nombre) : '<em>Cupo disponible</em>'}${kk(m.hcode(o, sel) || '')}${o.moved ? `<i class="mv" data-tip="Trasladado en la plataforma">${ico('ruta')}</i>` : ''}${o.nombre && ed ? `<button class="icb mini" data-a="mover" data-n="${h(norm(o.nombre))}" aria-label="Trasladar" data-tip="Trasladar a otra habitación">${ico('flecha')}</button>` : ''}</span>`;
+    const dentro = o => o.nombre && m.enCama(o, sel);
+    cuerpo = tarjetaTabla(c.v, { id: 'sch-cuartos', cosa: 'habitaciones', titulo: `Asignación de habitaciones ${sel === hoyIso() ? 'hoy' : `el ${fdia(sel)}`}`, icono: 'caja', filas: st, por: 10, sinBarra: true, orden: ['est', 1], vacio: 'Ninguna habitación con este filtro',
+      cabecera: `<button class="btn mini" ${abre('hmov', 'hl')}>${ico('ruta')}Traslados · ${num(movs)}</button>`,
+      cols: [
+        { k: 'hab', t: 'Habitación', val: x => `${x.r.hotel} ${x.r.hab}`, html: x => `<button class="enl-f" ${abre(x.r.key, 'hab')}>${h(nombreP(x.r.hab) || 'Sin número')}</button><small class="bl">${h(nombreP(x.r.hotel))}</small>` },
+        { k: 'est', t: 'Ocupación', val: x => x.cruce ? 0 : x.libre ? 9 : 3 - x.ins.length, html: x => x.cruce ? `${mu('acento', 'Cruce')}<small class="bl">${num(x.ins.length)} para ${CAP} camas</small>` : x.libre ? mu('resto', 'Libre') : `${mu('on', x.ins.length >= CAP ? 'Llena' : 'Queda cama')}<small class="bl">${num(x.ins.length)} de ${CAP} camas</small>` },
+        { k: 'in', t: 'Ocupantes', clase: 'sch-qn', val: x => x.ins.length, html: x => x.r.occ.filter(dentro).map(quien).join('') || '<span class="sch-0">Nadie</span>' },
+        { k: 'out', t: 'También asignada a', clase: 'sch-qn', html: x => x.r.occ.filter(o => !dentro(o)).map(quien).join('') || '<span class="sch-0">—</span>' },
+        ...(ed ? [{ k: 'acc', t: 'Cambiar', html: x => `<span class="sch-rb"><button class="icb mini" data-a="hasg" data-k="${h(x.r.key)}" aria-label="Asignar una persona" data-tip="Asignar una persona">${ico('mas')}</button><button class="icb mini" data-a="hedita" data-k="${h(x.r.key)}" aria-label="Cambiar número u hotel" data-tip="Cambiar número u hotel">${ico('llave')}</button><button class="icb mini" data-a="hquita" data-k="${h(x.r.key)}" aria-label="Quitar habitación" data-tip="Quitar habitación (debe estar vacía)">${ico('x')}</button></span>` }] : []),
+      ] });
   }
-  return `${bar}<div class="bento">${cifrasH}${cuerpo}</div>`;
+  return `${barraHab(c, hs, ed)}<div class="bento">${fuera ? `<section class="card c12"><p class="nada-g corta">${ico('alerta')} La hoja de habitaciones va del ${h(fdia(H.fechas[0]))} al ${h(fdiaL(H.fechas[H.fechas.length - 1]))}</p></section>` : ''}${cifrasH}
+    ${tarjeta({ ancho: 'c6', titulo: 'Ocupación por hotel', icono: 'caja', extra: `<span class="sch-leg">${mu('', 'Personas')}${mu('gris', 'Camas')}</span>`, cuerpo: porHotel.length ? barras(porHotel.map(o => ({ etiqueta: nombreP(o.x), sub: o.cr ? cuenta(o.cr, 'cruce', 'cruces') : '', valor: o.n, antes: o.camas, html: `<b>${num(o.n)}</b><small>de ${num(o.camas)}</small>`, tip: `${nombreP(o.x)}: ${plural(o.n, 'persona', 'personas')} para ${plural(o.camas, 'cama', 'camas')} en ${plural(o.rs.length, 'habitación', 'habitaciones')}`, ...elige(c, 'hotel', o.x) })), { max: Math.max(1, ...porHotel.map(o => Math.max(o.n, o.camas))) * 1.05 }) : nada('Ninguna habitación con este filtro') })}
+    ${tarjeta({ ancho: 'c6', titulo: 'Habitaciones con cruce por noche', icono: 'alerta', extra: `<span class="sch-leg">${mu('acento', `Más de ${CAP} personas`)}</span>`, cuerpo: noches.some(x => x.rs.length) ? columnas(noches.map((x, i) => ({ etiqueta: rotDia(x.f, i), valor: x.rs.length, tipo: 'acento', sel: x.f === sel, attr: pon('fecha', x.f), tip: `${fdiaL(x.f)}: ${x.rs.length ? x.rs.map(r => nombreP(r.key.replace('|', ' '))).join(', ') : 'sin cruces'}` }))) : nada('Sin cruces en los próximos 14 días') })}
+    ${cuerpo}</div>`;
 }
 
 // --- Vuelos (1063-1106) -------------------------------------------------------------------------
@@ -305,64 +370,77 @@ function vCalc(c) {
 }
 const rutaTxt = hj => { const [a, b] = String(hj).split('-'); return `${a} → ${b || ''}`; };
 function vVue(c) {
-  const m = M(c), vs = VS(), { out, sin, d1, d2 } = vCalc(c), on = out.filter(x => !vs.off[x.key]), pax = new Set(on.map(x => x.p.nombre)), nIn = on.filter(x => x.t === 'in').length, VF = c.e.vf === 'in' || c.e.vf === 'out' ? c.e.vf : '';
-  const nCC = m.DATA.personas.filter(p => vDoc(p)).length, nM = m.DATA.personas.filter(p => vMail(p)).length, dias = Math.round((parseIso(d2) - parseIso(d1)) / 864e5) + 1;
-  const k = (titulo, icono, n, uno, varios, pie, f) => cifra({ titulo, icono, valor: num(n), sufijo: n === 1 ? uno : varios, pie: `<span>${pie}</span>`, attr: `data-a="vdir" data-v="${f}"`, sel: !!f && VF === f });
-  const no = sinPermiso(), clave = no ? '' : `<button class="btn mini" data-a="vclave">${ico('llave')}Ver con mi clave</button>`;
-  const bar = `<section class="card barra-f sch-bar" aria-label="Filtros"><div class="filtros">
-    <label class="sch-lab" for="sch-vd">Desde</label><input type="date" class="loc" data-k="vd" id="sch-vd" value="${d1}">
-    <label class="sch-lab" for="sch-vh">Hasta</label><input type="date" class="loc" data-k="vh" id="sch-vh" value="${d2}">
-    <span class="sel-c">${[1, 2, 3].map(n => `<button class="chip" data-a="vsem" data-n="${n}" aria-pressed="${dias === n * 7}">${n === 1 ? '1 semana' : `${n} semanas`}</button>`).join('')}</span>
-    <button class="chip" aria-pressed="${!c.e.vnoin}" ${alterna('vnoin')} data-tip="E · hacia campo">${c.e.vnoin ? '' : ico('ok')}Ingresos</button><button class="chip" aria-pressed="${!c.e.vnoout}" ${alterna('vnoout')} data-tip="DS y RS · desde campo">${c.e.vnoout ? '' : ico('ok')}Salidas</button>
-    <label class="buscar">${ico('buscar')}<input class="loc" data-k="vq" id="sch-vq" value="${h(c.e.vq || '')}" placeholder="Pasajero o cédula" aria-label="Buscar pasajero" autocomplete="off" maxlength="60"></label>
-    <span class="der">${no ? bloq('Movimiento de viaje', 'no incluido en su rol', no) : `<button class="btn" data-a="vform" data-id="">${ico('llave')}Movimiento de viaje</button>`}<button class="btn pri" data-a="vxls">${ico('bajar')}Excel de solicitud</button></span></div>
-    <div class="filtros sch-f2"><span class="eti">${ico(nCC ? 'ok' : 'candado')}${nCC ? `Cédulas: ${num(nCC)} disponibles` : 'Cédulas no cargadas'}</span>${nCC ? '' : clave}
-      <span class="eti">${ico(nM ? 'ok' : 'candado')}${nM ? `Correos: ${num(nM)} disponibles` : 'Correos no cargados'}</span>
-      <span class="der"><button class="chip" aria-pressed="${!!c.e.vcfg}" ${alterna('vcfg')}>${ico('lista')}Datos fijos</button>
-      <label class="chip sch-arch" data-tip="Lee cédulas y correos de un Excel de solicitud anterior. El archivo no se sube: los correos quedan en este navegador y las cédulas, solo mientras la página esté abierta.">${ico('subir')}Solicitud anterior<input type="file" accept=".xlsx" data-varch hidden></label></span></div>
-    ${c.e.vcfg ? `<div class="filtros sch-f2 sch-fijos">${[['t', 'Tipo de pasajero'], ['a', 'Área'], ['e', 'Empresa'], ['n', 'N. contrato'], ['c', 'Campamento']].map(([kx, l]) => `<label class="sch-lab" for="sch-vc-${kx}">${l}</label>${kx === 'a' ? `<select data-vc="a" id="sch-vc-a">${VAREAS.map(a => `<option${a === vs.cfg.a ? ' selected' : ''}>${h(a)}</option>`).join('')}</select>` : `<input data-vc="${kx}" id="sch-vc-${kx}" value="${h(vs.cfg[kx])}" maxlength="40">`}`).join('')}</div>` : ''}</section>`;
-  // Cédula y correo son obligatorios: los que falten se completan aquí.
-  const FL = [...new Map(on.filter(vFaltan).map(x => [norm(x.p.nombre), x.p])).values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
-  const faltan = !FL.length ? '' : !R.ccOK && !nM && !R.sim
-    ? `<section class="card c12 sch-lock"><p>${ico('candado')}<b>Cédulas y correos protegidos</b><span class="eti">faltan los de ${cuenta(FL.length, 'pasajero', 'pasajeros')}</span></p>${no ? `<span class="eti">${h(no)}</span>` : `<button class="btn pri" data-a="vclave">${ico('llave')}Cargar con mi clave</button>`}</section>`
-    : `<section class="card c12"><header class="cab-c"><h2 data-tip="Sin cédula (y correo, para quien va en avión) no se descarga la solicitud">${ico('alerta')}Faltan datos obligatorios</h2><span class="eti">${cuenta(FL.length, 'pasajero', 'pasajeros')}</span></header>
-        <div class="sch-falta">${FL.map(p => `<div><b>${h(nombreP(p.nombre))}</b>${vDoc(p) ? `<span class="ins">${ico('ok')}Cédula</span>` : `<input data-vfd="${h(p.nombre)}" inputmode="numeric" placeholder="Cédula" aria-label="Cédula de ${h(nombreP(p.nombre))}" autocomplete="off">`}${vMail(p) ? `<span class="ins">${ico('ok')}Correo</span>` : `<input data-vfm="${h(p.nombre)}" type="email" placeholder="Correo" aria-label="Correo de ${h(nombreP(p.nombre))}" autocomplete="off">`}</div>`).join('')}</div></section>`;
-  const G = new Map(); out.forEach(x => { const g = G.get(x.h) || G.set(x.h, new Map()).get(x.h); (g.get(x.f) || g.set(x.f, []).get(x.f)).push(x); });
-  const todos = hj => [...G.get(hj).values()].flat();
-  const orden = [...VHOJAS.filter(hj => G.has(hj)), ...[...G.keys()].filter(hj => !VHOJAS.includes(hj)).sort()].filter(hj => !VF || todos(hj)[0].t === VF);
-  const rutas = orden.map(hj => {
-    const tot = todos(hj), n = tot.filter(x => !vs.off[x.key]).length, tierra = vTierra(hj);
-    return `<section class="card c12 sch-ruta"><header class="cab-c"><h2>${ico(tierra ? 'ruta' : 'flecha')}${h(rutaTxt(hj))}</h2><span class="ins">${tot[0].t === 'in' ? 'Ingreso a campo' : 'Salida de campo'}</span>${tierra ? '<span class="ins e-DUPLICADA">Por tierra</span>' : ''}<span class="eti">${cuenta(n, 'pasajero', 'pasajeros')}</span></header>
-      <div class="sch-vdias">${[...G.get(hj).keys()].sort().map(f => {
-        const L = G.get(hj).get(f).sort((x, y) => x.p.nombre.localeCompare(y.p.nombre)), np = L.filter(x => !vs.off[x.key]).length;
-        return `<div class="sch-vdia"><header><b>${h(fdia(f))}</b><small>${cuenta(np, 'pasajero', 'pasajeros')}</small></header>${L.map(x => `<div class="sch-px${vs.off[x.key] ? ' off' : ''}"${x.ed ? ` data-tip="${h(`Cambiado en el formulario. Antes: ${m.vuTxt(x.ed)[0]}`)}"` : ''}><input type="checkbox" data-vk="${h(x.key)}"${vs.off[x.key] ? '' : ' checked'} aria-label="Incluir en la solicitud">${pp(x.p.nombre)}${vDoc(x.p) ? '' : '<span class="ins e-INDETERMINADA" data-tip="Sin cédula">CC</span>'}${vMail(x.p) || tierra ? '' : '<span class="ins e-INDETERMINADA" data-tip="Sin correo">@</span>'}<small>${x.ed ? 'Editado' : h(tit(x.p.area))}</small>${no ? '' : `<button class="icb mini" data-a="vform" data-id="${h(x.ed ? x.ed.id : vId(x.p.nombre, x.t, x.f))}" aria-label="Cambiar este viaje" data-tip="Cambiar este viaje">${ico('llave')}</button>`}</div>`).join('')}</div>`;
-      }).join('')}</div></section>`;
-  }).join('') || `<section class="card c12">${nada('No hay ingresos ni salidas en ese rango')}</section>`;
-  const S = [...new Map(sin.map(x => [x.p.nombre + x.f, x])).values()];
-  const sinRuta = S.length ? `<section class="card c12"><header class="cab-c"><h2 data-tip="Tienen ingreso o salida en el rango, pero la ruta de su ficha no es de vuelo. No entran al Excel.">${ico('alerta')}Sin ruta de vuelo</h2><span class="eti">${cuenta(S.length, 'viaje', 'viajes')}</span></header>
-    <div class="sch-lista">${S.map(x => `<div class="sch-p">${pp(x.p.nombre)}${no ? '' : `<button class="icb mini" data-a="vform" data-id="${h(vId(x.p.nombre, x.t, x.f))}" aria-label="Asignar una ruta" data-tip="Asignar una ruta">${ico('llave')}</button>`}<small class="bl">${h(x.p.ruta || 'Sin ruta')} · ${x.t === 'in' ? 'ingreso' : 'salida'} ${h(fdia(x.f))}</small></div>`).join('')}</div></section>` : '';
-  return `${bar}<div class="bento"><div class="c12 mosaico cuatro sch-kp">
-      ${k('Vuelos', 'flecha', on.length, 'viaje', 'viajes', 'En la solicitud', '')}${k('Ingresos', 'flecha', nIn, 'viaje', 'viajes', 'E · hacia campo', 'in')}
-      ${k('Salidas', 'atras', on.length - nIn, 'viaje', 'viajes', 'DS y RS · desde campo', 'out')}${k('Pasajeros', 'equipo', pax.size, 'persona', 'personas', 'Personas distintas', '')}</div>
-    ${faltan}${rutas}${sinRuta}</div>`;
+  const m = M(c), vs = VS(), { out, sin, d1, d2 } = vCalc(c), va = x => !vs.off[x.key], on = out.filter(va), VF = c.e.vf === 'in' || c.e.vf === 'out' ? c.e.vf : '', vr = c.e.vr || '', vdia = c.e.vdia || '', no = sinPermiso();
+  const nCC = m.DATA.personas.filter(p => vDoc(p)).length, nM = m.DATA.personas.filter(p => vMail(p)).length, dias = Math.round((parseIso(d2) - parseIso(d1)) / 864e5) + 1, S = [...new Map(sin.map(x => [x.p.nombre + x.f, { ...x, h: '', sinR: true }])).values()];
+  // El rango, el sentido y el pasajero ya los aplicó vCalc; aquí, lo que se elige en las cifras y en las gráficas.
+  const pasa = (x, salvo) => (salvo === 'vf' || !VF || x.t === VF) && (salvo === 'vr' || !vr || x.h === vr) && (salvo === 'vdia' || !vdia || x.f === vdia) && (salvo === 'vfal' || !c.e.vfal || x.sinR || va(x) && vFaltan(x));
+  const F = s => on.filter(x => pasa(x, s)), A = F(), pax = new Set(A.map(x => x.p.nombre)).size, dir = F('vf'), FL = new Set(F('vfal').filter(vFaltan).map(x => x.p.nombre)).size, puede = R.ccOK || nM || R.sim, rutas = [...new Set(out.map(x => x.h))].sort((a, b) => (VHOJAS.indexOf(a) + 1 || 99) - (VHOJAS.indexOf(b) + 1 || 99) || a.localeCompare(b));
+  const q = String(c.e.vq || '').trim(), sueltos = [...(vdia ? [[pon('vdia', ''), fdia(vdia)]] : []), ...(c.e.vfal ? [[alterna('vfal'), 'Faltan datos']] : []), ...(VF ? [[pon('vf', ''), VF === 'in' ? 'Entran' : 'Salen']] : [])], puestos = [...(q ? [[pon('vq', ''), `«${q}»`]] : []), ...(vr ? [[pon('vr', ''), rutaTxt(vr)]] : []), ...sueltos];
+  const bar = barraLoc(c, 'sch-bv', `<span class="sch-nav"><input type="date" class="loc" data-k="vd" id="sch-vd" value="${d1}" aria-label="Desde" data-tip="Desde"><span class="sch-lab">a</span><input type="date" class="loc" data-k="vh" id="sch-vh" value="${d2}" aria-label="Hasta" data-tip="Hasta">${[1, 2, 3].map(n => `<button class="chip" data-a="vsem" data-n="${n}" aria-pressed="${dias === n * 7}">${n} sem</button>`).join('')}</span>`,
+    `<button class="chip" aria-pressed="${!c.e.vnoin}" ${alterna('vnoin')} data-tip="E · hacia campo">${c.e.vnoin ? '' : ico('ok')}Ingresos</button><button class="chip" aria-pressed="${!c.e.vnoout}" ${alterna('vnoout')} data-tip="DS y RS · desde campo">${c.e.vnoout ? '' : ico('ok')}Salidas</button>
+    ${listaLoc('vr', 'sch-vr', 'Ruta', vr, rutas.map(x => [x, rutaTxt(x)]))}${buscaLoc('vq', 'sch-vq', c.e.vq, 'Pasajero o cédula')}
+    ${sueltos.map(([a, t]) => `<button class="chip puesto" ${a} aria-label="Quitar ${h(t)}">${h(t)}${ico('x')}</button>`).join('')}`, puestos, puestos.length, 'data-a="vlimpia"', '',
+    `<div class="filtros sch-f2"><button class="chip" aria-pressed="${!!c.e.vcfg}" ${alterna('vcfg')}>${ico('lista')}Datos fijos</button>
+      <label class="chip sch-arch" data-tip="Lee cédulas y correos de un Excel de solicitud anterior. El archivo no se sube: los correos quedan en este navegador y las cédulas, solo mientras la página esté abierta.">${ico('subir')}Solicitud anterior<input type="file" accept=".xlsx" data-varch hidden></label>
+      ${nCC && nM || no ? '' : `<button class="chip" data-a="vclave" data-tip="${h(`Cédulas: ${nCC ? `${num(nCC)} disponibles` : 'no cargadas'} · Correos: ${nM ? `${num(nM)} disponibles` : 'no cargados'}`)}">${ico('candado')}Ver cédulas y correos con mi clave</button>`}
+      <span class="der">${no ? bloq('Movimiento de viaje', 'no incluido en su rol', no) : `<button class="btn" data-a="vform" data-id="">${ico('llave')}Movimiento de viaje</button>`}<button class="btn pri" data-a="vxls" data-tip="Lleva todos los viajes marcados entre las dos fechas, aunque la tabla esté filtrada por ruta o por día">${ico('bajar')}Excel de solicitud</button></span></div>
+    ${c.e.vcfg ? `<div class="filtros sch-f2 sch-fijos">${[['t', 'Tipo de pasajero'], ['a', 'Área'], ['e', 'Empresa'], ['n', 'N. contrato'], ['c', 'Campamento']].map(([kx, l]) => `<label class="sch-lab" for="sch-vc-${kx}">${l}</label>${kx === 'a' ? `<select data-vc="a" id="sch-vc-a">${VAREAS.map(a => `<option${a === vs.cfg.a ? ' selected' : ''}>${h(a)}</option>`).join('')}</select>` : `<input data-vc="${kx}" id="sch-vc-${kx}" value="${h(vs.cfg[kx])}" maxlength="40">`}`).join('')}</div>` : ''}`);
+  const k = (titulo, icono, L, f) => cifra({ titulo, icono, valor: num(L.length), sufijo: L.length === 1 ? 'viaje' : 'viajes', pie: `<span>${plural(new Set(L.map(x => x.p.nombre)).size, 'persona', 'personas')}</span>`, attr: `data-a="vdir" data-v="${f}"`, sel: VF === f });
+  const ds = []; for (let f = d1; f <= d2 && ds.length < 62; f = addDays(f, 1)) ds.push(f);
+  const Fd = F('vdia'), Fr = F('vr'), porR = rutas.map(x => ({ x, L: Fr.filter(y => y.h === x) })).filter(o => o.L.length).sort((a, b) => b.L.length - a.L.length);
+  // Cédula y correo son obligatorios: los que falten se completan en la misma fila.
+  const datosV = x => {
+    if (x.sinR) return '<span class="sch-mal">No entra al Excel</span>'; if (!va(x)) return '<span class="sch-0">No va</span>';
+    const d = vDoc(x.p), ma = vMail(x.p) || vTierra(x.h), nm = h(nombreP(x.p.nombre));
+    if (d && ma) return 'Completos';
+    if (!puede) return `<span class="sch-0">Falta ${[d ? '' : 'cédula', ma ? '' : 'correo'].filter(Boolean).join(' y ')}</span>`;
+    return `<span class="sch-falta">${d ? '' : `<input data-vfd="${h(x.p.nombre)}" inputmode="numeric" placeholder="Cédula" aria-label="Cédula de ${nm}" autocomplete="off">`}${ma ? '' : `<input data-vfm="${h(x.p.nombre)}" type="email" placeholder="Correo" aria-label="Correo de ${nm}" autocomplete="off">`}</span>`;
+  };
+  const filas = [...out, ...S].filter(x => pasa(x)).sort((a, b) => a.p.nombre.localeCompare(b.p.nombre)), def = { id: 'sch-viajes', cosa: 'viajes', titulo: 'Detalle de viajes', icono: 'lista', filas, por: 10, sinBarra: true, orden: ['f', 1], vacio: 'No hay ingresos ni salidas con este filtro',
+    cabecera: S.length ? `<span class="eti" data-tip="Tienen ingreso o salida en el rango, pero la ruta de su ficha no es de vuelo. No entran al Excel.">${ico('alerta')}${cuenta(S.length, 'viaje', 'viajes')} sin ruta de vuelo</span>` : '',
+    cols: [
+      { k: 'va', t: 'Incluir', html: x => x.sinR ? '' : `<input type="checkbox" class="sch-va" data-vk="${h(x.key)}"${va(x) ? ' checked' : ''} aria-label="Incluir en la solicitud">` },
+      { k: 'nom', t: 'Pasajero', val: x => x.p.nombre, html: x => `${pp(x.p.nombre)}<small class="bl">${h([espN(x.p.esp), tit(x.p.area)].filter(Boolean).join(' · '))}</small>` },
+      { k: 'f', t: 'Día', val: x => x.f, html: x => h(fdia(x.f)) },
+      { k: 'h', t: 'Ruta', val: x => x.h, html: x => `${x.sinR ? h(x.p.ruta || 'Sin ruta') : h(rutaTxt(x.h))}<small class="bl"${x.ed ? ` data-tip="${h(`Cambiado en el formulario. Antes: ${m.vuTxt(x.ed)[0]}`)}"` : ''}>${x.t === 'in' ? 'Entra a campo' : 'Sale de campo'}${!x.sinR && vTierra(x.h) ? ', por tierra' : ''}${x.ed ? ' · editado' : ''}</small>` },
+      { k: 'dat', t: 'Cédula y correo', val: x => x.sinR ? 0 : !va(x) ? 3 : vFaltan(x) ? 1 : 2, html: datosV },
+      ...(no ? [] : [{ k: 'acc', t: 'Cambiar', html: x => `<button class="icb mini" data-a="vform" data-id="${h(x.ed ? x.ed.id : vId(x.p.nombre, x.t, x.f))}" aria-label="${x.sinR ? 'Asignar una ruta' : 'Cambiar este viaje'}" data-tip="${x.sinR ? 'Asignar una ruta' : 'Cambiar este viaje'}">${ico('llave')}</button>` }]),
+    ], fila: x => x.sinR || va(x) ? '' : 'class="sch-off"' };
+  return `${bar}<div class="bento"><div class="c12 mosaico cuatro">
+      ${k('Ingresos a campo', 'flecha', dir.filter(x => x.t === 'in'), 'in')}${k('Salidas de campo', 'atras', dir.filter(x => x.t === 'out'), 'out')}
+      ${cifra({ titulo: 'Pasajeros', icono: 'equipo', valor: num(pax), sufijo: pax === 1 ? 'persona' : 'personas', pie: `<span>${plural(A.length, 'viaje', 'viajes')} en la solicitud</span>` })}
+      ${cifra({ titulo: 'Datos incompletos', icono: 'alerta', valor: num(FL), sufijo: FL === 1 ? 'pasajero' : 'pasajeros', sel: !!c.e.vfal, attr: alterna('vfal'), tip: 'Sin cédula (y correo, para quien va en avión) no se descarga la solicitud', pie: `<span>${nCC || nM ? 'Cédula o correo' : 'Cédulas y correos sin cargar'}</span>` })}</div>
+    ${tarjeta({ ancho: 'c7', titulo: 'Viajeros por día', icono: 'calendario', extra: `<span class="sch-leg">${mu('', 'Entran')}${mu('gris', 'Salen')}</span>`, cuerpo: Fd.length ? columnasPar(ds.map((f, i) => { const L = Fd.filter(x => x.f === f), a = L.filter(x => x.t === 'in').length, b = L.length - a; return { etiqueta: ds.length < 32 || i % 7 === 0 ? rotDia(f, i) : '', a, b, tip: `${fdiaL(f)}: entran ${a}, salen ${b}`, ...(L.length ? elige(c, 'vdia', f) : {}) }; })) : nada('No hay viajes en ese rango') })}
+    ${tarjeta({ ancho: 'c5', titulo: 'Viajeros por ruta', icono: 'ruta', cuerpo: porR.length ? barras(porR.map(o => ({ etiqueta: rutaTxt(o.x), sub: `${o.L[0].t === 'in' ? 'entran' : 'salen'}${vTierra(o.x) ? ', por tierra' : ''}`, valor: o.L.length, html: `<b>${num(o.L.length)}</b>`, tip: `${rutaTxt(o.x)}: ${plural(o.L.length, 'viaje', 'viajes')}`, ...elige(c, 'vr', o.x) }))) : nada('No hay viajes en ese rango') })}
+    ${tarjetaTabla(c.v, def)}</div>`;
 }
 
 // --- Avisos y movimientos (798-805, 834-838, 1075-1078) -------------------------------------------
 const logFila = (l, ck) => `<li class="${l.ts > seenTs() ? 'nw' : ''}">${ck && l.id ? `<input type="checkbox" class="mvck" value="${h(l.id)}" aria-label="Elegir para borrar">` : ''}<div><p><time>${h(hora(l.ts))}</time><b>${h(l.tipo)}</b><span>${h(l.por)}</span>${l.sim ? '<span class="ins e-INDETERMINADA">Simulado</span>' : ''}</p><p>${h(l.txt)}</p>${l.sim ? `<code>${h(JSON.stringify(l.datos))}</code>` : ''}</div></li>`;
+const porClave = (L, k) => [...L.reduce((o, l) => o.set(l[k] || '', (o.get(l[k] || '') || 0) + 1), new Map())].filter(([v]) => v).sort((a, b) => b[1] - a[1]);
+const barrasLog = (c, titulo, icono, L, k, clave) => { const G = porClave(L, k); return tarjeta({ ancho: 'c6', titulo, icono, cuerpo: G.length ? barras(G.slice(0, 8).map(([v, n]) => ({ etiqueta: v, valor: n, html: `<b>${num(n)}</b>`, tip: `${v}: ${plural(n, 'cambio', 'cambios')}`, ...elige(c, clave, v) }))) : nada('Ninguno con este filtro') }); };
 function vAvi(c) {
-  const m = M(c), log = m.ED.log, LT = log.filter(l => l.tipo !== 'Habitación'), LH = log.filter(l => l.tipo === 'Habitación'), nw = sinVer(m), ed = editando(c), adm = ed && esAdmin();
-  const VL = Object.values(m.vuMap()).sort((a, b) => String(a.f || (a.src && a.src.f) || '').localeCompare(String(b.f || (b.src && b.src.f) || '')) || String(a.nombre).localeCompare(String(b.nombre)));
-  const k = (titulo, icono, n, uno, varios, pie) => cifra({ titulo, icono, valor: num(n), sufijo: n === 1 ? uno : varios, pie: `<span>${pie}</span>` });
-  const col = (titulo, icono, L, vacio, accion, rot) => `<section class="card c6"><header class="cab-c"><h2>${ico(icono)}${titulo}</h2><span class="eti">${cuenta(L.length, 'movimiento', 'movimientos')}</span>${adm && L.some(l => l.id) ? `<button class="btn mini" data-a="${accion}">${ico('x')}${rot}</button>` : ''}</header>
-    ${L.length ? `<ul class="sch-log">${L.slice(0, 300).map(l => logFila(l, adm)).join('')}</ul>${L.length > 300 ? `<p class="nota">Se muestran los 300 más recientes de ${num(L.length)}</p>` : ''}` : `<p class="nada-g corta">${vacio}</p>`}</section>`;
-  const av = avisosHoy();
-  return `<div class="bento"><div class="c12 mosaico cuatro sch-kp">
-      ${k('Movimientos', 'lista', log.length, 'movimiento', 'movimientos', nw ? `<b>${num(nw)}</b> sin ver` : 'Todos vistos')}${k('Cambios de schedule', 'calendario', LT.length, 'movimiento', 'movimientos', 'Turnos, personas, hoteles y vuelos')}
-      ${k('Cambios de habitación', 'caja', LH.length, 'movimiento', 'movimientos', 'Traslados y asignaciones')}${k('Viajes editados', 'flecha', VL.length, 'viaje', 'viajes', 'Movimientos de viaje vigentes')}</div>
-    <p class="c12 fichas sch-acc"><button class="btn" data-a="vistos"${nw ? '' : ' disabled'}>${ico('visto')}Marcar como vistos</button>${adm ? `<button class="btn" data-a="borraSel">${ico('x')}Borrar seleccionados</button>` : ''}<button class="btn" data-a="json" data-tip="Copia de los cambios hechos en la plataforma">${ico('bajar')}Descargar cambios (.json)</button></p>
-    ${VL.length ? `<section class="card c12"><header class="cab-c"><h2>${ico('flecha')}Movimientos de viaje editados</h2><span class="eti">${cuenta(VL.length, 'viaje', 'viajes')}</span></header>
-      <div class="rollo"><table class="tabla tg"><thead><tr><th>Persona</th><th>Según el schedule</th><th>Cómo viaja</th><th>Observación</th><th></th></tr></thead><tbody>${VL.map(o => { const [a, b] = m.vuTxt(o); return `<tr><td>${pp(o.nombre)}</td><td>${h(a)}</td><td><b>${h(b)}</b>${m.vuOK(o) ? '' : '<small class="bl sch-mal">Sin efecto: el schedule de esa persona cambió</small>'}</td><td class="ancha">${h(o.nota || '')}</td><td class="acc-f">${sinPermiso() ? '' : `<button class="btn mini" data-a="vform" data-id="${h(o.id)}">${ico('llave')}Editar</button>`}</td></tr>`; }).join('')}</tbody></table></div></section>` : ''}
-    ${col('Cambios de schedule (turnos)', 'calendario', LT, 'Sin cambios de turnos todavía', 'borraT', 'Borrar todos')}${col('Cambios de hoteles (habitaciones)', 'caja', LH, 'Sin traslados de habitación todavía', 'borraH', 'Borrar todos')}
+  const m = M(c), log = m.ED.log, q = norm(c.e.aq), tp = c.e.atipo || '', pr = c.e.apor || '', nv = !!c.e.aver, F = s => log.filter(l => (!q || norm(`${l.txt} ${l.tipo} ${l.por}`).includes(q)) && (s === 'tipo' || !tp || l.tipo === tp) && (s === 'por' || !pr || l.por === pr) && (s === 'ver' || !nv || l.ts > seenTs()));
+  const L0 = F(), LT = L0.filter(l => l.tipo !== 'Habitación'), LH = L0.filter(l => l.tipo === 'Habitación'), nw = sinVer(m), ed = editando(c), adm = ed && esAdmin(), act = !!(q || tp || pr || nv), nv2 = F('ver').filter(l => l.ts > seenTs()).length;
+  const VL = Object.values(m.vuMap()).filter(o => (!q || norm(`${o.nombre} ${o.nota || ''} ${o.por || ''}`).includes(q)) && (!pr || o.por === pr)), ops = k => porClave(log, k).map(([v, n]) => [v, `${v} · ${n}`]);
+  // «Borrar todos» borra la lista entera: con un filtro puesto no se ofrece, para que no borre lo que no se ve.
+  const col = (titulo, icono, L, vacio, accion) => `<section class="card c6"><header class="cab-c"><h2>${ico(icono)}${titulo}</h2><span class="eti">${cuenta(L.length, 'movimiento', 'movimientos')}</span>${adm && !act && L.some(l => l.id) ? `<button class="btn mini" data-a="${accion}">${ico('x')}Borrar todos</button>` : ''}</header>
+    ${L.length ? `<ul class="sch-log">${L.slice(0, 300).map(l => logFila(l, adm)).join('')}</ul>${L.length > 300 ? `<p class="nota">Se muestran los 300 más recientes de ${num(L.length)}</p>` : ''}` : `<p class="nada-g corta">${act ? 'Ninguno con este filtro' : vacio}</p>`}</section>`;
+  const av = avisosHoy(), prox = proximoAviso(), puestos = [...(q ? [[pon('aq', ''), `«${c.e.aq}»`]] : []), ...(tp ? [[pon('atipo', ''), tp]] : []), ...(pr ? [[pon('apor', ''), pr]] : []), ...(nv ? [[alterna('aver'), 'Sin ver']] : [])];
+  const def = { id: 'sch-ved', cosa: 'viajes', titulo: 'Viajes modificados manualmente', icono: 'flecha', filas: VL, por: 8, sinBarra: true, orden: ['f', 1], vacio: 'Ningún viaje cambiado con este filtro',
+    cols: [{ k: 'nom', t: 'Persona', val: o => o.nombre, html: o => pp(o.nombre) }, { k: 'f', t: 'Según el schedule', val: o => o.f || (o.src && o.src.f) || '', html: o => h(m.vuTxt(o)[0]) },
+      { k: 'b', t: 'Medio de transporte', html: o => `<b>${h(m.vuTxt(o)[1])}</b>${m.vuOK(o) ? '' : '<small class="bl sch-mal">Sin efecto: el schedule de esa persona cambió</small>'}` }, { k: 'nota', t: 'Observación', clase: 'ancha', html: o => h(o.nota || '') || '—' },
+      ...(sinPermiso() ? [] : [{ k: 'acc', t: 'Cambiar', html: o => `<button class="btn mini" data-a="vform" data-id="${h(o.id)}">${ico('llave')}Editar</button>` }])] };
+  return `${barraLoc(c, 'sch-ba', '', `${buscaLoc('aq', 'sch-aq', c.e.aq, 'Buscar')}${listaLoc('atipo', 'sch-atipo', 'Cambio', tp, ops('tipo'))}${listaLoc('apor', 'sch-apor', 'Responsable', pr, ops('por'))}<button class="chip" aria-pressed="${nv}" ${alterna('aver')}>${nv ? ico('ok') : ''}Sin ver</button>`, puestos, act, 'data-a="alimpia"', '',
+    `<div class="filtros sch-f2"><button class="btn" data-a="vistos"${nw ? '' : ' disabled'}>${ico('visto')}Marcar como vistos</button>${adm ? `<button class="btn" data-a="borraSel">${ico('x')}Borrar seleccionados</button>` : ''}<button class="btn" data-a="json" data-tip="Copia de los cambios hechos en la plataforma">${ico('bajar')}Descargar cambios (.json)</button></div>`)}
+    <div class="bento"><div class="c12 mosaico cuatro">
+      ${cifra({ titulo: 'Cambios sin revisar', icono: 'alerta', valor: num(nv2), sufijo: `de ${num(F('ver').length)}`, sel: nv, attr: alterna('aver'), pie: `<span>${nv2 ? 'Desde la última vez que los marcó' : 'Todos vistos'}</span>` })}
+      ${cifra({ titulo: 'Turnos y personas', icono: 'calendario', valor: num(LT.length), sufijo: LT.length === 1 ? 'cambio' : 'cambios', pie: '<span>También hoteles y vuelos</span>' })}
+      ${cifra({ titulo: 'Habitaciones', icono: 'caja', valor: num(LH.length), sufijo: LH.length === 1 ? 'cambio' : 'cambios', pie: '<span>Traslados y asignaciones</span>' })}
+      ${cifra({ titulo: 'Próximo aviso', icono: 'reloj', valor: h({ apagado: 'Apagado', 'mañana': 'Mañana' }[prox] || prox), pie: `<span>${prox === 'apagado' && !soundOn() ? 'El sonido está apagado' : `${num(times().filter(a => a.on).length)} de ${num(times().length)} horarios activos`}</span>` })}</div>
+    ${log.length ? `${barrasLog(c, 'Cambios por usuario', 'usuario', F('por'), 'por', 'apor')}${barrasLog(c, 'Cambios por tipo', 'barras', F('tipo'), 'tipo', 'atipo')}` : ''}
+    ${VL.length || act ? tarjetaTabla(c.v, def) : ''}
+    ${col('Cambios de turnos y personas', 'calendario', LT, 'Sin cambios de turnos todavía', 'borraT')}${col('Cambios de habitaciones', 'caja', LH, 'Sin traslados de habitación todavía', 'borraH')}
     <section class="card c6"><header class="cab-c"><h2>${ico('reloj')}Horarios de los avisos</h2></header>
       <div class="sch-av">${times().map(a => `<label class="check"><input type="checkbox" data-avon="${a.id}"${a.on ? ' checked' : ''}>Activo</label><input type="time" data-avt="${a.id}" value="${h(a.t)}" aria-label="Hora de ${h(a.n)}"><span>${h(a.n)}</span>`).join('')}</div>
       <p class="pie-b"><button class="btn" data-a="probar">${ico('play')}Probar sonido</button><button class="btn" data-a="notif">${ico('info')}Permitir notificaciones</button><button class="btn" data-a="ahora">${ico('rayo')}Dar el resumen ahora</button></p></section>
@@ -377,7 +455,7 @@ export function vista(c) {
   else if (tab === 'vue') cuerpo = vVue(c);
   else if (tab === 'avi') cuerpo = vAvi(c);
   else { const ps = filt(c); cuerpo = `${barra(c)}<div class="bento">${cifras(c, ps)}${tab === 'hoy' ? vHoy(c, ps) : tab === 'prox' ? vProx(c, ps) : vCal(c)}</div>`; }
-  return `<div class="sch${editando(c) ? ' ed' : ''}">${R.flash ? `<section class="card sch-flash" role="status"><span class="hero-ic">${ico('alerta')}</span><div><b>${h(R.flash.t)}</b><p>${h(R.flash.b)}</p></div><button class="btn pri" data-a="entendido">Entendido</button></section>` : ''}
+  return `<div class="sch${editando(c) ? ' ed' : ''}">${R.flash ? `<section class="card sch-flash" role="status">${ico('alerta')}<details><summary><b>${h(R.flash.t)}</b><span>Ver el detalle</span></summary><p>${h(R.flash.b)}</p></details><button class="btn mini" data-a="entendido">Entendido</button></section>` : ''}
     ${pestanas('tab', tab, [['hoy', 'Hoy'], ['prox', 'Próximos días'], ['cal', 'Calendario'], ['hab', 'Habitaciones'], ['vue', 'Vuelos'], ['avi', 'Avisos y movimientos', nw || null]])}
     ${cuerpo}${tab === 'cal' ? `<div class="card sch-sel" id="sch-sel"${selC(c).size ? '' : ' hidden'}>${selHtml(c)}</div>` : ''}</div>`;
 }
@@ -417,7 +495,7 @@ function fichaHabLista(c, k) {
     const mv = m.ED.mv;
     return { clase: 'ancha', html: ventana({ titulo: 'Traslados de habitación', insignias: `<span class="ins">${cuenta(mv.length, 'traslado', 'traslados')}</span>`, cuerpo: mv.length ? `<div class="rollo"><table class="tabla tg"><thead><tr><th>Persona</th><th>De</th><th>A</th><th>Desde</th><th>Por</th></tr></thead><tbody>${mv.map(x => `<tr><td>${pp(x.nombre)}</td><td>${h(habTxt(x.de))}</td><td>${h(habTxt(x.a))}</td><td>${h(x.desde ? fdiaL(x.desde) : '')}</td><td>${h(x.por || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="nada-g corta">Ninguno</p>' }) };
   }
-  const cur = hotelDe(c), st = m.roomsAt(sel).filter(r => !cur || r.hotel === cur).map(r => ({ r, ...m.roomState(r, sel) }));
+  const cur = hotelDe(c), st = m.roomsAt(sel).map(r => ({ r, ...m.roomState(r, sel) })).filter(x => habPasa(c, x));
   const pick = { hocc: x => !x.libre, hlib: x => x.libre, hpers: x => !x.libre, hcru: x => x.cruce, hall: () => true }[k] || (() => true), L = st.filter(pick);
   const T = { hocc: 'Habitaciones ocupadas', hlib: 'Habitaciones libres', hpers: 'Personas alojadas', hcru: 'Cruces de habitación', hall: 'Asignación de habitaciones' }[k] || 'Habitaciones';
   const def = { id: 'sch-hl', cosa: 'habitaciones', filas: L, por: 100, vacio: 'Ninguna', busca: x => [x.r.hotel, x.r.hab, ...x.r.occ.map(o => o.nombre)].join(' '),
@@ -533,7 +611,7 @@ function abrirVuelo(c, id) {
   dlg(c, ventana({ titulo: 'Movimiento de viaje', sub: 'El calendario de turnos no cambia', cuerpo: `<form data-sch="fvuelo"><div class="dos">
     <div class="cam todo"><label for="sch-fvp">Persona</label><input id="sch-fvp" name="p" list="sch-fvl" autocomplete="off" placeholder="Nombre" value="${h(nom)}"${id ? '' : ' data-foco'}><datalist id="sch-fvl">${m.DATA.personas.map(p => `<option value="${h(p.nombre)}">`).join('')}</datalist></div>
     <div class="cam todo"><label for="sch-fvv">Viaje</label><select id="sch-fvv" name="v"></select></div>
-    <div class="cam"><label for="sch-fvq">Qué cambia</label><select id="sch-fvq" name="q"><option value="v">Fecha o ruta</option><option value="n">No viaja</option></select></div>
+    <div class="cam"><label for="sch-fvq">Cambio propuesto</label><select id="sch-fvq" name="q"><option value="v">Fecha o ruta</option><option value="n">No viaja</option></select></div>
     <div class="cam"><label for="sch-fvf">Fecha del viaje</label><input type="date" id="sch-fvf" name="f"></div>
     <div class="cam todo"><label for="sch-fvh">Ruta</label><select id="sch-fvh" name="h"><option value="">Sin elegir</option>${['in', 'out'].map(t => `<optgroup label="${t === 'in' ? 'Ingreso a campo' : 'Salida de campo'}">${VHOJAS.filter(x => vDir(x) === t).map(x => `<option value="${x}">${h(vRt(x))}</option>`).join('')}</optgroup>`).join('')}</select></div>
     <div class="cam todo"><label for="sch-fvn" data-tip="Es visible para todos: no escriba cédulas">Observación · visible para todos</label><input id="sch-fvn" name="n" maxlength="120" autocomplete="off"></div></div>
@@ -568,6 +646,11 @@ export const acciones = {
   fdia: (d, c) => { const f = addDays(selDe(c), +d.n); c.e.fecha = f === hoyIso() ? '' : f; c.pintar(); },
   fhoy: (d, c) => { c.e.fecha = ''; c.pintar(); },
   limpia: (d, c) => { MF.forEach(([k]) => { c.e['f_' + k] = ''; }); c.e.q = ''; c.e.pers = []; c.e.hotel = ''; c.pintar(); },   // (904)
+  // «Quitar filtros» de Habitaciones, Vuelos y Avisos; y quien está en campo sin hotel, visto en Hoy.
+  hlimpia: (d, c) => { c.e.hotel = c.e.hs = c.e.hq = ''; c.pintar(); },
+  vlimpia: (d, c) => { c.e.vq = c.e.vr = c.e.vdia = c.e.vf = ''; c.e.vfal = false; c.pintar(); },
+  alimpia: (d, c) => { c.e.aq = c.e.atipo = c.e.apor = ''; c.e.aver = false; c.pintar(); },
+  sinhab: (d, c) => { MF.forEach(([k]) => { c.e['f_' + k] = ''; }); c.e.q = ''; c.e.pers = []; c.e.f_hotel = VAC; c.e.tab = 'hoy'; c.pintar(); },
   quitaPer: (d, c) => { c.e.pers = pers(c).filter(x => x !== d.n); c.pintar(); },
   entendido: (d, c) => { R.flash = null; c.pintar(); },
   si: (d, c) => { const f = R.confirma; R.confirma = null; c.cerrar(); if (f) f(); },

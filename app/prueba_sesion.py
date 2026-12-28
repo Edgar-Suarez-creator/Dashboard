@@ -8,8 +8,8 @@
 # base, solo podría llegar aquí, y se cuenta. Además Edge bloquea supabase por nombre y por dirección.
 import asyncio, base64, itertools, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-import websockets
 ThreadingHTTPServer.request_queue_size = 256   # con 5, el valor de fábrica, el navegador pierde archivos y la app no abre
+import websockets
 sys.stdout.reconfigure(encoding='utf-8')
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDGE = next((p for p in (os.path.join(os.environ.get(v, ''), 'Microsoft', 'Edge', 'Application', 'msedge.exe') for v in ('ProgramFiles(x86)', 'ProgramFiles')) if os.path.exists(p)), None)

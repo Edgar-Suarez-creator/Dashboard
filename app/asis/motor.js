@@ -788,7 +788,10 @@ export async function ejecutar(destino, c, { recuerda = true, ficha = true, cier
 // En pantalla angosta el panel se cierra al moverse, y lo que pasó se dice en un aviso breve.
 const avisar = (c, texto) => { if (angosta() && c.aviso && texto) c.aviso(String(texto).split('\n')[0].slice(0, 110)); };
 async function volver(c) {
-  const a = historial.pop(); if (!a) return null;
+  // Una respuesta que deja la pantalla igual también guarda una foto: se saltan las que coinciden con lo que ya se ve.
+  const cara = x => JSON.stringify([x.sec, x.tab, x.e, Object.entries(x.t || {}).map(([k, v]) => [k, v.q || '', Object.entries(v.f || {}).filter(y => y[1]).sort()]).filter(y => y[1] || y[2].length).sort()]);
+  const ya = cara(foto(c.S)); let a = historial.pop(); while (a && cara(a) === ya) a = historial.pop();
+  if (!a) return null;
   c.S.ver = { ...c.S.ver, t: a.t, s: { ...c.S.ver.s, [a.tab]: a.e } };
   const dlg = document.getElementById('dlg'); if (dlg && dlg.open) dlg.close();
   c.ir(a.sec, a.tab); if (angosta()) cerrarPanel(c);
@@ -1092,6 +1095,7 @@ async function resolver(pregunta, c, vuelta = 0) {
   if (!vuelta && /^quien(?:es)? (?:maneja\w*|lleva\w*|atiende\w*|gestiona\w*|se encargan? de|responden? por) (?:el |la |los |las )*(?:garantias?|inventarios?|preservacion|tracking|asistencias?|qa|calidad|logistica|materiales|planeacion|perforacion)$/.test(Q.q)) { const que = Q.q.match(/(\w+)$/)[1], r = await enTablero('organigrama', `quien lleva las ${que}`, c); if (r && !r.sinDatos && !r.incompleta) { if (que && !/^quien lleva las /.test(Q.q)) return resolver(`quien lleva las ${que}`, c); } }
   // «¿Qué tableros están más viejos?»: pregunta por los tableros mismos.
   if (!vuelta && /^(?:que|cual(?:es)?) (?:de los )?tableros? /.test(Q.q) && /\b(?:viej\w*|antigu\w*|recient\w*|actualiz\w*|desactualiz\w*|corte)\b/.test(Q.q)) { const g = conv, r = await enTablero('general', Q.crudo, c); if (r && !r.sinDatos && !r.incompleta) return r; conv = g; }
+  if (!vuelta) { const d = await loQueHay(Q, c); if (d) return d; }
   if (!vuelta && !PRIVADO.test(Q.q)) { const d = await deEso(Q, c) || await dosFechas(Q, c) || await segunCada(Q, c) || await otroValor(Q, c) || await mismoSujeto(Q, c); if (d) return d; }
   if (!vuelta) { const d = await dobles(Q, c); if (d) return d; }
   // Un dato que ningún tablero trae («¿cuánto pesa…?»): se dice, en vez de contestar otra cosa.
@@ -1374,6 +1378,20 @@ async function enLaPantalla(Q, c, R, mueve, aMano) {
     const C = { ...C1, filtros: [{ op: 'filas', fs, txt, i: 0 }, ...C1.filtros] }; if (filasDe(C).length && (!mejor || C1.puntos > mejor.puntos)) mejor = C;
   }
   return mejor && cerrar({ tipo: 'tabla', a, C: mejor }, Q, c, { mueve });
+}
+// «¿Cuántas hay?», «¿cuáles son?» sin decir de qué: lo que muestra la lista de la pantalla abierta. Si la respuesta anterior ya dio una lista, y la persona no tocó los filtros, sigue siendo esa.
+const CUANTAS = /^(?:y |entonces |pero |ahora )*(?:cuant[oa]s|cuales) (?:hay|son|quedan|tenemos|aparecen|salen|se ven|estan)(?: (?:ahi|aqui|alli|ahora|asi|en total|(?:en|con) (?:la |el |los |ese |este |esa |esos |estos )?(?:pantalla|lista|tabla|tablero|filtros?)))*$/;
+async function loQueHay(Q, c) {
+  const S = c && c.S; if (!S || !CUANTAS.test(Q.q) || typeof document === 'undefined') return null;
+  const a = await area(deTab(S.tab), c); if (!a || a.clave === 'general') return null;
+  const vistas = a.tablas.map(X => ({ X, id: X.T.verEn && ((seguro(() => X.T.verEn({}, {}), null) || {}).tabla || {}).id })).filter(x => x.id && (S.ver.res || {})[x.id] && document.querySelector(`#vista [data-t="${x.id}"], #t-${x.id}`))
+    .map(x => { const e = estadoTabla(S.ver, x.id), ve = new Set(S.ver.res[x.id]), fs = new Set(x.X.filas.filter(f => ve.has(f) || Object.values(f).some(y => y && typeof y === 'object' && ve.has(y)))); return { ...x, ve, fs, con: !!(e.q || Object.values(e.f).some(Boolean)), va: fs.size === ve.size }; })   // dos tablas pueden compartir la lista: manda la que tiene esas filas
+    .filter(x => x.va), v = vistas.find(x => x.con && x.ve.size) || vistas.find(x => x.con) || vistas[0] || { X: a.tablas[0], id: '', con: false }; if (!v.X) return null;
+  if (conv && (conv.C || conv.q && !conv.nueva) && !(v.con && huellaTabla(S, v.id) !== dejo)) return null;
+  const { X, ve, fs } = v;
+  const txt = [...document.querySelectorAll(`#vista .tf.on[data-t="${v.id}"], #vista .chip[aria-pressed=true][data-t="${v.id}"], #vista .chip.puesto[data-t="${v.id}"], #q-${v.id}-c`)].map(x => x.dataset.rot || '').filter(x => x && !/: $/.test(x)).join(' · ') || 'lo filtrado en pantalla';
+  if (v.con && !ve.size) return vestir({ ...di(`0 en la lista con ${txt}.`), valor: 0, filas: 0 }, a);
+  const C = compilar(X, Q); return cerrar({ tipo: 'tabla', a, C: { ...C, no: [], filtros: v.con ? [{ op: 'filas', fs, txt, i: 0 }] : [] } }, Q, c, {});
 }
 async function seguimiento(Q, c, R, mueve) {
   const q = Q.q, U = Q.toks.filter(t => !t.relleno && !t.mover), nucleo = U.filter(t => !t.vacia && !t.niega && !/^[yoe]$/.test(t.t) && !LIGA.test(t.t)), propio = new Set([...R.r[conv.clave] ? R.r[conv.clave].toks : []]), sueltas = nucleo.filter(t => !propio.has(t)), nombrado = R.lista.find(x => x.nombrada && x.k !== 'general' && x.k !== conv.clave && !(x.k === 'facilidades' && x.toks.size === 1 && conv.clave !== 'dossieres') && (x.propias.size || /^(?:y |e )?en (?:el |la |los |las )?/.test(q) || sueltas.every(t => x.toks.has(t)) && !(A[conv.clave] && A[conv.clave].listo && sueltas.every(t => A[conv.clave].listo.vocab.has(t.r)))));
