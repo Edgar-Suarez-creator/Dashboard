@@ -1,7 +1,10 @@
 // Control de entrada de la página en Cloudflare Pages. En GitHub Pages este archivo no hace nada.
 // La clave NO va aquí: se guarda en Cloudflare como secreto CLAVE_ACCESO. Sin ese secreto la página queda cerrada para todos.
-// El usuario es "admin", o el que diga la variable USUARIO_ACCESO de Cloudflare.
-// Al cambiar la clave en Cloudflare se cierran todas las sesiones abiertas.
+// Se entra de dos formas:
+//  · Cada persona, con el usuario y la clave que le da el administrador en «Administración». Los revisa la base (función `entrar`);
+//    aquí no se guarda ninguna clave. Si le cambian la clave o el perfil, o la desactivan, su pase deja de servir en unos dos minutos.
+//  · La cuenta de la página: "admin", o el que diga la variable USUARIO_ACCESO, con CLAVE_ACCESO. Es la de emergencia: sirve aunque la base no responda.
+// Al cambiar CLAVE_ACCESO en Cloudflare se cierran todas las sesiones abiertas.
 const COOKIE = "__Host-acceso", DIAS = 30, enc = new TextEncoder();
 
 async function firma(clave, texto) {
@@ -17,6 +20,43 @@ export async function paseValido(clave, pase, ahora) {
   if (x !== undefined || !/^\d{13}$/.test(v) || !f || +v < ahora) return false;
   return igual(f, await firma(clave, "pase:" + v));
 }
+// Pase de una persona: sus datos firmados. `s` es el sello que da la base; cambia con la clave, el perfil o al desactivarla.
+const a64 = o => btoa(String.fromCharCode(...enc.encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const de64 = x => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0))));
+export async function pasePersona(clave, p, ahora) { const x = a64({ v: ahora + DIAS * 864e5, u: p.usuario, n: p.nombre, s: p.sello }); return "p." + x + "." + await firma(clave, "persona:" + x); }
+export async function leerPersona(clave, pase, ahora) {
+  const [m, x, f, z] = String(pase || "").split(".");
+  if (m !== "p" || !x || !f || z !== undefined || !igual(f, await firma(clave, "persona:" + x))) return null;
+  try { const p = de64(x); return p.v > ahora && p.u && p.s ? p : null; } catch (e) { return null; }
+}
+
+// --- La base. La dirección y la clave pública salen de app/base.json, que build_cloudflare.py arma con la página publicada de Schedule.
+let BASE = null;
+async function llamar(env, url, fn, args) {   // { data } · { error, red }: `red` = la base no respondió o todavía no tiene esa función
+  try {
+    if (!BASE) { const r = await env.ASSETS.fetch(new URL("/app/base.json", url)); BASE = r.ok ? await r.json() : null; }
+    if (!BASE || !/^https:\/\/[\w.-]+$/.test(BASE.url) || !BASE.key) return { error: "", red: true };
+    const corte = new AbortController(), t = setTimeout(() => corte.abort(), 6000);
+    try {
+      const r = await fetch(`${BASE.url}/rest/v1/rpc/${fn}`, { method: "POST", signal: corte.signal, body: JSON.stringify(args), headers: { "Content-Type": "application/json", apikey: BASE.key, ...(BASE.key.startsWith("eyJ") ? { Authorization: "Bearer " + BASE.key } : {}) } });
+      const j = await r.json().catch(() => null);
+      return r.ok ? { data: j } : { error: String((j && j.message) || ""), red: r.status >= 500 || r.status === 404 || r.status === 429 };
+    } finally { clearTimeout(t); }
+  } catch (e) { return { error: "", red: true }; }
+}
+// ¿Sigue sirviendo el pase de esta persona? Se pregunta a la base cada dos minutos. Si no responde, se deja como estaba.
+const VISTOS = new Map(), CADA = 120e3;
+async function vigente(env, url, sello, ahora) {
+  const v = VISTOS.get(sello); if (v && ahora - v.t < CADA) return v.ok;
+  const r = await llamar(env, url, "pase_vigente", { p_sello: sello }), ok = r.red || r.error !== undefined ? (v ? v.ok : true) : r.data === true;
+  if (VISTOS.size > 500) VISTOS.clear();
+  VISTOS.set(sello, { t: r.red ? ahora - CADA + 20e3 : ahora, ok }); return ok;
+}
+// Freno por dirección: 8 fallos en 5 minutos. La base tiene además el suyo.
+const FALLOS = new Map(), LAPSO = 300e3;
+const frenado = (ip, ahora) => { const f = FALLOS.get(ip); return !!f && ahora - f.t < LAPSO && f.n >= 8; };
+function fallo(ip, ahora) { const f = FALLOS.get(ip); if (FALLOS.size > 2000) FALLOS.clear(); FALLOS.set(ip, f && ahora - f.t < LAPSO ? { n: f.n + 1, t: f.t } : { n: 1, t: ahora }); }
+
 export async function claveCorrecta(clave, escrita) { return igual(await firma(clave, "clave:" + escrita), await firma(clave, "clave:" + clave)); }
 export function leerCookie(txt) { for (const c of String(txt || "").split(";")) { const i = c.indexOf("="); if (i > 0 && c.slice(0, i).trim() === COOKIE) return c.slice(i + 1).trim(); } return ""; }
 
@@ -47,36 +87,44 @@ function pantalla(estado, aviso, conForma, usuario = "") {
 ${conForma ? `<form id="fl" method="post"><h1>Ingresar</h1><label for="u">Usuario</label><input id="u" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="80" required value="${esc(usuario)}"${usuario ? "" : " autofocus"}>
 <label for="c">Clave</label><span class="clave"><input id="c" name="clave" type="password" autocomplete="current-password" maxlength="200" required${usuario ? " autofocus" : ""}><button type="button" class="icb" id="ver" aria-label="Ver la clave" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
 <p class="err" role="alert">${esc(aviso)}</p><button class="btn">Ingresar</button></form>
-<script>ver.onclick=function(){var v=c.type==="password";c.type=v?"text":"password";ver.setAttribute("aria-pressed",v);ver.setAttribute("aria-label",v?"Ocultar la clave":"Ver la clave");c.focus()}</script>` : `<div id="fl"><h1>Página cerrada</h1><p>${esc(aviso)}</p></div>`}</div></main></body></html>`;
+<script>ver.onclick=function(){var v=c.type==="password";c.type=v?"text":"password";ver.setAttribute("aria-pressed",v);ver.setAttribute("aria-label",v?"Ocultar la clave":"Ver la clave");c.focus()};try{sessionStorage.removeItem("cse-entrada")}catch(e){}
+fl.onsubmit=function(){try{sessionStorage.setItem("cse-entrada",JSON.stringify({c:c.value.trim()}))}catch(e){}}</script>` : `<div id="fl"><h1>Página cerrada</h1><p>${esc(aviso)}</p></div>`}</div></main></body></html>`;
   return new Response(html, { status: estado, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin" } });
 }
 
-const NOMBRE = u => `cse-usuario=${encodeURIComponent(u)}; Path=/; Max-Age=${DIAS * 86400}; Secure; SameSite=Lax`;   // solo el nombre, para mostrarlo; no da acceso
-function salida() {
-  const r = new Response(null, { status: 303, headers: { Location: "/", "Cache-Control": "no-store" } });
-  for (const n of [COOKIE, "cse-usuario"]) r.headers.append("Set-Cookie", `${n}=; Path=/; Max-Age=0; Secure; SameSite=Lax`);
-  return r;
-}
+// Solo para mostrar quién entró; no dan acceso. `cse-base` va vacía con la cuenta de la página.
+const nombres = p => [`cse-usuario=${encodeURIComponent(p.n)}; Path=/; Max-Age=${DIAS * 86400}; Secure; SameSite=Lax`, `cse-base=${encodeURIComponent(p.u)}; Path=/; Max-Age=${p.u ? DIAS * 86400 : 0}; Secure; SameSite=Lax`];
+const conPase = (url, pase, p) => { const r = new Response(null, { status: 303, headers: { Location: url.pathname + url.search, "Cache-Control": "no-store" } }); for (const x of [`${COOKIE}=${pase}; Path=/; Max-Age=${DIAS * 86400}; HttpOnly; Secure; SameSite=Lax`, ...nombres(p)]) r.headers.append("Set-Cookie", x); return r; };
+function sinPase(r) { for (const n of [COOKIE, "cse-usuario", "cse-base"]) r.headers.append("Set-Cookie", `${n}=; Path=/; Max-Age=0; Secure; SameSite=Lax`); return r; }
 
 export async function onRequest({ request, env, next }) {
-  const clave = env.CLAVE_ACCESO, usuarioOk = String(env.USUARIO_ACCESO || "admin").toLowerCase();
+  const clave = env.CLAVE_ACCESO, usuarioOk = String(env.USUARIO_ACCESO || "admin").toLowerCase(), ahora = Date.now();
   if (!clave || clave.length < 12) return pantalla(503, "Todavía no está habilitada.", false);
-  const url = new URL(request.url), pase = leerCookie(request.headers.get("Cookie"));
-  if (url.pathname === "/salir") return salida();
-  if (await paseValido(clave, pase, Date.now())) {
+  const url = new URL(request.url), pase = leerCookie(request.headers.get("Cookie")), doc = request.headers.get("Sec-Fetch-Dest") === "document";
+  if (url.pathname === "/salir") return sinPase(new Response(null, { status: 303, headers: { Location: "/", "Cache-Control": "no-store" } }));
+  let p = await paseValido(clave, pase, ahora) ? { u: "", n: usuarioOk } : await leerPersona(clave, pase, ahora);
+  if (p && p.u && !await vigente(env, url, p.s, ahora)) { if (request.method !== "POST") return sinPase(pantalla(401, "Su acceso cambió. Ingrese de nuevo.", true, p.u)); p = null; }
+  if (p) {
     // la entrada abre la app nueva; index.html sigue disponible porque la app lee de ahí la portada
-    if (request.method === "GET" && url.pathname === "/" && request.headers.get("Sec-Fetch-Dest") === "document") return new Response(null, { status: 302, headers: { Location: "/nuevo" + url.search, "Cache-Control": "no-store" } });
+    if (request.method === "GET" && url.pathname === "/" && doc) return new Response(null, { status: 302, headers: { Location: "/nuevo" + url.search, "Cache-Control": "no-store" } });
     if (request.method === "POST") return new Response(null, { status: 303, headers: { Location: url.pathname + url.search } });
     const r = await next(), s = new Response(r.body, r);
-    if (request.headers.get("Sec-Fetch-Dest") === "document") s.headers.append("Set-Cookie", NOMBRE(usuarioOk));
+    if (doc) for (const x of nombres(p)) s.headers.append("Set-Cookie", x);
     s.headers.set("Cache-Control", "private, no-cache"); s.headers.set("X-Robots-Tag", "noindex");
     return s;
   }
   if (request.method === "POST") {
     let escrita = "", usuario = "";
-    try { const f = await request.formData(); escrita = String(f.get("clave") || ""); usuario = String(f.get("usuario") || "").trim().slice(0, 80); } catch (e) { /* formulario inválido */ }
-    if (escrita.length <= 200 && await claveCorrecta(clave, escrita) && usuario.toLowerCase() === usuarioOk)
-      return new Response(null, { status: 303, headers: { Location: url.pathname + url.search, "Cache-Control": "no-store", "Set-Cookie": `${COOKIE}=${await crearPase(clave, Date.now())}; Path=/; Max-Age=${DIAS * 86400}; HttpOnly; Secure; SameSite=Lax` } });
+    try { const f = await request.formData(); escrita = String(f.get("clave") || "").trim(); usuario = String(f.get("usuario") || "").trim().slice(0, 80); } catch (e) { /* formulario inválido */ }
+    const ip = request.headers.get("CF-Connecting-IP") || "";
+    if (frenado(ip, ahora)) return pantalla(429, "Demasiados intentos. Espere unos minutos.", true, usuario);
+    if (escrita && usuario && escrita.length <= 200) {
+      if (usuario.toLowerCase() === usuarioOk && await claveCorrecta(clave, escrita)) { FALLOS.delete(ip); return conPase(url, await crearPase(clave, ahora), { u: "", n: usuarioOk }); }
+      const r = await llamar(env, url, "entrar", { p_usuario: usuario, p_clave: escrita }), e = [].concat(r.data || [])[0];
+      if (e && e.sello && String(e.usuario).toLowerCase() === usuario.toLowerCase()) { FALLOS.delete(ip); VISTOS.set(e.sello, { t: ahora, ok: true }); return conPase(url, await pasePersona(clave, e, ahora), { u: e.usuario, n: e.nombre }); }
+      if (/demasiados intentos/i.test(r.error || "")) return pantalla(429, "Demasiados intentos. Espere unos minutos.", true, usuario);
+    }
+    fallo(ip, ahora);
     await new Promise(ok => setTimeout(ok, 1000));
     return pantalla(401, "Usuario o clave incorrectos", true, usuario);
   }

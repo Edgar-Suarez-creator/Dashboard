@@ -58,6 +58,10 @@ Si falta un gráfico, escríbalo dentro del módulo con las mismas fichas de col
 
 ## Reglas de diseño (son las de Orinoco SRM)
 
+- **Primero la decisión.** Cada gráfico responde algo que alguien tiene que decidir (qué está bloqueado, qué vence, a quién exigirle). Si un dato no cambia ninguna decisión, no va. Nada de franjas de cifras, minigráficas, anillos repetidos ni tarjetas pequeñas.
+- **Cada pantalla lleva filtros y mueven todo:** cifras, gráficos y tabla. Si algo no se mueve con un filtro, la tarjeta lo dice.
+- **Títulos técnicos y nominales:** indicador + dimensión («HC1 pendientes por frente», «Antigüedad de pendientes»). Nunca preguntas ni frases coloquiales («¿Dónde faltan HC1?», «Cómo van los días»). Vale también para indicadores, columnas y filtros.
+
 - **Estructura de una pantalla**, en este orden: pestañas internas (si hacen falta) → barra de filtros → `<div class="bento">` con: una pieza negra protagonista (`section.hero.c5`, como mucho una) y un mosaico de cifras (`div.c7.mosaico`, o `div.c12.mosaico.cuatro` si no hay pieza negra) → gráficos en dos columnas (`c8`+`c4`, `c7`+`c5`, `c6`+`c6`) → la tabla al final (`tarjetaTabla`, 25 filas por página).
 - **El color significa lo mismo en toda la app:** negro = listo o lo principal · naranja = falta algo o pide atención · rayado naranja = por decidir, proyectado o pendiente · gris = otra parte del total. No hay más colores: ni rojo, ni verde, ni azul, ni un color por categoría. Siempre con su muestra y su nombre (`mu`). Para distinguir categorías sin significado de estado use negro, gris y gris claro, o tamaño y posición.
 - **Solo variables de color** (`var(--ink)`, `--ink2`, `--ink3`, `--card`, `--sub`, `--track`, `--line`, `--line2`, `--acc`, `--acc-t`, `--acc-s`, `--g2`, `--g3`): así el modo oscuro funciona solo. Nunca un color escrito a mano.
@@ -105,6 +109,8 @@ await revisar(['ruta', 'planeacion/panorama', 'garantias']);
 Devuelve lo que se sale de su tarjeta, las tablas con desplazamiento lateral, las tarjetas vacías y los textos cortados o rotos. No sustituye mirar la pantalla: un texto montado sobre otro dentro de su tarjeta no lo detecta.
 
 ## Ingreso, carga de datos y asistente
+
+**Entrada y perfiles.** En Cloudflare, `functions/_middleware.js` pide usuario y clave antes de entregar cualquier archivo y los revisa la base (función `entrar`). La app toma esa clave una sola vez para no pedirla de nuevo. La dirección de la base la saca `build_cloudflare.py` de la página publicada de Schedule: no va en el código. Los permisos de cada perfil salen de `permite` (`app/sesion.js`) y los impone el SQL: un botón oculto no es un permiso.
 
 **Ingreso y roles** (`sesion.js`, `usuarios.js`). Una sola sesión para toda la app. Ver los tableros no pide clave; ingresar habilita lo que diga el rol: `administrador` (todo), `editor` (Schedule y sus fuentes), `encargado` (solo sus fuentes), `consulta` (historial). `puede(accion, fuente)` solo decide qué botones se ven: **el permiso lo impone la base** (`app/servidor/usuarios_y_cargas.sql`). Ninguna clave, dirección ni correo va en el código. Un tablero que dependa de la sesión se suscribe con `alCambiar`.
 

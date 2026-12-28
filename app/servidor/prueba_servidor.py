@@ -271,7 +271,8 @@ def trocear(t):
     return sal
 
 
-CONTRATO = {"mi_usuario": "p_clave", "usuarios_lista": "p_clave", "usuario_guardar": "p_clave p_usuario p_nombre p_rol p_fuentes p_activo p_clave_nueva", "carga_abrir": "p_clave p_fuente p_nombre p_tamano p_corte p_huella",
+CONTRATO = {"entrar": "p_usuario p_clave", "pase_vigente": "p_sello", "clave_cambiar": "p_clave p_clave_nueva", "actividad_ver": "p_clave p_limite",
+            "mi_usuario": "p_clave", "usuarios_lista": "p_clave", "usuario_guardar": "p_clave p_usuario p_nombre p_rol p_fuentes p_activo p_clave_nueva", "carga_abrir": "p_clave p_fuente p_nombre p_tamano p_corte p_huella",
             "carga_cerrar": "p_clave p_id", "cargas_ver": "p_clave p_fuente p_limite", "carga_anular": "p_clave p_id", "cargas_pendientes": "p_clave", "carga_bajar": "p_clave p_id", "carga_resultado": "p_clave p_id p_estado p_detalle"}
 PUBLICADAS = {"quien_soy", "registrar_movimiento", "borrar_movimientos", "ver_cedulas", "ver_directorio", "_editor"}
 DE_POLITICA = {"interno.puede_subir", "interno.puede_bajar"}
@@ -299,7 +300,7 @@ def revisar_sql(t):
             if "." not in n: p.append(f"{n}: sin esquema")
             for c in cs:   # con search_path vacío, toda tabla va con su esquema
                 for x in re.findall(r"\b(?:from|join|update|into)\s+([a-z_]\w*)(?![\w.(])", " ".join(y for y, _ in trocear(c)), re.I):
-                    if x.lower() in ("schedule_editores", "cargas", "schedule_movimientos", "schedule_cedulas", "objects", "buckets"): p.append(f"{n}: {x} sin esquema")
+                    if x.lower() in ("schedule_editores", "cargas", "plataforma_registro", "schedule_movimientos", "schedule_cedulas", "objects", "buckets"): p.append(f"{n}: {x} sin esquema")
     firma = lambda n: f"{n}({', '.join(x.split(' ', 1)[1] for x in F[n])})"
     rev = {re.sub(r"revoke all on function (.*?\)) from .*", r"\1", a) for a in A if re.match(r"revoke all on function .* from public, anon, authenticated$", a)}
     gra = {}
@@ -327,7 +328,7 @@ def revisar_sql(t):
     for a in pol:
         n = a[14:].split(" on storage")[0]
         if not any(x == f"drop policy if exists {n} on storage.objects" for x in A): p.append(f"política sin drop previo: {n}")
-    for tabla in ("public.cargas", "public.schedule_editores"):
+    for tabla in ("public.cargas", "public.schedule_editores", "public.plataforma_registro"):
         if f"alter table {tabla} enable row level security" not in A: p.append(tabla + ": sin seguridad por filas")
         if f"revoke all on table {tabla} from public, anon, authenticated" not in A: p.append(tabla + ": sin revoke")
     if re.search(r"\b(delete from|truncate|drop table|drop column)\b", limpio): p.append("borra datos")

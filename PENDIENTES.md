@@ -1,30 +1,28 @@
 # Pendientes del rediseño · ATIP CSE
 
-Estado al 27 de diciembre de 2026, rama `rediseno-estetica`. Nada de esto está en `main` ni en la página publicada.
+Estado al 27 de diciembre de 2026, rama `rediseno-estetica`. Nada de esto está en `main` ni en la página de GitHub Pages; la rama se publica en Cloudflare.
 
 **Qué es:** una app nueva (`nuevo.html` + carpeta `app/`) que rehace los tableros con el diseño de Orinoco SRM. Lee los datos de las páginas que la actualización automática ya publica; no toca `index.html` ni los tableros actuales.
 
 **Cómo verla:** desde la raíz del repositorio, `python -m http.server 8791` y abrir `http://localhost:8791/nuevo.html`.
 
-## 0. En qué quedó el 27 dic: ingreso, carga de datos y asistente
+## 0. En qué quedó el 27 dic (noche)
 
-Pedido: subir los datos en las pestañas, ingreso con distintos roles, y un asistente que responda de toda la plataforma y se mueva por ella. Todo está en esta rama, en el computador; **no se ha subido a GitHub ni se ha tocado la base real**.
+**Publicado en Cloudflare desde esta rama** (`atip-cse.pages.dev`, con clave): los 16 tableros con pantallas limpias, filtros que mueven todo, gráficos para decidir y títulos técnicos; y el asistente que se mueve por la plataforma, pone filtros y responde sobre lo que está filtrado.
 
-**Construido**
-- Ingreso con roles (administrador, editor, encargado, consulta), pantalla «Usuarios» y la misma sesión en Schedule: `app/sesion.js`, `app/usuarios.js`. Prueba: `python app/prueba_sesion.py`.
-- «Subir datos» por pestaña: `app/cargas.js`, `app/cargas_fuentes.js`. Prueba: `python app/prueba_cargas.py`. Si cambia un patrón o la regla de fecha en `dashboard_pipeline`, hay que cambiarla también en `cargas_fuentes.js`.
-- Base y recogida de archivos: `app/servidor/` (SQL, rutina, prueba y `LEEME.md` con los pasos).
-- Asistente nuevo: `app/asis/` (motor, lenguaje y un módulo por tablero), conectado en `app/app.js`. Prueba: `python app/prueba_asistente.py`.
-- Para verlo sin tocar la base: `nuevo.html?sim=1`.
+**Construido después: perfiles y claves**
+- Cada persona entra con su usuario y su clave desde la primera pantalla: `functions/_middleware.js`. Prueba: `python app/prueba_entrada.py`.
+- «Administración», solo para el administrador: usuarios, claves (con generador), perfiles y registro de actividad: `app/usuarios.js`. «Cambiar mi clave» es de todos. Prueba: `python app/prueba_sesion.py`.
+- Los permisos están en `permite` y `MATRIZ` (`app/sesion.js`) y los impone la base (`app/servidor/usuarios_y_cargas.sql`). Si se cambia uno, se cambia el otro.
+- **No funciona hasta que Edgar corra el SQL en Supabase** (`app/servidor/LEEME.md`, paso 1). Mientras tanto solo entra la cuenta de la página. El SQL se revisó con un programa, pero no se ha corrido en una base de verdad.
 
-**Falta, en este orden**
-- [ ] Cerrar el motor del asistente y correr todas las pruebas juntas (ingreso, carga, asistente y los 16 tableros).
-- [ ] Pasar el examen independiente de 360 preguntas (`_local/correr_examen.py`, carpeta que git ignora porque lleva nombres), corregir lo que falle y repetirlo.
-- [ ] Revisar por qué la portada dice 86,5 / 86,3 % en Estaciones y 6 entradas en Panorama, y sus tableros dan 88,4 / 88,2 % y 7.
-- [ ] Documentar lo nuevo en `app/GUIA.md`.
-- [ ] De Edgar: correr el SQL en Supabase, activar la rutina y hacer una primera carga real (pasos en `app/servidor/LEEME.md`). No correrlo antes de la revisión final.
+**Falta**
+- [ ] De Edgar: correr el SQL, entrar con su usuario y crear a las personas (pasos en `app/servidor/LEEME.md`).
+- [ ] De Edgar: activar la rutina que recoge los archivos y hacer una primera carga real.
+- [ ] Datos al día: la actualización automática escribe en `main`; esta rama se quedó con los datos del 27 dic. Hay que unir `main` o automatizarlo.
 - [ ] Decidir si se protege `run.py` contra nombres con fecha imposible: hoy uno solo, puesto en el buzón, detiene la actualización de todos los tableros.
-- [ ] Publicar: solo cuando Edgar lo pida.
+- [ ] Asistente: 353 de 360 en el primer examen y 218 de 240 en el segundo. No entiende cualquier forma de preguntar; las que fallan son sobre todo cruces entre dos tableros.
+- [ ] Datos que no cuadran entre fuentes: CASE-0566 en Panorama (1 pendiente contra 5 de 8 sin entregar), actividades de MTZ 08 (51 contra 189) y Schedule (45 en campo, 44 alojados, 3 habitaciones con cruce).
 
 ## 1. Estado de cada tablero
 

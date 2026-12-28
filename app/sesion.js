@@ -27,7 +27,7 @@ export function permite(u, accion, fuente) {
   if (accion === 'subir') return !!fuente && (adm || (conFuentes(u.rol) && u.fuentes.includes(fuente)));
   if (accion === 'historial') return true;
   if (accion === 'schedule') return adm || u.rol === 'editor';
-  if (accion === 'usuarios') return adm;
+  if (accion === 'usuarios' || accion === 'actividad' || accion === 'borrar') return adm;   // borrar: movimientos del Schedule
   return false;
 }
 // Los permisos en palabras: [[puede, texto]]
@@ -40,6 +40,20 @@ export function permisos(u) {
     [adm, adm ? 'Administra los usuarios' : 'No administra usuarios'],
   ];
 }
+// Lo que puede cada perfil, para la pestaña «Perfiles». Sale de `permite`: [función, { perfil: true, false o el alcance }].
+const segun = fn => Object.fromEntries(Object.keys(ROLES).map(rol => [rol, fn({ rol, fuentes: ['x'] }, rol === 'administrador')]));
+export const MATRIZ = [
+  ['Consultar los tableros y el asistente', segun(() => true)],
+  ['Descargar información', segun(() => true)],
+  ['Consultar el historial de cargas', segun(u => permite(u, 'historial'))],
+  ['Cargar datos', segun((u, adm) => permite(u, 'subir', 'x') && (adm ? 'Todas las fuentes' : 'Fuentes asignadas'))],
+  ['Anular cargas en espera', segun((u, adm) => permite(u, 'subir', 'x') && (adm ? 'Todas' : 'Solo las propias'))],
+  ['Modificar el Schedule', segun(u => permite(u, 'schedule'))],
+  ['Consultar cédulas y correos', segun(u => permite(u, 'schedule'))],
+  ['Eliminar movimientos del Schedule', segun(u => permite(u, 'borrar'))],
+  ['Gestionar usuarios, perfiles y claves', segun(u => permite(u, 'usuarios'))],
+  ['Consultar el registro de actividad', segun(u => permite(u, 'actividad'))],
+];
 export const iniciales = nombre => String(nombre || '').split(/\s+/).filter(w => w.length > 2 || /^[A-ZÁÉÍÓÚÑ]/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
 
 // --- Lo guardado en este navegador ------------------------------------------------------
@@ -66,6 +80,17 @@ function deGuardado() {
   actual = u; clave = k;
 }
 deGuardado();
+// Publicada en Cloudflare, cada persona entra con su usuario y su clave en la primera pantalla (functions/_middleware.js).
+// `cse-base` dice con qué usuario entró; no da acceso a nada. Vacía si se entró con la cuenta de la página o la página no tiene esa entrada.
+export const porEntrada = () => { try { return decodeURIComponent((/(?:^|; )cse-base=([^;]*)/.exec(document.cookie) || [])[1] || ''); } catch (e) { return ''; } };
+// La clave escrita en la entrada pasa una sola vez, por la memoria de esta pestaña, para no pedirla dos veces.
+let recien = '';
+if (modo === 'real' && typeof window !== 'undefined') {
+  try { recien = String((JSON.parse(sessionStorage.getItem('cse-entrada')) || {}).c || ''); sessionStorage.removeItem('cse-entrada'); } catch (e) { recien = ''; }
+  const quien = porEntrada().toLowerCase();
+  if (!quien) recien = '';
+  else if (recien || (actual && actual.usuario.toLowerCase() !== quien)) { actual = null; clave = ''; borra(); }   // la sesión guardada era de otra persona o de una clave anterior
+}
 
 const oyentes = new Set();
 export const alCambiar = fn => { oyentes.add(fn); return () => oyentes.delete(fn); };
@@ -144,6 +169,7 @@ async function validar(k) {
 // Vuelve a comprobar la sesión guardada. Solo se cierra si la base dice que la clave no sirve; un fallo de red la deja como está.
 // Devuelve 'ok', 'cerrada', 'red' o 'sin' (nadie ha ingresado).
 export async function revalidar() {
+  if (recien) { const k = recien, r = await validar(k); recien = ''; if (r.u && r.u.rol !== 'rutina') { entra(r.u, k); return 'ok'; } }
   if (!actual) return 'sin';
   if (modo === 'sim') {
     const u = SIMU.find(x => x.usuario === actual.usuario);

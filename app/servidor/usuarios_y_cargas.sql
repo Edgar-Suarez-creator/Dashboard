@@ -26,6 +26,10 @@ alter table public.schedule_editores add column if not exists rol text;
 alter table public.schedule_editores add column if not exists fuentes text[] not null default '{}';
 alter table public.schedule_editores add column if not exists activo boolean not null default true;
 update public.schedule_editores set rol = case when admin then 'administrador' else 'editor' end where rol is null;
+-- `sello`: se renueva al cambiar la clave o el rol y al desactivar; con eso la página cierra las sesiones que ya estaban abiertas.
+alter table public.schedule_editores add column if not exists sello uuid not null default gen_random_uuid();
+alter table public.schedule_editores add column if not exists ultimo_ingreso timestamptz;
+alter table public.schedule_editores add column if not exists clave_cambiada timestamptz;
 alter table public.schedule_editores alter column rol set default 'consulta';   -- lo que entre sin rol, entra con lo mínimo
 alter table public.schedule_editores alter column rol set not null;
 alter table public.schedule_editores drop constraint if exists schedule_editores_rol_valido;
@@ -57,6 +61,19 @@ create index if not exists cargas_estado on public.cargas (estado);
 alter table public.cargas enable row level security;   -- sin políticas: solo se llega por las funciones
 revoke all on table public.cargas from public, anon, authenticated;
 
+-- Registro de actividad: quién ingresó y quién cambió usuarios, perfiles o claves. Nunca guarda claves.
+create table if not exists public.plataforma_registro (
+  id      bigint generated always as identity primary key,
+  ts      timestamptz not null default now(),
+  usuario text not null,
+  nombre  text not null,
+  accion  text not null,
+  detalle text not null default ''
+);
+create index if not exists plataforma_registro_ts on public.plataforma_registro (ts desc);
+alter table public.plataforma_registro enable row level security;   -- sin políticas: solo se llega por las funciones
+revoke all on table public.plataforma_registro from public, anon, authenticated;
+
 -- ---------- 3. Piezas internas (esquema que la API no publica) ----------
 create schema if not exists interno;
 revoke all on schema interno from public, anon, authenticated;
@@ -81,9 +98,9 @@ do $$
 declare f regprocedure;
 begin
   for f in select p.oid::regprocedure from pg_proc p
-    where (p.pronamespace = 'public'::regnamespace and p.proname = any (array['_usuario', 'mi_usuario', 'usuarios_lista', 'usuario_guardar',
+    where (p.pronamespace = 'public'::regnamespace and p.proname = any (array['_usuario', 'mi_usuario', 'usuarios_lista', 'usuario_guardar', 'entrar', 'pase_vigente', 'clave_cambiar', 'actividad_ver',
              'carga_abrir', 'carga_cerrar', 'cargas_ver', 'carga_anular', 'cargas_pendientes', 'carga_bajar', 'carga_resultado']))
-       or (p.pronamespace = 'interno'::regnamespace and p.proname = any (array['fuentes', 'puede_subir', 'puede_bajar', 'objeto']))
+       or (p.pronamespace = 'interno'::regnamespace and p.proname = any (array['fuentes', 'puede_subir', 'puede_bajar', 'objeto', 'anotar', 'huella']))
   loop execute 'drop function ' || f::text; end loop;
 end $$;
 
@@ -119,6 +136,27 @@ begin
   return e;   -- vacío: nadie tiene esa clave
 end $$;
 revoke all on function interno.dueno(text) from public, anon, authenticated;
+
+-- Deja una línea en el registro de actividad.
+create function interno.anotar(p_quien public.schedule_editores, p_accion text, p_detalle text) returns void
+language sql volatile security definer set search_path = '' as $$
+  insert into public.plataforma_registro (usuario, nombre, accion, detalle)
+    values (p_quien.usuario, p_quien.nombre, p_accion, left(coalesce(p_detalle, ''), 500))
+$$;
+revoke all on function interno.anotar(public.schedule_editores, text, text) from public, anon, authenticated;
+
+-- Revisa una clave nueva y devuelve su huella, que es lo único que se guarda.
+create function interno.huella(p_nueva text, p_usuario text) returns text
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if p_nueva is null or length(p_nueva) < 10 then raise exception 'La clave debe tener mínimo 10 caracteres'; end if;
+  if octet_length(p_nueva) > 72 then raise exception 'La clave es demasiado larga (máximo 72)'; end if;
+  if p_nueva <> btrim(p_nueva) or p_nueva ~ '[[:cntrl:]]' then raise exception 'La clave no puede empezar ni terminar con espacios'; end if;
+  if exists (select 1 from public.schedule_editores s where s.usuario <> p_usuario and s.clave_hash = extensions.crypt(p_nueva, s.clave_hash)) then
+    raise exception 'Esa clave no se puede usar: elija otra'; end if;
+  return extensions.crypt(p_nueva, extensions.gen_salt('bf', 8));
+end $$;
+revoke all on function interno.huella(text, text) from public, anon, authenticated;
 
 -- ¿está el objeto en el depósito, y cuánto pesa? (null = no está; -1 = está, pero sin tamaño registrado)
 create function interno.objeto(p_ruta text) returns bigint language sql stable security definer set search_path = '' as $$
@@ -177,13 +215,64 @@ begin
   return query select e.usuario, e.nombre, e.rol, e.fuentes;
 end $$;
 
+-- Ingreso desde la entrada de la página: usuario y clave tienen que ser de la misma persona. Devuelve el sello con el que se arma el pase.
+create function public.entrar(p_usuario text, p_clave text)
+returns table (usuario text, nombre text, rol text, sello uuid)
+language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare e public.schedule_editores;
+begin
+  e := interno.dueno(p_clave);
+  if e.usuario is null or e.rol = 'rutina' or lower(e.usuario) <> lower(btrim(coalesce(p_usuario, ''))) then raise exception 'Clave incorrecta'; end if;
+  update public.schedule_editores s set ultimo_ingreso = now() where s.usuario = e.usuario;
+  perform interno.anotar(e, 'Ingreso', '');
+  return query select e.usuario, e.nombre, e.rol, e.sello;
+end $$;
+
+-- ¿Sigue sirviendo el pase? Deja de servir al cambiar la clave o el perfil, o al desactivar a la persona.
+create function public.pase_vigente(p_sello uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.schedule_editores s where s.sello = p_sello and s.activo and s.rol <> 'rutina')
+$$;
+
+-- Cada persona cambia su propia clave. Las demás sesiones abiertas con la anterior se cierran.
+create function public.clave_cambiar(p_clave text, p_clave_nueva text) returns boolean
+language plpgsql volatile security definer set search_path = '' as $$
+declare e public.schedule_editores; v_hash text;
+begin
+  e := public._usuario(p_clave, array['administrador', 'editor', 'encargado', 'consulta']);
+  if p_clave_nueva = p_clave then raise exception 'La clave nueva debe ser distinta de la actual'; end if;
+  v_hash := interno.huella(p_clave_nueva, e.usuario);
+  update public.schedule_editores s set clave_hash = v_hash, sello = gen_random_uuid(), clave_cambiada = now() where s.usuario = e.usuario;
+  perform interno.anotar(e, 'Cambio de clave propia', '');
+  return true;
+end $$;
+
+-- Registro de actividad: ingresos, cambios de usuarios, cargas de datos y movimientos del Schedule, de lo más reciente a lo más antiguo.
+create function public.actividad_ver(p_clave text, p_limite integer default 100)
+returns table (ts timestamptz, por text, accion text, detalle text)
+language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare v_lim integer := least(greatest(coalesce(p_limite, 100), 1), 500);
+begin
+  perform public._usuario(p_clave, array['administrador']);
+  return query
+    select a.t, a.p, a.x, a.d from (
+      (select r.ts as t, r.nombre as p, r.accion as x, r.detalle as d from public.plataforma_registro r order by r.ts desc limit v_lim)
+      union all
+      (select c.cambiada, c.por, 'Carga ' || replace(c.estado, '_', ' '), c.fuente || ' · ' || c.nombre from public.cargas c order by c.cambiada desc limit v_lim)
+      union all
+      (select m.ts::timestamptz, m.por::text, 'Schedule · ' || m.tipo::text, m.txt::text from public.schedule_movimientos m order by m.ts desc limit v_lim)
+    ) a order by a.t desc limit v_lim;
+end $$;
+
 create function public.usuarios_lista(p_clave text)
-returns table (usuario text, nombre text, rol text, fuentes text[], activo boolean)
+returns table (usuario text, nombre text, rol text, fuentes text[], activo boolean, ultimo_ingreso timestamptz, clave_cambiada timestamptz)
 language plpgsql volatile security definer set search_path = '' as $$
 #variable_conflict use_column
 begin
   perform public._usuario(p_clave, array['administrador']);
-  return query select s.usuario, s.nombre, s.rol, s.fuentes, s.activo from public.schedule_editores s
+  return query select s.usuario, s.nombre, s.rol, s.fuentes, s.activo, s.ultimo_ingreso, s.clave_cambiada from public.schedule_editores s
     order by s.activo desc, s.admin desc, s.nombre;
 end $$;
 
@@ -192,10 +281,10 @@ returns table (usuario text, nombre text, rol text, fuentes text[], activo boole
 language plpgsql volatile security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
-  v public.schedule_editores; nuevo boolean; v_id text := btrim(coalesce(p_usuario, '')); v_nombre text; v_rol text;
+  yo public.schedule_editores; v public.schedule_editores; nuevo boolean; v_id text := btrim(coalesce(p_usuario, '')); v_nombre text; v_rol text;
   v_fuentes text[]; v_activo boolean; v_clave text := nullif(p_clave_nueva, ''); v_hash text;
 begin
-  perform public._usuario(p_clave, array['administrador']);
+  yo := public._usuario(p_clave, array['administrador']);
   lock table public.schedule_editores in share row exclusive mode;   -- dos cambios a la vez no pueden dejar el sistema sin administrador
   select s.* into v from public.schedule_editores s where lower(s.usuario) = lower(v_id) order by (s.usuario = v_id) desc limit 1;
   nuevo := not found;
@@ -214,19 +303,20 @@ begin
     if array_position(v_fuentes, null) is not null or not (v_fuentes <@ interno.fuentes()) then raise exception 'Fuente no válida'; end if;
   else v_fuentes := '{}'; end if;   -- el administrador sube a todas; consulta y rutina, a ninguna
   if v_clave is not null then
-    if length(v_clave) < 10 then raise exception 'La clave debe tener mínimo 10 caracteres'; end if;
-    if octet_length(v_clave) > 72 then raise exception 'La clave es demasiado larga (máximo 72)'; end if;
-    if v_clave <> btrim(v_clave) or v_clave ~ '[[:cntrl:]]' then raise exception 'La clave no puede empezar ni terminar con espacios'; end if;
-    if exists (select 1 from public.schedule_editores s where s.usuario <> v_id and s.clave_hash = extensions.crypt(v_clave, s.clave_hash)) then
-      raise exception 'Esa clave no se puede usar: elija otra'; end if;
-    v_hash := extensions.crypt(v_clave, extensions.gen_salt('bf', 8));
+    v_hash := interno.huella(v_clave, v_id);
   end if;
   if nuevo then
-    insert into public.schedule_editores (usuario, nombre, admin, clave_hash, rol, fuentes, activo)
-      values (v_id, v_nombre, v_rol = 'administrador', v_hash, v_rol, v_fuentes, v_activo);
+    insert into public.schedule_editores (usuario, nombre, admin, clave_hash, rol, fuentes, activo, clave_cambiada)
+      values (v_id, v_nombre, v_rol = 'administrador', v_hash, v_rol, v_fuentes, v_activo, now());
+    perform interno.anotar(yo, 'Usuario creado', v_id || ' · ' || v_rol);
   else
     update public.schedule_editores s set nombre = v_nombre, admin = (v_rol = 'administrador'), clave_hash = coalesce(v_hash, s.clave_hash),
-      rol = v_rol, fuentes = v_fuentes, activo = v_activo where s.usuario = v_id;
+      rol = v_rol, fuentes = v_fuentes, activo = v_activo,
+      sello = case when v_hash is not null or v_rol <> v.rol or not v_activo then gen_random_uuid() else s.sello end,
+      clave_cambiada = case when v_hash is not null then now() else s.clave_cambiada end where s.usuario = v_id;
+    perform interno.anotar(yo, 'Usuario modificado', concat_ws(' · ', v_id, case when v_hash is not null then 'clave nueva' end,
+      case when v_rol <> v.rol then 'perfil ' || v.rol || ' → ' || v_rol end, case when v_fuentes <> v.fuentes then 'fuentes: ' || coalesce(nullif(array_to_string(v_fuentes, ', '), ''), 'ninguna') end,
+      case when v_nombre <> v.nombre then 'nombre' end, case when v_activo <> v.activo then case when v_activo then 'activado' else 'desactivado' end end));
   end if;
   if not exists (select 1 from public.schedule_editores s where s.activo and s.rol = 'administrador') then
     raise exception 'Debe quedar al menos un administrador activo'; end if;
@@ -356,6 +446,10 @@ end $$;
 -- ---------- 8. Permisos: solo anon, y solo a las que se llaman desde afuera ----------
 revoke all on function public.mi_usuario(text) from public, anon, authenticated;
 revoke all on function public.usuarios_lista(text) from public, anon, authenticated;
+revoke all on function public.entrar(text, text) from public, anon, authenticated;
+revoke all on function public.pase_vigente(uuid) from public, anon, authenticated;
+revoke all on function public.clave_cambiar(text, text) from public, anon, authenticated;
+revoke all on function public.actividad_ver(text, integer) from public, anon, authenticated;
 revoke all on function public.usuario_guardar(text, text, text, text, text[], boolean, text) from public, anon, authenticated;
 revoke all on function public.carga_abrir(text, text, text, bigint, date, text) from public, anon, authenticated;
 revoke all on function public.carga_cerrar(text, uuid) from public, anon, authenticated;
@@ -366,6 +460,10 @@ revoke all on function public.carga_bajar(text, uuid) from public, anon, authent
 revoke all on function public.carga_resultado(text, uuid, text, text) from public, anon, authenticated;
 grant execute on function public.mi_usuario(text) to anon;
 grant execute on function public.usuarios_lista(text) to anon;
+grant execute on function public.entrar(text, text) to anon;
+grant execute on function public.pase_vigente(uuid) to anon;
+grant execute on function public.clave_cambiar(text, text) to anon;
+grant execute on function public.actividad_ver(text, integer) to anon;
 grant execute on function public.usuario_guardar(text, text, text, text, text[], boolean, text) to anon;
 grant execute on function public.carga_abrir(text, text, text, bigint, date, text) to anon;
 grant execute on function public.carga_cerrar(text, uuid) to anon;
@@ -397,15 +495,15 @@ commit;
 
 -- ---------- 10. Comprobación (no muestra claves). Todo debe decir «bien» ----------
 select orden, que, resultado from (
-  select 1 as orden, 'Funciones para la página y la rutina (10)' as que,
-    case when count(*) = 10 and bool_and(p.prosecdef and has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute'))
+  select 1 as orden, 'Funciones para la página y la rutina (14)' as que,
+    case when count(*) = 14 and bool_and(p.prosecdef and has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute'))
       then 'bien' else 'REVISAR: ' || count(*) end as resultado
-  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('mi_usuario', 'usuarios_lista', 'usuario_guardar', 'carga_abrir',
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('mi_usuario', 'usuarios_lista', 'usuario_guardar', 'entrar', 'pase_vigente', 'clave_cambiar', 'actividad_ver', 'carga_abrir',
     'carga_cerrar', 'carga_anular', 'cargas_ver', 'cargas_pendientes', 'carga_bajar', 'carga_resultado')
   union all
-  select 2, 'Funciones internas cerradas', case when count(*) = 5 and not bool_or(has_function_privilege('anon', p.oid, 'execute')) then 'bien' else 'REVISAR' end
+  select 2, 'Funciones internas cerradas', case when count(*) = 7 and not bool_or(has_function_privilege('anon', p.oid, 'execute')) then 'bien' else 'REVISAR' end
   from pg_proc p where (p.pronamespace = 'public'::regnamespace and p.proname in ('_usuario', '_editor'))
-    or (p.pronamespace = 'interno'::regnamespace and p.proname in ('dueno', 'fuentes', 'objeto'))
+    or (p.pronamespace = 'interno'::regnamespace and p.proname in ('dueno', 'fuentes', 'objeto', 'anotar', 'huella'))
   union all
   select 3, 'Funciones del Schedule publicado', case when to_regprocedure('public.quien_soy(text)') is not null
     and to_regprocedure('public.registrar_movimiento(text,text,text,text,jsonb)') is not null
@@ -413,8 +511,8 @@ select orden, que, resultado from (
   union all
   select 4, 'Tablas cerradas a la lectura directa', case when bool_and(c.relrowsecurity)
       and not bool_or(has_table_privilege('anon', c.oid, 'select')) and not exists (select 1 from pg_policies p where p.schemaname = 'public'
-      and p.tablename in ('cargas', 'schedule_editores')) then 'bien' else 'REVISAR' end
-  from pg_class c where c.oid in ('public.cargas'::regclass, 'public.schedule_editores'::regclass)
+      and p.tablename in ('cargas', 'schedule_editores', 'plataforma_registro')) then 'bien' else 'REVISAR' end
+  from pg_class c where c.oid in ('public.cargas'::regclass, 'public.schedule_editores'::regclass, 'public.plataforma_registro'::regclass)
   union all
   select 5, 'Depósito privado', case when count(*) = 1 and not bool_or(b.public) then 'bien' else 'REVISAR' end from storage.buckets b where b.id = 'cargas'
   union all
@@ -456,12 +554,13 @@ begin
   return e;
 end $f$;
 revoke all on function public._editor(text) from public, anon, authenticated;
-drop function if exists public.mi_usuario(text), public.usuarios_lista(text), public.usuario_guardar(text, text, text, text, text[], boolean, text),
+drop function if exists public.entrar(text, text), public.pase_vigente(uuid), public.clave_cambiar(text, text), public.actividad_ver(text, integer),
+  public.mi_usuario(text), public.usuarios_lista(text), public.usuario_guardar(text, text, text, text, text[], boolean, text),
   public.carga_abrir(text, text, text, bigint, date, text), public.carga_cerrar(text, uuid), public.carga_anular(text, uuid),
   public.cargas_ver(text, text, integer), public.cargas_pendientes(text), public.carga_bajar(text, uuid),
   public.carga_resultado(text, uuid, text, text), public._usuario(text, text[]);
 drop schema if exists interno cascade;
 notify pgrst, 'reload schema';
 commit;
--- Las columnas rol, fuentes y activo, y la tabla cargas, no estorban y se pueden dejar.
+-- Las columnas nuevas (rol, fuentes, activo, sello, ultimo_ingreso, clave_cambiada) y las tablas cargas y plataforma_registro no estorban y se pueden dejar.
 */

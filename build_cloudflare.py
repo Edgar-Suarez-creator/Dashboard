@@ -22,6 +22,14 @@ def dividir(html, nombre):
     return html[:ini] + tags + html[ini:m.start()] + 'const DATA = JSON.parse(window.__D.join(""));window.__D=null' + html[fin:], arch
 
 
+def base_de_schedule():
+    """_sitio/app/base.json: con esto functions/_middleware.js revisa el usuario y la clave de cada persona. Se lee de la página ya publicada."""
+    t = open(os.path.join(RAIZ, "Schedule", "Avisos", "Schedule_ATIP_Publico.html"), encoding="utf-8").read()
+    d = {k: (re.search(r"\b" + v + r'\s*=\s*"([^"]+)"', t) or [None, ""])[1] for k, v in (("url", "SB_URL"), ("key", "SB_KEY"))}
+    if not (d["url"] and d["key"]): print("AVISO: la página de Schedule no trae los datos de conexión; solo se podrá entrar con la cuenta de la página"); return
+    json.dump(d, open(os.path.join(OUT, "app", "base.json"), "w", encoding="utf-8"))
+
+
 def main():
     shutil.rmtree(OUT, ignore_errors=True)
     lista = subprocess.run(["git", "ls-files", "-z"], cwd=RAIZ, capture_output=True, check=True).stdout.decode("utf-8").split("\0")
@@ -36,6 +44,7 @@ def main():
             for a, js in arch: open(os.path.join(os.path.dirname(d), a), "w", encoding="utf-8", newline="").write(js)
             print("dividido" if arch else "sin dividir", rel, len(arch), "partes")
         else: shutil.copyfile(o, d)
+    base_de_schedule()
     gr = [(os.path.getsize(os.path.join(b, f)), os.path.join(b, f)) for b, _, fs in os.walk(OUT) for f in fs]
     mal = [f"{os.path.relpath(p, OUT)}: {s / 2**20:.1f} MB" for s, p in gr if s >= TOPE]
     print(n, "archivos ·", round(sum(s for s, _ in gr) / 2**20, 1), "MB · mayor", round(max(gr)[0] / 2**20, 1), "MB")

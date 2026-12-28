@@ -6,7 +6,7 @@ import { portada, texto, constante, json } from './datos.js';
 import { SECCIONES, tableroDe, porHref } from './secciones.js';
 import { fechaCorta } from './comun.js';
 import { apilar, vigilarAncho } from './apilar.js';
-import { usuario, puede, permisos, rolTexto, iniciales, ingresar, salir, revalidar, alCambiar, modo } from './sesion.js';
+import { usuario, puede, permisos, rolTexto, iniciales, ingresar, salir, revalidar, alCambiar, modo, porEntrada } from './sesion.js';
 
 function guardado(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
@@ -45,18 +45,20 @@ function pintarSesion() {
   if (!el) return;
   const w = quienEntro(), cta = $('#cuenta');
   el.classList.toggle('con-cuenta', !u && !!w);   // en pantalla ancha la cuenta va abajo a la izquierda, como en Orinoco; en teléfono, arriba
-  if (cta) { cta.hidden = !w; cta.innerHTML = w ? `<span class="avatar ses-av">${h(w.slice(0, 2).toUpperCase())}</span><p><b>${h(w)}</b></p><button class="icb" data-a="pag-salir" aria-label="Salir" data-tip="Salir">${ico('salir')}</button>` : ''; }
+  const adm = $('#badm'); if (adm) adm.hidden = !puede('usuarios');
+  if (cta) { cta.hidden = !w || !!u;   // con sesión, el nombre, el perfil y las opciones van en el menú de arriba
+    cta.innerHTML = w ? `<span class="avatar ses-av">${h(w.slice(0, 2).toUpperCase())}</span><p><b>${h(w)}</b></p><button class="icb" data-a="pag-salir" aria-label="Salir" data-tip="Salir">${ico('salir')}</button>` : ''; }
   el.innerHTML = !u && w ? `<button class="btn ses-b dentro" id="bses" data-a="ses-menu" aria-haspopup="true" aria-expanded="false" aria-controls="ses-m" aria-label="${h(`Sesión de ${w}`)}"><span class="avatar ses-av">${h(w.slice(0, 2).toUpperCase())}</span><span class="ses-t"><b>${h(w)}</b></span>${ico('abajo')}</button>
       <div class="ses-m" id="ses-m" hidden><div class="ses-a"><button data-a="ses-entrar">${ico('llave')}Clave para subir y editar</button><button data-a="pag-salir">${ico('salir')}Salir</button></div></div>`
     : !u ? ''   // solo pasa en ?sinbase=1, que se ve sin usuario
     : `<button class="btn ses-b dentro" id="bses" data-a="ses-menu" aria-haspopup="true" aria-expanded="false" aria-controls="ses-m" aria-label="${h(`Sesión de ${u.nombre}, ${rolTexto(u.rol)}`)}"><span class="avatar ses-av">${h(iniciales(u.nombre))}</span><span class="ses-t"><b>${h(u.nombre)}</b><small>${h(rolTexto(u.rol))}</small></span>${ico('abajo')}</button>
       <div class="ses-m" id="ses-m" hidden><header><b>${h(u.nombre)}</b><small>${h(u.usuario === u.nombre ? '' : u.usuario + ' · ')}${h(rolTexto(u.rol))}</small></header>
         <ul class="ses-p" aria-label="Permisos">${permisos(u).map(([si, t]) => `<li class="${si ? 'si' : 'no'}">${ico(si ? 'ok' : 'x')}<span>${h(t)}</span></li>`).join('')}</ul>
-        <div class="ses-a">${puede('usuarios') ? `<button data-a="ses-usuarios">${ico('equipo')}Usuarios</button>` : ''}<button data-a="ses-salir">${ico('salir')}Salir</button></div></div>`;
+        <div class="ses-a">${puede('usuarios') ? `<button data-a="ses-usuarios">${ico('equipo')}Administración</button>` : ''}<button data-a="ses-clave">${ico('llave')}Cambiar mi clave</button><button data-a="ses-salir">${ico('salir')}Salir</button></div></div>`;
 }
 const verMenu = abierto => { const m = $('#ses-m'); if (!m || m.hidden === !abierto) return; m.hidden = !abierto; $('#bses').setAttribute('aria-expanded', abierto); };
 // Al entrar o salir se repinta después de que todos los que escuchan hayan terminado (Schedule limpia antes sus datos protegidos).
-alCambiar(() => { if (!!$('.app') === sinEntrar()) { queueMicrotask(abrir); return; } pintarSesion(); queueMicrotask(pintarVista); });
+alCambiar(() => { if (!usuario() && porEntrada()) { location.assign('/salir'); return; } if (!!$('.app') === sinEntrar()) { queueMicrotask(abrir); return; } pintarSesion(); queueMicrotask(pintarVista); });
 const sinEntrar = () => modo !== 'sinbase' && !usuario() && !quienEntro();
 function puerta() {
   const d = $('#dlg'); if (d.open) d.close();
@@ -109,7 +111,7 @@ function pintarApp() {
   $('#raiz').innerHTML = `<div class="app${S.panel ? ' con-panel' : ''}${S.mini ? ' mini' : ''}">
     <aside class="lado">
       <div class="lado-c">${marca}<button class="icb" id="blado" data-a="lado">${ico('panel')}</button></div>
-      <nav aria-label="Secciones">${SECCIONES.map(s => `<button data-a="ir" data-s="${s.clave}">${ico(s.icono)}<span${s.corto ? ` data-c="${h(s.corto)}"` : ''}>${h(s.nombre)}</span></button>`).join('')}</nav>
+      <nav aria-label="Secciones">${SECCIONES.map(s => `<button data-a="ir" data-s="${s.clave}">${ico(s.icono)}<span${s.corto ? ` data-c="${h(s.corto)}"` : ''}>${h(s.nombre)}</span></button>`).join('')}<button class="adm-b" id="badm" data-a="ses-usuarios" hidden>${ico('llave')}<span>Administración</span></button></nav>
       <div class="cuenta" id="cuenta" hidden></div>
     </aside>
     <div class="centro">
@@ -293,8 +295,9 @@ const A = {
   'ses-entrar': () => { verMenu(false); ingresar(ctx()); },
   'pag-salir': () => location.assign('/salir'),
   'ses-menu': () => verMenu($('#ses-m').hidden),
-  'ses-usuarios': () => { verMenu(false); import('./usuarios.js').then(m => m.abrirUsuarios(ctx())).catch(e => aviso(`No se pudo abrir la ventana de usuarios (${e.message}).`, true)); },
-  'ses-salir': () => { salir(); aviso('Sesión cerrada.'); },
+  'ses-usuarios': () => { verMenu(false); import('./usuarios.js').then(m => m.abrirUsuarios(ctx())).catch(e => aviso(`No se pudo abrir la administración (${e.message}).`, true)); },
+  'ses-clave': () => { verMenu(false); import('./usuarios.js').then(m => m.cambiarClave(ctx())).catch(e => aviso(`No se pudo abrir el cambio de clave (${e.message}).`, true)); },
+  'ses-salir': () => { salir(); if (!porEntrada()) aviso('Sesión cerrada.'); },
 };
 function dialogo(html, clase = '') {
   const d = $('#dlg');
