@@ -294,6 +294,7 @@ export const area = m0 => {
 const TAB = 'Ruta al arranque';
 const ir = (e, tabla, ficha) => ({ sec: 'ruta', tab: 'ruta', e: { tab: 'mx', ...e }, ...(tabla ? { tabla: { id: 'ruta', ...tabla }, foco: true } : {}), ...(ficha ? { ficha } : {}) });
 const irLoc = r => ir({}, null, { id: String(r.i), tipo: '' });
+const irReglas = () => ir({}, null, { id: 'reglas', tipo: '' });
 const irEtapa = (r, k) => ir({}, null, { id: String(r.i), tipo: k });
 const MAPA = new WeakMap();
 const mapa = D => MAPA.get(D) || (MAPA.set(D, new Map(D.locs.map(r => [canon(r.loc) || plano(r.loc), r]))), MAPA.get(D));
@@ -432,7 +433,7 @@ const ESPECIALES = [
     puntaje: (q, t) => { const n = nor(q), k = etapaEn(n); return k && !locsEn(q, mapa(t.D)).length && MAL.test(n) && /\b(locacion|locaciones|clusters?|clusteres|donde|cuales|que|plataformas?|cuantas)\b/.test(n) && !/\b(equipos?|proveedor|tags?)\b/.test(n) && !PIDE.explica.test(n) ? (/\b(locacion|locaciones|clusters?|clusteres|plataformas?|arranque|bloque\w+)\b/.test(n) ? (/\b(ruta|arranque)\b/.test(n) ? 1.5 : .84) : .45) : 0; },
     responde: (q, t) => {
       const D = t.D, n = nor(q), k = etapaEn(n), s = etapa(k), todas = !/\b(ruta del taladro|con taladro|taladro)\b/.test(n), xs = (todas ? D.locs : D.locs.filter(r => r.ruta)).filter(r => r.S[k].st === 'bad').sort((a, b) => b.nb - a.nb || (a.clave || '9').localeCompare(b.clave || '9'));
-      if (s.off) return R(D, { t: 'El IDA aún no está integrado en la ruta: no hay locaciones marcadas.', sinDatos: true, destino: ir({ tab: 'gd' }) });
+      if (s.off) return R(D, { t: 'El IDA aún no está integrado en la ruta: no hay locaciones marcadas.', sinDatos: true, destino: irReglas() });
       return R(D, { t: xs.length ? `**${plural(xs.length, 'locación', 'locaciones')}** ${todas ? '' : 'de la ruta del taladro '}con ${s.t.toLowerCase().replace(/\b(ac1|hc1|ncr|qa)\b/g, x => x.toUpperCase())} bloqueando el arranque.` : `Ninguna locación está bloqueada por ${s.t.toLowerCase()}.`, valor: xs.length, filas: xs.length,
         lista: xs.map(r => ({ t: r.loc, d: r.tx[k].c, s: r.tx[k].l })), destino: ir({}, { f: { etapa: k, alc: 'todas' } }) });
     } },
@@ -477,7 +478,7 @@ const ESPECIALES = [
           lista: (peor || !al100.length ? o : al100).map(r => ({ t: r.loc, d: `${num(r.ready)} %`, s: `${plural(r.al.length, 'alerta', 'alertas')}${taladroDe(r) ? ` · ${aDias(r, D)}` : ''}` })), destino: ir({}, { col: 'ready', dir: peor ? 1 : -1 }) });
       }
       const per = periodo(q, D.hoy), tope = (per && per.dias) || 90, xs = D.rutaT.filter(r => r.S.prog.dias <= tope && !(r.S.prog.fin && r.S.prog.fin < D.hoy));
-      return R(D, { t: `El taladro está o llega en ${num(tope)} días o menos a **${plural(xs.length, 'clúster', 'clústeres')}**.`, valor: xs.length, filas: xs.length, tope: 10, lista: xs.map(r => ({ t: r.loc, d: r.tx.prog.c.toLowerCase(), s: `${prepT(r)} · ${plural(r.nb, 'alerta bloquea', 'alertas bloquean')} · ${num(r.nw)} de atención` })), destino: ir({ tab: 'gd' }) });
+      return R(D, { t: `El taladro está o llega en ${num(tope)} días o menos a **${plural(xs.length, 'clúster', 'clústeres')}**.`, valor: xs.length, filas: xs.length, tope: 10, lista: xs.map(r => ({ t: r.loc, d: r.tx.prog.c.toLowerCase(), s: `${prepT(r)} · ${plural(r.nb, 'alerta bloquea', 'alertas bloquean')} · ${num(r.nw)} de atención` })), destino: irReglas() });
     } },
   { id: 'aliado', cede: /\bpor aliado\b/,
     puntaje: q => { const n = nor(q); return /\b(construccion|entrega\w*)\b/.test(n) && /\b(aliados?|contratistas?)\b/.test(n) ? .92 : 0; },
@@ -509,10 +510,10 @@ const ESPECIALES = [
     } },
   { id: 'explica',
     puntaje: q => { const n = nor(q); return /\bida\b/.test(n) && /\b(integra\w*|ruta|arranque)\b/.test(n) && !/\bquien/.test(n) ? 1.8 : /\b(que|cuales|cuantas)( son)?( las)?( \d+)? etapas\b/.test(n) && /\b(ruta|arranque|tiene|son)\b/.test(n) && !MAL.test(n) ? 1.1 : PIDE.explica.test(n) && REGLAS.slice(0, -1).some(([re]) => re.test(n)) ? (/\b(preparacion|ventana|fecha clave|semaforo|etapas?|bloquea|rutina semanal|ruta al arranque|alertas?|integrar)\b/.test(n) ? .88 : .42) : /\b(rutina semanal|falta (por )?integrar|cuando (una etapa )?bloquea|cuales son las (11 )?etapas)\b/.test(n) ? .87 : 0; },
-    responde: (q, t) => { const n = nor(q), x = REGLAS.find(([re]) => re.test(n)) || REGLAS.at(-1); return R(t.D, { t: x[1], destino: ir({ tab: 'gd' }) }); } },
+    responde: (q, t) => { const n = nor(q), x = REGLAS.find(([re]) => re.test(n)) || REGLAS.at(-1); return R(t.D, { t: x[1], destino: irReglas() }); } },
   { id: 'fuentes',
     puntaje: q => { const n = nor(q); return /\bruta de construccion\b/.test(n) || !/\b(ruta|arranque)\b/.test(n) ? 0 : DATO_DE.test(n) ? 2.4 : /\b(fuentes?|corte|actualizad[oa]s?|de cuando)\b/.test(n) ? .88 : 0; },
-    responde: (q, t) => { const D = t.D, ks = claves(q), una = FUENTES.filter(([, n]) => claves(n).some(x => ks.includes(x))).sort((a, b) => a[1].length - b[1].length)[0]; return R(D, { t: una ? `La ruta al arranque usa **${una[1]}** con corte **${fechaFuente(D.meta.fuentes[una[0]])}**. La ruta está actualizada al ${fechaCorta(D.hoy)}; corte de cada fuente:` : `La ruta al arranque está actualizada al **${fechaCorta(D.hoy)}**. Corte de cada fuente:`, valor: una ? D.meta.fuentes[una[0]] : D.hoy, filas: FUENTES.length, tope: 9, lista: FUENTES.map(([k, n]) => ({ t: n, d: fechaFuente(D.meta.fuentes[k]) })), destino: ir({ tab: 'gd' }) }); } },
+    responde: (q, t) => { const D = t.D, ks = claves(q), una = FUENTES.filter(([, n]) => claves(n).some(x => ks.includes(x))).sort((a, b) => a[1].length - b[1].length)[0]; return R(D, { t: una ? `La ruta al arranque usa **${una[1]}** con corte **${fechaFuente(D.meta.fuentes[una[0]])}**. La ruta está actualizada al ${fechaCorta(D.hoy)}; corte de cada fuente:` : `La ruta al arranque está actualizada al **${fechaCorta(D.hoy)}**. Corte de cada fuente:`, valor: una ? D.meta.fuentes[una[0]] : D.hoy, filas: FUENTES.length, tope: 9, lista: FUENTES.map(([k, n]) => ({ t: n, d: fechaFuente(D.meta.fuentes[k]) })), destino: irReglas() }); } },
   { id: 'locacion',
     puntaje: (q, t) => { const n = nor(q), L = locsEn(q, mapa(t.D)); return L.length !== 1 ? 0 : /\bavance\b/.test(n) && L[0].fr === 'Estaciones' ? 1.6 : /^ (y )?como (va|esta|vamos|anda) (en |con )?(el |la |los )?/.test(n) && n.trim().split(' ').length <= 6 && !/\b(taladro|panorama|pozos?|dossier\w*|garantias?|preservacion|compras?|inventario)\b/.test(n) ? 1.5 : /\b(estado|status|como (va|esta|vamos|anda)|situacion|resumen|ficha|preparacion|preparad[oa]|avance|informacion|que pasa|arranque|arranca\w*|etapas?|todo (de|lo de|sobre))\b/.test(n) ? .82 : n.trim().split(' ').length <= 3 || /\bque (hay|tiene|sabe)\b/.test(n) ? .85 : .35; },
     responde: async (q, t) => {
@@ -538,7 +539,7 @@ function cifras(D) {
     c('pre', ['equipos en preservacion en la ruta', 'etapa de preservacion'], T.pre.n - T.pre.hc1, `${num(T.pre.n - T.pre.hc1)} equipos en preservación, con ${plural(T.pre.venc, 'rutina vencida', 'rutinas vencidas')} y ${num(T.pre.pend)} pendientes. Otros ${num(T.pre.hc1)} ya se entregaron a operaciones.`, et('pre')),
     c('cons', ['locaciones entregadas por construccion', 'entrega de construccion'], T.cons.ok, `${de(T.cons.ok, T.cons.n)} locaciones entregadas por construcción; ${num(T.cons.tarde)} con el taladro antes de la entrega.`, et('cons')),
     c('cons-tarde', ['locaciones con el taladro antes de la entrega', 'taladro antes de la entrega'], T.cons.tarde, `${plural(T.cons.tarde, 'locación', 'locaciones')} con el taladro antes de la entrega de construcción.`, et('cons')),
-    c('prog', ['clusteres en la ruta del taladro', 'locaciones en la ruta del taladro'], T.prog.cl, `${num(T.prog.cl)} clústeres en la ruta del taladro, ${num(T.prog.activos)} con taladro al corte.`, ir({ tab: 'al' })),
+    c('prog', ['clusteres en la ruta del taladro', 'locaciones en la ruta del taladro'], T.prog.cl, `${num(T.prog.cl)} clústeres en la ruta del taladro, ${num(T.prog.activos)} con taladro al corte.`, ir({ tab: 'pg' })),
     c('ac1', ['porcentaje de ac1 cerrados en la ruta', 'avance ac1 total'], p(T.ac1.ok, T.ac1.n), `${p(T.ac1.ok, T.ac1.n)} % de los AC1: ${de(T.ac1.ok, T.ac1.n)} cerrados entre Exteriores y Facilidades.`, et('ac1'), 'AC1 cerrados sobre el total de Exteriores y Facilidades.'),
     c('hc1', ['porcentaje de hc1 entregados en la ruta', 'avance hc1 total'], p(T.hc1.ok, T.hc1.n), `${p(T.hc1.ok, T.hc1.n)} % de los HC1: ${de(T.hc1.ok, T.hc1.n)} entregados entre Exteriores y Facilidades.`, et('hc1'), 'HC1 entregados sobre el total de Exteriores y Facilidades.'),
     c('dos', ['porcentaje de dossieres entregados en la ruta', 'elaboracion de dossier'], p(T.dos.ok, T.dos.n), `${p(T.dos.ok, T.dos.n)} % de los dossieres: ${de(T.dos.ok, T.dos.n)} entregados o avalados, ${num(T.dos.dev)} devueltos y ${num(T.dos.crit)} QA críticos.`, et('dos'), 'Dossieres entregados o avalados sobre el total.'),
@@ -546,10 +547,10 @@ function cifras(D) {
     c('ac1-pend', ['ac1 pendientes en la ruta', 'ac1 por cerrar en la ruta'], T.ac1.n - T.ac1.ok, `${num(T.ac1.n - T.ac1.ok)} AC1 por cerrar, de ${num(T.ac1.n)}.`, et('ac1')), c('hc1-pend', ['hc1 pendientes en la ruta', 'hc1 por entregar en la ruta'], T.hc1.n - T.hc1.ok, `${num(T.hc1.n - T.hc1.ok)} HC1 por entregar, de ${num(T.hc1.n)}.`, et('hc1')),
     c('gar', ['garantias abiertas en la ruta', 'etapa de garantias'], T.gar.ab, `${num(T.gar.ab)} garantías abiertas de ${num(T.gar.n)}.`, et('gar')),
     c('qa', ['hallazgos de qa abiertos en la ruta', 'ncr y paquete qa', 'etapa de qa'], q, `${num(q)} abiertos en QA: ${num(T.qa.ncr)} NCR, ${num(T.qa.asp)} aspectos y ${num(T.qa.sol)} solicitudes técnicas.`, et('qa')),
-    c('ida', ['ida en la ruta', 'rbi rcm en la ruta'], null, 'El IDA (RBI / RCM) está por integrar en la ruta: falta el listado por locación o TAG.', ir({ tab: 'gd' })),
+    c('ida', ['ida en la ruta', 'rbi rcm en la ruta'], null, 'El IDA (RBI / RCM) está por integrar en la ruta: falta el listado por locación o TAG.', irReglas()),
     c('locs', ['locaciones en la ruta al arranque', 'total de locaciones'], D.locs.length, `${num(D.locs.length)} locaciones: ${num(D.locs.filter(r => r.fr === 'Exteriores').length)} de Exteriores y ${num(D.locs.filter(r => r.fr === 'Estaciones').length)} de Estaciones. La pantalla abre con ${num(D.base.length)}: la ruta del taladro, las estaciones y las que siguen en construcción.`, ir({}, { f: { alc: 'todas' } })),
     c('alertas', ['alertas cruzadas', 'total de alertas'], al(() => true), `${num(al(() => true))} alertas en ${num(D.locs.filter(r => r.al.length).length)} locaciones: ${num(al(a => a[0] === 'bad'))} bloquean el arranque y ${num(al(a => a[0] !== 'bad'))} son de atención.`, { ...ir({ tab: 'al' }, { f: { alc: 'todas' } }), foco: false }),
-    c('prep', ['preparacion promedio de la ruta del taladro', 'preparacion de la ruta del taladro'], prom, `La ruta del taladro promedia ${num(prom)} % de preparación en sus ${num(D.rutaT.length)} clústeres.`, ir({ tab: 'al' }), 'Promedio simple de la preparación de los clústeres de la ruta del taladro.'),
+    c('prep', ['preparacion promedio de la ruta del taladro', 'preparacion de la ruta del taladro'], prom, `La ruta del taladro promedia ${num(prom)} % de preparación en sus ${num(D.rutaT.length)} clústeres.`, ir({}, { col: 'ready', dir: 1 }), 'Promedio simple de la preparación de los clústeres de la ruta del taladro.'),
   ];
 }
 
@@ -588,14 +589,14 @@ function tablas(D) {
 const destinos = () => {
   const d = (nombres, texto, x) => ({ nombres, texto, ir: x });
   return [
-    d(['ruta al arranque', 'ruta', 'matriz por locacion', 'matriz de locaciones', 'matriz'], 'Matriz por locación', ir({})),
-    d(['alertas cruzadas', 'alertas', 'alertas por etapa', 'grafica de alertas'], 'Alertas cruzadas', ir({ tab: 'al' })),
+    d(['ruta al arranque', 'ruta', 'matriz por locacion', 'matriz de locaciones', 'matriz', 'donde se traba', 'etapas por locacion'], 'Dónde se traba cada locación', ir({})),
+    d(['alertas cruzadas', 'alertas', 'alertas por etapa', 'grafica de alertas'], 'Alertas', ir({ tab: 'al' })),
     d(['alertas por locacion', 'lista de alertas'], 'Alertas por locación', { ...ir({ tab: 'al' }), tabla: { id: 'ruta-al' }, foco: true }),
-    d(['preparacion de la ruta del taladro'], 'Preparación de la ruta del taladro', ir({ tab: 'al' })),
-    d(['programacion de la ruta', 'programacion', 'programacion de construccion y taladro', 'construccion y taladro', 'programacion de construccion', 'linea de tiempo', 'cronograma', 'gantt', 'linea de tiempo de la ruta', 'cronograma de la ruta', 'gantt de la ruta', 'entrega de construccion y ruta del taladro', 'avance de construccion por aliado'], 'Programación', ir({ tab: 'pg', zoom: '2' })),
-    d(['programacion en detalle', 'zoom de la programacion'], 'Programación, en detalle', ir({ tab: 'pg', zoom: '4' })),
+    d(['preparacion de la ruta del taladro'], 'Preparación de cada locación', ir({}, { col: 'ready', dir: 1 })),
+    d(['programacion de la ruta', 'programacion', 'programacion de construccion y taladro', 'construccion y taladro', 'programacion de construccion', 'linea de tiempo', 'cronograma', 'gantt', 'linea de tiempo de la ruta', 'cronograma de la ruta', 'gantt de la ruta', 'entrega de construccion y ruta del taladro', 'avance de construccion por aliado', 'obra y taladro'], 'Obra y taladro', ir({ tab: 'pg', zoom: '2' })),
+    d(['programacion en detalle', 'zoom de la programacion'], 'Obra y taladro, próximos 4 meses', ir({ tab: 'pg', zoom: '4' })),
     d(['ventana de preparacion por locacion', 'ventana de preparacion', 'ventanas de preparacion'], 'Ventana de preparación por locación', { ...ir({ tab: 'pg' }), tabla: { id: 'ruta-vt', col: 'dias', dir: 1 }, foco: true }),
-    d(['reglas y fuentes', 'reglas de la ruta', 'fuentes de la ruta', 'como usar la ruta', 'rutina semanal'], 'Reglas y fuentes', ir({ tab: 'gd' })),
+    d(['reglas y fuentes', 'reglas de la ruta', 'fuentes de la ruta', 'como usar la ruta', 'rutina semanal'], 'Reglas y fuentes', irReglas()),
     d(['todas las locaciones'], 'Todas las locaciones', ir({}, { q: '', f: { alc: 'todas' } })), d(['locaciones con alertas', 'solo con alertas'], 'Locaciones con alertas', ir({}, { q: '', f: { alc: 'alertas' } })),
     d(['locaciones de exteriores', 'frente exteriores'], 'Locaciones de Exteriores', ir({}, { q: '', f: { fr: 'Exteriores' } })), d(['locaciones de estaciones', 'frente estaciones'], 'Locaciones de Estaciones', ir({}, { q: '', f: { fr: 'Estaciones' } })),
     ...ETAPAS.filter(s => !s.off).map(s => d([`locaciones bloqueadas por ${plano(s.c)}`, `etapa ${plano(s.c)} en rojo`, `${plano(s.t)} bloqueando`], `Locaciones que bloquea ${s.t}`, ir({}, { q: '', f: { alc: 'todas', etapa: s.k } }))),

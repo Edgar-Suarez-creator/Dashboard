@@ -4,24 +4,31 @@
 .s-inventarios .inv-arch span { overflow: hidden; text-overflow: ellipsis; }
 .s-inventarios .barra-f select { max-width: 100%; }
 /* Módulos: categorías sin estado, en negro, gris y gris claro. */
-.s-inventarios i.md0 { background: var(--ink); }
-.s-inventarios i.md1 { background: var(--g2); }
+.s-inventarios i.md1 { background: var(--ink); }
+.s-inventarios i.md0 { background: var(--g2); }
 .s-inventarios i.md2 { background: var(--g3); }
-/* Los módulos dentro de la pieza negra: cada uno filtra. */
-.s-inventarios .inv-mods { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: auto; }
-.s-inventarios .inv-mods > div { display: grid; gap: 2px; min-width: 0; padding: 12px 14px; border-radius: 14px; background: var(--h-sub); cursor: pointer; transition: box-shadow .15s; }
-.s-inventarios .inv-mods > div:hover { box-shadow: inset 0 0 0 1.5px var(--h-line); }
-.s-inventarios .inv-mods > div.sel { box-shadow: inset 0 0 0 1.5px var(--acc); }
-.s-inventarios .inv-mods span, .s-inventarios .inv-mods small { font-size: var(--f1); color: var(--h-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.s-inventarios .inv-mods span { display: flex; justify-content: space-between; gap: 6px; }
-.s-inventarios .inv-mods em { font-style: normal; font-weight: 600; color: var(--h-fg); }
-.s-inventarios .inv-mods b { font-size: var(--f3); font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
-.s-inventarios .inv-mods i { height: 4px; margin-top: 8px; border-radius: 2px; background: linear-gradient(to right, var(--h-fg) var(--p), var(--h-line) 0); }
-.s-inventarios .hero button.ins { cursor: pointer; }
-.s-inventarios .hero button.ins:hover { box-shadow: inset 0 0 0 1.5px var(--h-line); }
+/* Leyenda de los gráficos y tarjetas bajas una sobre otra junto a una alta. */
+.inv-ley { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.s-inventarios .inv-pila { display: grid; gap: 16px; align-content: stretch; }
+.s-inventarios .gb-e { max-width: 210px; }
+.s-inventarios .gb-e b { min-width: 0; overflow-wrap: break-word; }
+.s-inventarios .gb-e small { white-space: nowrap; }
+/* Nombre del material primero; el código y el lugar, en pequeño. */
+.s-inventarios .inv-n { font-weight: 600; }
+.s-inventarios .tg td small:not(.bl) { color: var(--ink3); }
+.s-inventarios .tg .ins + small.bl { margin-top: 4px; }
+/* Barras de cambio que se pueden elegir. */
+.s-inventarios .inv-gd .gb-e { display: grid; gap: 0; max-width: 240px; }
+.s-inventarios .inv-gd .gd-f { margin-inline: -8px; padding-inline: 8px; border-radius: 10px; }
+.s-inventarios .inv-gd .gd-f[data-a] { cursor: pointer; }
+.s-inventarios .inv-gd .gd-f[data-a]:hover, .s-inventarios .inv-gd .gd-f.sel { background: var(--sub); }
+.s-inventarios .inv-gd .gd-f.sel { box-shadow: inset 3px 0 0 var(--acc); }
+/* Las listas de la barra se encogen para que todas quepan en un renglón. */
+.s-inventarios .filtros select { min-width: 0; max-width: min(170px, 100%); }
+.s-inventarios .filtros .buscar { min-width: 130px; flex: 1 1 130px; max-width: 240px; }
 /* Evolución: una línea y un punto por corte para cada módulo. */
 .s-inventarios .gl.inv-evo { grid-template-columns: 58px minmax(0, 1fr); min-height: 300px; }
-.s-inventarios .inv-evo path.md1 { stroke: var(--g2); }
+.s-inventarios .inv-evo path.md0 { stroke: var(--g2); }
 .s-inventarios .inv-evo path.md2 { stroke: var(--g3); }
 .s-inventarios .inv-evo .inv-pts { position: absolute; inset: 0 0 28px; pointer-events: none; }
 .s-inventarios .inv-evo .inv-pts i { position: absolute; width: 7px; height: 7px; margin: 0 0 -3.5px -3.5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--card); }
@@ -29,15 +36,6 @@
 .s-inventarios .inv-evo u.inv-fte em { position: absolute; top: 0; font-size: var(--f1); font-style: normal; color: var(--ink3); white-space: nowrap; }
 .s-inventarios .inv-evo u.inv-fte em:first-child { right: 8px; }
 .s-inventarios .inv-evo u.inv-fte em:last-child { left: 8px; }
-/* Concentración: la marca del 80 % del valor. */
-.s-inventarios .gl.inv-par { min-height: 280px; }
-.s-inventarios .inv-par .inv-80 { position: absolute; left: 0; bottom: 28px; height: calc((100% - 28px) * .8); box-sizing: border-box; border-top: 1px dashed var(--acc); border-right: 1px dashed var(--acc); pointer-events: none; }
-.s-inventarios .inv-par .inv-80 i { position: absolute; right: -5px; top: -5px; width: 9px; height: 9px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 3px var(--card); }
-.s-inventarios .inv-par .inv-80 em { position: absolute; left: calc(100% + 12px); top: 6px; font-size: var(--f1); font-style: normal; font-weight: 600; color: var(--ink2); white-space: nowrap; }
-.s-inventarios .inv-par .inv-80.izq em { left: auto; right: 12px; }
-.s-inventarios .inv-px { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; display: flex; align-items: flex-end; justify-content: space-between; font-size: var(--f1); color: var(--ink3); }
-.s-inventarios .riesgo li { grid-template-columns: minmax(0, 1fr) auto; }
-.s-inventarios .riesgo .pie-b { margin-top: 12px; }
 /* Totales de un corte al otro. */
 .s-inventarios .comp th { font-weight: 500; color: var(--ink2); padding-left: 18px; }
 .s-inventarios .comp thead th { padding-left: 10px; }
@@ -45,13 +43,4 @@
 .s-inventarios .comp tr.pri td { font-weight: 600; }
 /* Ventana de equipos: fila de total. */
 #dlg .inv-eq tfoot > * { border-top: 1px solid var(--line2); font-weight: 600; }
-@container vista (max-width: 640px) { .s-inventarios .inv-mods { grid-auto-flow: row; } }
-
-/* En portátil las tres piezas de módulo de la pieza negra aprietan relleno y cifra para no cortarse. */
-@container vista (max-width: 1100px) {
-  .s-inventarios .inv-mods { gap: 6px; }
-  .s-inventarios .inv-mods > div { padding: 10px 9px; }
-  .s-inventarios .inv-mods span { flex-wrap: wrap; gap: 0 4px; white-space: normal; overflow: visible; }
-  .s-inventarios .inv-mods em { flex-basis: 100%; white-space: nowrap; }
-  .s-inventarios .inv-mods b { font-size: var(--f2); }
-}
+@container vista (max-width: 640px) { .s-inventarios .inv-gd .gb-e small { white-space: normal; } .s-inventarios .filtros select { max-width: 100%; } .s-inventarios .filtros .buscar { max-width: none; } }

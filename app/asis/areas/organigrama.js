@@ -171,7 +171,7 @@ export function privado(qn, hayPersona) {
   if (/\bpalabras? claves?\b/.test(qn)) return '';
   if (/\bque (significa|es) (cc|c\.c)\b|\bcentros? de costos?\b/.test(qn)) return '';
   const m = qn.match(PRIV) || qn.match(PAPELES);
-  if (!m) return (hayPersona || /\b(quien|persona|pertenece|de quien)\b/.test(qn)) && /(^|\s)\d[\d.]{6,}(?=\s|$)/.test(qn) ? 'cédulas' : '';
+  if (!m) return (hayPersona || /\b(quien|persona|pertenece|de quien)\b/.test(qn)) && /(^|\s)\d[\d.]{6,}(?=\s|$)/.test(qn.replace(/\b(?:odb|orden(?: de compra)?|mr|contrato|pedido|cert)[\s\-#]*(?:numero |no\.? ?)?\d[\d.]*/g, ' ')) ? 'cédulas' : '';
   const w = m[1];
   return /corr|mail/.test(w) ? 'correos' : /tele|celu|what|contacto/.test(w) || /celular|telefono|contacto/.test(w) ? 'teléfonos' : /clave|contras|pass|token/.test(w) ? 'claves' : /salar|sueld|gana/.test(w) ? 'salarios' : /direccion|datos|edad|cumple|nacim|sangre|eps|civil/.test(w) ? 'datos personales' : 'cédulas';
 }

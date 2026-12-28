@@ -26,9 +26,9 @@
 /* --- Ventana de ingreso --- */
 #dlg.ficha-d.ses-d { width: min(440px, calc(100vw - 32px)); }
 #dlg.ses-d .fd-b { gap: 14px; }
-#dlg .clave { display: block; }
-#dlg .clave input { padding-right: 48px; }
-#dlg .clave .icb { width: 30px; height: 30px; right: 8px; top: 7px; }
+:is(#dlg, .puerta) .clave { display: block; }
+:is(#dlg, .puerta) .clave input { width: 100%; padding-right: 48px; }
+:is(#dlg, .puerta) .clave .icb { width: 30px; height: 30px; right: 8px; top: 7px; }
 #dlg .nota { margin-top: 4px; }
 .ses-l { display: grid; gap: 6px; }
 .ses-l button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); }
@@ -72,3 +72,9 @@
 
 /* La cuenta de quien entró a la página ya está en el menú de la izquierda; arriba solo se repite donde ese menú no cabe. */
 @media (min-width: 861px) { .ses.con-cuenta { display: none; } }
+
+/* Entrada: se ve antes que la app. */
+.puerta { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+.puerta .card { width: 100%; max-width: 400px; display: grid; gap: 26px; padding: 32px; }
+.puerta h1 { margin: 0 0 18px; font-size: var(--f3); font-weight: 600; letter-spacing: -.02em; }
+.puerta .acc .btn { width: 100%; justify-content: center; }

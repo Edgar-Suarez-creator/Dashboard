@@ -7,6 +7,7 @@
 # y reintento · anular · cerrar a mitad · claro y oscuro sin desbordes · 0 errores de consola · 0 peticiones fuera de este servidor.
 import asyncio, base64, datetime, http.server, io, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, urllib.request, zipfile
 import websockets
+http.server.ThreadingHTTPServer.request_queue_size = 256   # con 5, el valor de fábrica, el navegador pierde archivos y la app no abre
 sys.stdout.reconfigure(encoding='utf-8')
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDGE = next((p for p in (os.path.join(os.environ.get(v, ''), 'Microsoft', 'Edge', 'Application', 'msedge.exe') for v in ('ProgramFiles(x86)', 'ProgramFiles')) if os.path.exists(p)), None)
@@ -138,6 +139,7 @@ ROLES = {'admin.prueba': list(HOJAS), 'editor.prueba': ['estaciones'], 'encargad
 
 async def abrir(n, extra='', ruta='inicio'):
     await n.cmd('Page.navigate', {'url': 'about:blank'}); await asyncio.sleep(.3)
+    await n.cmd('Network.setCookie', {'url': n.base, 'name': 'cse-usuario', 'value': 'Prueba'})   # como en Cloudflare: abre sin usuario propio
     await n.cmd('Page.navigate', {'url': f'{n.base}nuevo.html?sim=1{extra}#{ruta}'})
     if not await n.espera("document.querySelector('#vista h1') && document.querySelector('[data-a=ses-entrar]') && !document.querySelector('#vista .cargando')", 25): raise RuntimeError('la app no abrió')
     await n.js(AYUDA)

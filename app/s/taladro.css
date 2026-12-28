@@ -1,52 +1,31 @@
 /* Taladros: lo que solo usa este tablero. Todo va bajo .s-taladro. */
 
-/* Cabecera de una pieza: rótulo a la izquierda, estado a la derecha */
-.s-taladro .tl-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.s-taladro .tl-cab > b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.s-taladro .tl-cab .eti { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.s-taladro .chip.mini { height: 24px; padding: 0 9px; white-space: nowrap; flex: none; }
-
-/* Dónde está cada taladro */
-.s-taladro .tl-now .m { margin: 14px 0 6px; overflow-wrap: anywhere; }
-.s-taladro .tl-d { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: var(--f1); color: var(--ink2); line-height: 1.4; }
-.s-taladro .tl-d + .tl-d { margin-top: 6px; }
-.s-taladro .tl-d .ico { width: 14px; height: 14px; color: var(--ink3); flex: none; }
-.s-taladro .tl-now ul { margin-top: 12px; }
-.s-taladro .tl-now li b { color: var(--ink3); font-weight: 500; }
-.s-taladro .tl-now .nada-g { min-height: 56px; font-size: var(--f1); }
-.s-taladro .tl-now .pie { margin-top: auto; padding-top: 14px; }
-.s-taladro .tl-now > .gpa { margin-top: 8px; }
-
-/* Carriles: la ruta de cada taladro, al ancho de la tarjeta */
-.s-taladro .tl-car { position: relative; min-width: 680px; }
-.s-taladro .tl-cf { display: grid; grid-template-columns: 170px minmax(0, 1fr); min-height: 46px; border-top: 1px solid var(--line); }
-.s-taladro .tl-cf.cab { min-height: 24px; border-top: 0; }
-.s-taladro .tl-ce { display: grid; align-content: center; gap: 1px; padding-right: 12px; font-size: var(--f1); line-height: 1.25; min-width: 0; }
-.s-taladro .tl-ce b { font-weight: 600; }
-.s-taladro .tl-ce small { color: var(--ink3); }
-.s-taladro .tl-ct { position: relative; min-height: 46px; }
-.s-taladro .tl-cf.cab .tl-ct { min-height: 24px; }
-.s-taladro .tl-cf.cab .tl-ct span { position: absolute; top: 0; bottom: 0; display: grid; align-items: center; padding-left: 6px; font-size: var(--f1); color: var(--ink3); white-space: nowrap; overflow: hidden; }
-.s-taladro .tl-cf.cab.tri .tl-ct span { font-weight: 600; color: var(--ink2); }
-.s-taladro .tl-ct.gg-t i { height: 26px; margin-top: -13px; border-radius: 7px; cursor: pointer; }
-.s-taladro .tl-ct.gg-t i.sel { outline: 2px solid var(--ink); outline-offset: 2px; z-index: 1; }
-.s-taladro .tl-cv { position: absolute; left: 170px; right: 0; top: 0; bottom: 0; pointer-events: none; }
-.s-taladro .tl-cv u { position: absolute; top: 24px; bottom: 0; width: 1px; background: var(--line); }
-.s-taladro .tl-cv u.tri { top: 0; background: var(--line2); }
-.s-taladro .tl-cv u.marca { top: 0; background: var(--ink3); pointer-events: auto; }
-.s-taladro .tl-cv u.hoy { top: 0; width: 2px; margin-left: -1px; background: var(--acc); pointer-events: auto; }
-
-/* Clústeres en la ventana */
-.s-taladro .tl-cls { display: grid; grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); gap: 10px; }
-.s-taladro .tl-cz { display: grid; gap: 8px; align-content: start; padding: 12px 14px; border-radius: 14px; background: var(--sub); min-width: 0; transition: box-shadow .15s, opacity .15s; }
-.s-taladro .tl-cz:hover { box-shadow: 0 0 0 1.5px var(--line2); }
-.s-taladro .tl-cz.sel { background: var(--card); box-shadow: 0 0 0 2px var(--acc); }
-.s-taladro .tl-cls.con-sel .tl-cz:not(.sel) { opacity: .55; }
-.s-taladro .tl-cz small { color: var(--ink3); line-height: 1.35; }
-.s-taladro .tl-cz .tl-pie small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.s-taladro .tl-cz .gpa { height: 6px; }
-.s-taladro .tl-cz .tl-cab > b { flex: none; }
-.s-taladro .tl-cz .tl-pie small { flex: 1; min-width: 0; }
+/* Leyendas, unidad, nombres largos y dos tarjetas apiladas al lado de una alta */
+.s-taladro .tl-le { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.s-taladro .tl-u { color: var(--ink3); }
+.s-taladro .gb-e { max-width: 210px; }
+.s-taladro .tl-col { display: grid; gap: 16px; align-content: stretch; grid-template-rows: 1fr auto; }
+.s-taladro .tl-par { grid-template-rows: 1fr 1fr; }
+.s-taladro .tl-par .gb { flex: 1; align-content: space-between; }
+.s-taladro .tg .tl-r, .s-taladro #t-taladro-pz th:last-child { padding-left: 26px; }
+.s-taladro .barra-f select.tf { max-width: 150px; }
+.s-taladro .barra-f .buscar { flex: 0 1 190px; min-width: 130px; }
+/* La línea de hoy pasa por detrás de las barras para que el nombre se lea */
+.s-taladro .gca-t u.hoy { z-index: 0; }
+.s-taladro .gca-b { z-index: 1; }
+@media (max-width: 700px) { .s-taladro .gca-e { max-width: 96px; font-size: var(--f1); } }
+/* Lo que viene: solo el borde. Lo que ya pasó: gris */
+.s-taladro .gca-b.gris { background: var(--g3); color: #111315; }
+.s-taladro .gca-b.tl-prox { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink3); }
+.s-taladro .gca-b.tl-prox.sel { box-shadow: inset 0 0 0 1.5px var(--ink3), 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+.s-taladro .gb-t i.tl-prox { background: var(--track); box-shadow: inset 0 0 0 1.5px var(--line2); }
+/* Diferencia de cada clúster, a los lados de un eje */
+.s-taladro .tl-des .gd-f { margin-inline: -8px; padding-inline: 8px; border-radius: 10px; cursor: pointer; }
+.s-taladro .tl-des .gd-f:hover, .s-taladro .tl-des .gd-f.sel { background: var(--sub); }
+.s-taladro .tl-des .gd-f.sel { box-shadow: inset 3px 0 0 var(--acc); }
+.s-taladro .tl-des i.baja { background: var(--ink); }
+.s-taladro .tl-des i.acento { background: var(--acc); }
+.s-taladro .tl-des i.gris { background: var(--g3); }
 
 /* Línea de tiempo: lo que se añade a la de comun.js */
 .s-taladro .tl-g .gg { margin-inline: 0; padding-inline: 0; cursor: grab; user-select: none; }
@@ -90,7 +69,7 @@
 
 /* Tablas de la comparación: caben sin desplazamiento a lo ancho */
 .s-taladro .tg th, .s-taladro .tg td { padding-inline: 6px; }
-.s-taladro .tg td.tl-eq { white-space: normal; min-width: 120px; }
+.s-taladro .tg td b.mal { color: var(--acc-t); }
 .s-taladro .tg tr > :first-child { padding-left: 0; }
 .s-taladro .tg tr > :last-child { padding-right: 0; }
 .s-taladro .tg .enl-f.tl-fino { font-weight: 500; }

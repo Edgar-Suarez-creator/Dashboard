@@ -1,99 +1,67 @@
 /* Asistencias técnicas: lo que solo usa este tablero. Todo va bajo .s-asistencias o dentro de la ficha (#dlg). */
 
-/* Muestras que amplían el código de color sin salir de él:
-   naranja hueco = programado que ya pasó sin registrar · gris oscuro y hueco gris = partes sin estado. */
-.s-asistencias :is(.gb-p, .gc-b, .gg-t, .gpa) i.gris2, :is(.s-asistencias, #dlg) .mu i.gris2 { background: var(--g2); }
-.s-asistencias :is(.gb-p, .gc-b, .gg-t, .gpa) i.borde { background: none; box-shadow: inset 0 0 0 1.5px var(--acc); }
-.s-asistencias :is(.gb-p, .gc-b, .gg-t) i.resto { background: var(--track); box-shadow: inset 0 0 0 1px var(--line2); }
-.s-asistencias .gb-p i.pend { background: repeating-linear-gradient(135deg, var(--acc) 0 1.5px, transparent 1.5px 5px); outline: 1.5px solid var(--acc); outline-offset: -1.5px; }
-.s-asistencias .gb-p i.hueco, :is(.s-asistencias, #dlg) .mu i.hueco { background: none; outline: 1px dashed var(--g2); outline-offset: -1px; }
-.s-asistencias .mu i.linea { width: 2px; border-radius: 1px; background: var(--acc); }
+/* Muestras que amplían el código de color sin salir de él: programado = hueco con borde negro · dos grises de referencia. */
+.s-asistencias :is(.gb-p, .gc-b) i.gris2, .s-asistencias .gca-b.gris2, :is(.s-asistencias, #dlg) .mu i.gris2 { background: var(--g2); }
+.s-asistencias :is(.gb-p, .gc-b) i.gris, .s-asistencias .gca-b.gris { background: var(--g3); }
+.s-asistencias :is(.gb-p, .gc-b) i.resto, .s-asistencias .gca-b.resto { background: var(--track); box-shadow: inset 0 0 0 1px var(--line2); }
+.s-asistencias :is(.gb-p, .gc-b) i.prog, .s-asistencias .gca-b.prog, :is(.s-asistencias, #dlg) .mu i.prog { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.s-asistencias .as-ley { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.s-asistencias .asist .gb-e { max-width: 270px; flex-direction: column; align-items: flex-start; gap: 0; }
+.s-asistencias .as-col { display: grid; gap: 16px; align-content: stretch; }
+@container vista (min-width: 900px) {
+  .s-asistencias .barra-f .buscar { flex-basis: 170px; }
+  .s-asistencias .barra-f select.tf { max-width: 152px; }
+}
 
-/* Pieza negra: tres valores en una línea cada uno */
-.s-asistencias .hero .trio .dato { white-space: nowrap; }
-
-/* Dona con rayado */
-.s-asistencias .gdn-a p { pointer-events: none; }
-.s-asistencias .gdn circle.t-on, .s-asistencias .gdn i.t-on { stroke: var(--ink); background: var(--ink); }
-.s-asistencias .gdn circle.t-acento, .s-asistencias .gdn i.t-acento { stroke: var(--acc); background: var(--acc); }
-.s-asistencias .gdn circle.t-gris2, .s-asistencias .gdn i.t-gris2 { stroke: var(--g2); background: var(--g2); }
-.s-asistencias .gdn circle.t-gris, .s-asistencias .gdn i.t-gris { stroke: var(--g3); background: var(--g3); }
-.s-asistencias .gdn circle.t-resto, .s-asistencias .gdn i.t-resto { stroke: var(--line2); background: var(--line2); }
-.s-asistencias .gdn i.t-pend { background: repeating-linear-gradient(135deg, var(--acc) 0 1.5px, transparent 1.5px 4px); box-shadow: inset 0 0 0 1.5px var(--acc); }
-.s-asistencias .gdn pattern line { stroke: var(--acc); stroke-width: .6; }
-
-/* Columnas apiladas: muchas semanas caben más juntas; la línea naranja es hoy */
+/* Columnas apiladas: muchas semanas caben más juntas; la línea es hoy */
 .s-asistencias .densa .gc-a { gap: 1px; }
 .s-asistencias .densa .gc-b > div { width: 78%; gap: 2px; }
-.s-asistencias .gc-c.hoy { isolation: isolate; }
-.s-asistencias .gc-c.hoy::after { content: ""; position: absolute; z-index: -1; left: 50%; top: 0; bottom: 28px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--acc); pointer-events: none; }
-.s-asistencias .eje-a .gc.gmes { grid-template-columns: 64px minmax(0, 1fr); }
-.s-asistencias .ley-d { gap: 6px 14px; margin-bottom: 16px; }
+.s-asistencias .gc-c.hoy > span { color: var(--ink); font-weight: 600; }
 
-/* Barras con muchas filas y etiqueta de dos datos */
-.s-asistencias .larga .gb-f { min-height: 32px; }
-.s-asistencias .larga .gb-e { max-width: 230px; }
-.s-asistencias .larga .gb-e b { white-space: nowrap; }
-.s-asistencias .larga .gb-e small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Calendario por asistencia: carriles bajos, para ver muchas a la vez */
+.s-asistencias .as-carr .gca-r { row-gap: 5px; }
+.s-asistencias .as-carr .gca-e { font-size: var(--f1); white-space: nowrap; }
+.s-asistencias .as-carr .gca-t { height: 26px; border-radius: 6px; }
+.s-asistencias .as-carr .gca-t u { top: -5px; }
+.s-asistencias .as-carr .gca-b { top: 5px; height: 16px; min-width: 4px; padding: 0; border-radius: 4px; }
 
-/* Estatus: frente por etapa y semáforo */
-.s-asistencias .cruce thead th { text-align: center; white-space: normal; vertical-align: bottom; line-height: 1.25; }
-.s-asistencias .cruce thead th.g { color: var(--ink); font-weight: 600; box-shadow: inset 0 -1px 0 var(--line2); }
-.s-asistencias .cruce tbody th, .s-asistencias .cruce tfoot th { color: var(--ink); font-weight: 600; }
-.s-asistencias .cruce th small { display: block; font-weight: 500; color: var(--ink3); }
-.s-asistencias .cruce :is(th, td) { padding-inline: 5px; }
-.s-asistencias .cruce td { min-width: 40px; }
-.s-asistencias .cruce thead .mu { flex-direction: column; gap: 4px; white-space: normal; }
-.s-asistencias .cruce td.cero { font-weight: 500; }
+@container vista (max-width: 700px) {
+  .s-asistencias .as-carr .gca-r { min-width: 0; column-gap: 10px; }
+  .s-asistencias .as-carr .gca-e { width: 116px; white-space: normal; line-height: 1.2; }
+}
 
-/* Indicadores por frente */
-.s-asistencias .pf :is(th, td) { padding-inline: 6px; }
-.s-asistencias .pf tr > :first-child { padding-left: 0; }
-.s-asistencias .pf tr > :last-child { padding-right: 0; }
-.s-asistencias .pf tbody th { font-weight: 500; color: var(--ink2); white-space: normal; }
-.s-asistencias .pf td:last-child { font-weight: 600; }
-.s-asistencias .card.arriba { align-self: start; }
-
-/* Bitácora: el ancho es para la nota */
-@container vista (max-width: 940px) { .s-asistencias .tg td.as-a small.bl { white-space: normal !important; } }
-.s-asistencias .tg:not(.apila) td.as-a + td.ancha:last-child { width: 64%; }
-
-/* Checklist en la tabla y uso de días de un contrato */
+/* Documentos de una asistencia en la tabla */
 .s-asistencias .chk { display: inline-flex; gap: 3px; vertical-align: middle; }
 .s-asistencias .chk i { width: 9px; height: 9px; border-radius: 3px; background: var(--track); box-shadow: inset 0 0 0 1px var(--line2); }
 .s-asistencias .chk i.si { background: var(--ink); box-shadow: none; }
 .s-asistencias .chk i.no { background: var(--acc); box-shadow: none; }
 .s-asistencias .chk i.na { background: var(--g3); box-shadow: none; }
-.s-asistencias .uso { display: inline-flex; width: 96px; vertical-align: middle; }
 
 /* Tablas: columnas que parten línea, para que la tabla quepa sin desplazarse */
-.s-asistencias .tg td.as-w { white-space: normal; min-width: 160px; }
-.s-asistencias .tg td.as-u { white-space: normal; min-width: 110px; }
-.s-asistencias .tg td.as-q { white-space: normal; min-width: 170px; font-size: var(--f1); line-height: 1.45; color: var(--ink2); }
-.s-asistencias :is(#t-asi, #t-asi-con) .tabla :is(th, td) { padding-inline: 8px; }
-.s-asistencias :is(#t-asi, #t-asi-con) .tabla tr > :first-child { padding-left: 0; }
-.s-asistencias :is(#t-asi, #t-asi-con) .tabla tr > :last-child { padding-right: 0; }
-.s-asistencias .tg td.as-a small.bl { white-space: nowrap; }
+.s-asistencias .tg td.as-w { white-space: normal; min-width: 210px; }
+.s-asistencias .tg td.as-w .enl-f { text-align: left; }
+.s-asistencias .tg td.as-u { white-space: normal; min-width: 130px; }
+.s-asistencias .tg td.as-q { white-space: normal; min-width: 170px; line-height: 1.45; }
+.s-asistencias .tg td.as-a { white-space: normal; min-width: 240px; }
+.s-asistencias .tg:not(.apila) td.as-a + td.ancha:last-child { width: 60%; }
 .s-asistencias .tg td .mu { vertical-align: middle; }
 
-/* Cifras de «Lo que hemos hecho» */
-.s-asistencias .logros .fd-d { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.s-asistencias .logros .fd-d dd { font-size: var(--f3); letter-spacing: -.015em; }
+/* Quién entra pronto y qué le falta */
+.s-asistencias .as-ent { display: grid; gap: 2px; margin: 0 -10px; }
+.s-asistencias .as-ent li { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 14px; padding: 12px 10px; border-radius: 12px; cursor: pointer; }
+.s-asistencias .as-ent li:hover { background: var(--sub); }
+.s-asistencias .as-ent li + li { border-top: 1px solid var(--line); border-radius: 0; }
+.s-asistencias .as-ent small { display: block; margin-top: 2px; color: var(--ink3); }
+.s-asistencias .as-ent small.mal { color: var(--acc-t); }
 
-/* Notas con fecha: últimos movimientos, próximos ingresos y bitácora de la ficha */
-.as-mov { display: grid; gap: 2px; }
-.as-mov li { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 12px; padding: 9px 10px; border-radius: 10px; }
-.as-mov li + li { box-shadow: 0 -1px 0 var(--line); }
-.as-mov li[data-a]:hover { background: var(--sub); }
-.as-mov li > b { font-size: var(--f1); font-weight: 600; color: var(--ink3); white-space: nowrap; }
-.as-mov p { font-size: var(--f1); line-height: 1.45; overflow-wrap: anywhere; color: var(--ink); }
-.as-mov p small { display: block; margin-top: 2px; color: var(--ink2); }
-.s-asistencias .as-mov.as-rollo { max-height: 452px; overflow: auto; margin-inline: -10px; }
-.s-asistencias .as-mov div { display: grid; gap: 4px; min-width: 0; }
-.s-asistencias .as-pi { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--f1); }
-.s-asistencias .as-pi .mu { font-weight: 600; color: var(--ink); }
-.s-asistencias .as-pi > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink3); }
-.s-asistencias .as-pi:hover .mu { text-decoration: underline; text-underline-offset: 3px; }
+/* Notas con fecha en la ficha */
+#dlg .as-mov { display: grid; gap: 2px; }
+#dlg .as-mov li { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 12px; padding: 9px 10px; border-radius: 10px; }
+#dlg .as-mov li + li { box-shadow: 0 -1px 0 var(--line); }
+#dlg .as-mov li[data-a]:hover { background: var(--sub); }
+#dlg .as-mov li > b { font-size: var(--f1); font-weight: 600; color: var(--ink3); white-space: nowrap; }
+#dlg .as-mov p { font-size: var(--f1); line-height: 1.45; overflow-wrap: anywhere; color: var(--ink); }
+#dlg .as-mov p small { display: block; margin-top: 2px; color: var(--ink2); }
 
 /* Ficha de la asistencia */
 #dlg .as-mov { margin-inline: -10px; }
@@ -106,6 +74,3 @@
 #dlg .as-pasos .as-no i { border: 1.5px dashed var(--acc); color: var(--acc-t); }
 #dlg .as-pasos small { color: var(--ink3); }
 #dlg .as-marcas { gap: 6px 14px; margin-top: 14px; }
-
-/* El código de la asistencia (AT-001) no se parte en dos renglones. */
-.s-asistencias .tg td:first-child .enl-f { white-space: nowrap; }

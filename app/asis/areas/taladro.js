@@ -10,7 +10,7 @@ const ir = (e, tabla, ficha) => ({ sec: 'planeacion', tab: 'taladro', e: { tab: 
 const irClu = g => ir({ [`ab:${g.key}`]: '1' }, { q: '', f: { cl: g.cluster } });
 const irTal = k => ({ ...ir({}, { q: '', f: { tal: k } }), foco: false });
 const irPozo = r => ir({}, null, { id: String(r.id), tipo: '' });
-const irCmp = f => ({ sec: 'planeacion', tab: 'taladro', e: { tab: 'cmp', ...(f.tol != null ? { tol: String(f.tol) } : {}) }, tabla: { id: 'taladro-pz', q: f.q || '', f: { ...(f.tal ? { tal: f.tal } : {}), ...(f.res ? { res: f.res } : {}) } }, foco: true });
+const irCmp = f => ({ sec: 'planeacion', tab: 'taladro', e: { tab: 'cmp', vc: '', ...(f.tol != null ? { tol: String(f.tol) } : {}) }, tabla: { id: 'taladro-pz', q: f.q || '', f: { ...(f.tal ? { tal: f.tal } : {}), ...(f.res ? { res: f.res } : {}) } }, foco: true });
 const irRuta = (f = {}, q = '') => ({ sec: 'planeacion', tab: 'taladro', e: { tab: 'ruta' }, tabla: { id: 'taladro-ruta', q, f } });
 const irRcl = c => ({ sec: 'planeacion', tab: 'taladro', e: { tab: 'ruta' }, ficha: { id: String(c.id), tipo: 'rcl' } });
 const R = (D, x) => arma({ tablero: TAB, corte: D.corte, ...x });
@@ -416,7 +416,7 @@ function destinos(D) {
     d(['ruta de taladros', 'secuencia de clusteres', 'clusteres en la ventana', 'donde esta cada taladro'], 'Ruta de taladros', ir({})),
     { ...d(['linea de tiempo por taladro', 'gantt de taladros', 'cronograma de taladros', 'linea de tiempo', 'cronograma', 'gantt'], 'Línea de tiempo por taladro', ir({ sc: null }, {})), primero: true, otras: ['Muéstreme la línea de tiempo de estaciones', 'Muéstreme la línea de tiempo de la ruta al arranque', 'Muéstreme la línea de tiempo del panorama'] },
     d(['ruta de construccion', 'timeline de construccion'], 'Ruta de construcción', e('ruta', { sc: null })), d(['toda la ruta de construccion', 'ruta de construccion desde el inicio'], 'Toda la ruta de construcción', e('ruta', { desde: 'todo', sc: null })), d(['ruta de construccion desde 2026'], 'Ruta de construcción desde 2026', e('ruta', { desde: '2026', sc: null })), d(['ruta de construccion desde hoy'], 'Ruta de construcción desde un mes antes de hoy', e('ruta', { desde: 'hoy', sc: null })),
-    d(['comparacion', 'comparacion de rutas', 'comparacion de las dos rutas', 'comparacion ryc y construccion', 'ryc vs construccion'], 'Comparación', e('cmp')), d(['diferencias por pozo'], 'Diferencias por pozo', irCmp({})), d(['diferencias por cluster'], 'Diferencias por clúster', { ...e('cmp'), tabla: { id: 'taladro-cl' }, foco: true }),
+    d(['comparacion', 'comparacion de rutas', 'comparacion de las dos rutas', 'comparacion ryc y construccion', 'ryc vs construccion'], 'Comparación', e('cmp')), d(['diferencias por pozo'], 'Diferencias por pozo', irCmp({})), d(['diferencias por cluster'], 'Diferencias por clúster', { sec: 'planeacion', tab: 'taladro', e: { tab: 'cmp', vc: 'cl' }, tabla: { id: 'taladro-cl' }, foco: true }),
     ...TOL.map(([v, t]) => d([`comparacion con tolerancia de ${v} dias`, `tolerancia ${v}`], `Comparación con tolerancia de ${t}`, e('cmp', { tol: v }))),
     d(['vendors en la linea de tiempo', 'entrada de vendors'], 'Entrada de vendors', ir({ vend: true }, {})), d(['quitar vendors'], 'Línea de tiempo sin vendors', ir({ vend: false }, {})),
     // Órdenes sin nombre de tablero: valen para la línea de tiempo que esté abierta.

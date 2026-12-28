@@ -8,6 +8,7 @@
 import asyncio, base64, functools, json, os, re, shutil, subprocess, sys, tempfile, threading, urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import websockets
+ThreadingHTTPServer.request_queue_size = 256   # con 5, el valor de fábrica, el navegador pierde archivos y la app no abre
 sys.stdout.reconfigure(encoding='utf-8')
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OPC = dict(a[2:].split('=', 1) for a in sys.argv[1:] if a.startswith('--') and '=' in a)
@@ -33,7 +34,7 @@ class Nav:
             except Exception: await asyncio.sleep(.3)
         await asyncio.sleep(1.2); t = json.load(urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{p}/json/new?about:blank', method='PUT')))
         self.ws = await websockets.connect(t['webSocketDebuggerUrl'], max_size=None); self.n = 0; self.errores = []; self.base = []
-        for m, q in [('Page.enable', {}), ('Runtime.enable', {}), ('Log.enable', {}), ('Network.enable', {}), ('Network.setBlockedURLs', {'urls': ['*supabase.co/*', '*supabase.in/*']})]: await self.cmd(m, q)
+        for m, q in [('Page.enable', {}), ('Runtime.enable', {}), ('Log.enable', {}), ('Network.enable', {}), ('Network.setBlockedURLs', {'urls': ['*supabase.co/*', '*supabase.in/*']}), ('Emulation.setEmulatedMedia', {'features': [{'name': 'prefers-reduced-motion', 'value': 'reduce'}]})]: await self.cmd(m, q)
         return self
     async def __aexit__(self, *a):
         try: await self.cmd('Browser.close')

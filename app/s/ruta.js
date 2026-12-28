@@ -2,9 +2,9 @@
 // Los semáforos, las alertas y la preparación vienen calculados en DATA de la página publicada; aquí se muestran, se filtran y se detallan.
 // Inventario de funciones que cumple: inventario/02_ruta_arranque.md
 import { h, ico, num, mu, filtra } from '../util.js';
-import { barras, partida } from '../graficos.js';
+import { barras, carriles, series } from '../graficos.js';
 import { tarjetaTabla, barraFiltros, filtrar, estadoTabla, opciones } from '../tabla.js';
-import { tarjeta, nada, pestanas, selector, datos, ficha as ventana, gantt, fechaCorta, masDias, plural, abre, boton, MESES } from '../comun.js';
+import { cifra, tarjeta, nada, pestanas, selector, datos, ficha as ventana, fechaCorta, masDias, diasEntre, suma, plural, abre, boton, MESES } from '../comun.js';
 import { porHref } from '../secciones.js';
 
 export const estilos = true;
@@ -112,179 +112,201 @@ export async function cargar({ texto: leer, constante, tablero }) {
     r.vk = (fin && fin < hoy ? '2' : '1') + (fin || '9999') + (cs.pron || '');   // orden de la tabla de ventanas
     ((r.det || {}).trk || []).forEach(e => { e.al = (e.al || []).map(conFechas); });
   });
-  return { ...D, hoy, base: D.locs.filter(r => r.base), rutaT: D.locs.filter(r => r.ruta && r.S.prog.ini).sort((a, b) => a.S.prog.ini.localeCompare(b.S.prog.ini)),
-    desde: `${masDias(hoy, -182).slice(0, 7)}-01` };   // la línea de tiempo arranca en el mes de hace 182 días, completo
+  return { ...D, hoy, base: D.locs.filter(r => r.base), rutaT: D.locs.filter(r => r.ruta && r.S.prog.ini).sort((a, b) => a.S.prog.ini.localeCompare(b.S.prog.ini)) };
 }
 
-export const cabecera = c => `<span class="eti" data-tip="${h(FUENTES.map(([k, n]) => `${n} ${fechaFuente(c.D.meta.fuentes[k])}`).join(' · '))}">${ico('reloj')}Actualizado ${h(fechaCorta(c.D.hoy))}</span>`;
+export const cabecera = c => `<span class="eti" data-tip="${h(FUENTES.map(([k, n]) => `${n} ${fechaFuente(c.D.meta.fuentes[k])}`).join(' · '))}">${ico('reloj')}Actualizado ${h(fechaCorta(c.D.hoy))}</span>${c.clave === T ? `<button class="btn" ${abre('reglas')}>${ico('info')}Reglas y fuentes</button>` : ''}`;
 
 // --- Piezas pequeñas -----------------------------------------------------------------
 const estado = (st, t) => `<span class="rt-c ${st}">${h(t)}</span>`;
 const barra = (n, cls) => `<span class="bala"><i class="${cls}" style="width:${Math.max(0, Math.min(100, n || 0))}%"></i></span>`;
 const prep = n => n == null ? '—' : `<span class="rt-pp">${barra(n, n >= 80 ? '' : n >= 50 ? 'pend' : 'tarde')}<b>${num(n)} %</b></span>`;
-const LEY_PREP = `${mu('on', '80 % o más')}${mu('pend', '50 a 79 %')}${mu('acento', 'Menos de 50 %')}`;
 const alertasDe = r => `<ul class="rt-als">${r.al.map(a => `<li ${abre(r.i, CAT_ETAPA[a[1]] || '')} ${boton}>${mu(a[0] === 'bad' ? 'acento' : 'pend', a[1])}<span>${h(a[2])}</span></li>`).join('')}</ul>`;
-const celda = (r, s) => { const st = r.S[s.k].st, t = r.tx[s.k]; return st === 'na' || !EST[st] ? '<span class="rt-c na">—</span>'
-  : `<button class="rt-c ${st}" ${abre(r.i, s.k)} data-tip="${h(`${s.t} · ${EST[st]} · ${t.l}`)}">${h(t.c)}</button>${s.k === 'cons' && r.S.cons.pron ? `<small class="bl">${fc(r.S.cons.pron)}</small>` : ''}`; };
+const ley = (...x) => `<span class="rt-ley">${x.join('')}</span>`;
+const alClic = (f, k, x) => ({ sel: f[k] === String(x), attr: filtra(T, k, x) });
+// Una etapa en la matriz: solo la que bloquea lleva texto, para que se vea de lejos dónde se traba.
+const celda = (r, s) => { const st = r.S[s.k].st, t = r.tx[s.k], rot = h(`${r.loc} · ${s.t} · ${EST[st] || EST.na} · ${t.l}`); return st === 'na' || !EST[st] ? '<span class="rt-na">—</span>'
+  : `<button class="${st === 'bad' ? 'rt-c bad' : `rt-pt ${st}`}" ${abre(r.i, s.k)} data-tip="${rot}" aria-label="${rot}">${st === 'bad' ? h(t.c) : ''}</button>`; };
+// La fecha que manda en la locación: llegada del taladro, fin del cronograma de estaciones o entrega de construcción.
 function fechaClave(r) {
-  // La fecha que manda en la locación y qué es: llegada del taladro, fin del cronograma de estaciones o entrega de construcción.
   const cs = r.S.cons, p = r.S.prog, tip = [];
   if (p.tipo === 'taladro') tip.push(`${p.taladro.join(', ')}: ${rango(p.ini, p.fin)}`);
   if (p.tipo === 'cronograma') tip.push(`Cronograma de estaciones: fin ${fechaCorta(p.fin)}`);
   if (cs.st !== 'na') tip.push(`Construcción ${cs.done ? 'entregada el' : 'con entrega el'} ${fechaCorta(cs.pron)}`);
-  const [f, t] = p.tipo === 'taladro' ? [p.ini, p.taladro.join(', ')] : p.tipo === 'cronograma' ? [p.fin, 'Fin del cronograma'] : cs.st !== 'na' ? [cs.pron, cs.done ? 'Construcción entregada' : 'Entrega de construcción'] : [];
-  return t ? `<span class="rt-fk" data-tip="${h(tip.join(' · '))}"><b>${fc(f)}</b><span>${h(t)}</span></span>` : '—';
+  const [f, t] = p.tipo === 'taladro' ? [p.ini, `Taladro${p.fin >= HOY.v && p.dias > 0 ? ` en ${plural(p.dias, 'día', 'días')}` : p.fin < HOY.v ? ' ya pasó' : ' en sitio'}`] : p.tipo === 'cronograma' ? [p.fin, 'Fin del cronograma'] : cs.st !== 'na' ? [cs.pron, cs.done ? 'Obra entregada' : 'Entrega de obra'] : [];
+  return t ? `<span class="rt-fk" data-tip="${h(tip.join(' · '))}"><b>${fc(f)}</b><small>${h(t)}</small></span>` : '—';
 }
+const HOY = { v: '' };
 
 // --- Tablas y filtros ---------------------------------------------------------------
 const LOC = { k: 'loc', t: 'Locación', val: r => r.loc, html: r => `<button class="enl-f" ${abre(r.i)}>${h(r.loc)}</button><small class="bl">${h(r.fr)}</small>` };
-const PREP = { k: 'ready', t: 'Preparación', val: r => r.ready, html: r => prep(r.ready) };
-const TAL = { k: 'tal', t: 'Taladro llega', val: r => r.S.prog.ini, html: r => fc(r.S.prog.ini) };
+const PREP = { k: 'ready', t: 'Preparación', n: 1, val: r => r.ready, html: r => r.ready == null ? '—' : `${num(r.ready)} %` };
+const TAL = { k: 'tal', t: 'Taladro llega', val: r => r.S.prog.ini, html: r => r.S.prog.ini ? `<b>${fc(r.S.prog.ini)}</b><small class="bl">${h(r.tx.prog.c)}</small>` : '—' };
 const fila = r => `class="clic" ${abre(r.i)}`;
-const COLS = [LOC, PREP,
-  { k: 'al', t: 'Alertas', val: r => r.nb * 1000 + r.al.length, html: r => r.al.length ? `<span class="rt-c ${r.nb ? 'bad' : 'warn'}" data-tip="${h(`${plural(r.nb, 'bloquea', 'bloquean')} el arranque · ${num(r.nw)} de atención`)}">${num(r.al.length)}</span>` : '<span class="rt-c na">0</span>' },
-  ...ETAPAS.map(s => ({ k: s.k, t: s.c, val: r => RANGO[r.S[s.k].st], html: r => celda(r, s) })),
-  { k: 'clave', t: 'Fecha clave', val: r => r.clave, html: fechaClave }];
-const COLS_AL = [LOC, TAL, PREP,
-  { k: 'nb', t: 'Bloquean', n: 1, val: r => r.nb * 1000 + r.al.length, html: r => r.nb ? `<span class="rt-c bad">${num(r.nb)}</span>` : '0' },
-  { k: 'nw', t: 'Atención', n: 1, val: r => r.nw, html: r => r.nw ? `<span class="rt-c warn">${num(r.nw)}</span>` : '0' },
-  { k: 'lista', t: 'Alertas', clase: 'ancha', html: alertasDe }];
+// En campo solo informa e IDA no tiene datos: ninguna traba una locación. Las dos siguen en la ficha.
+const TRABAN = ETAPAS.filter(s => !s.off && s.k !== 'inv');
+const COLS = [LOC, { k: 'clave', t: 'Fecha clave', val: r => r.clave, html: fechaClave }, PREP,
+  { k: 'al', t: 'Alertas', n: 1, val: r => r.nb * 1000 + r.al.length, html: r => `<span data-tip="${h(`${plural(r.nb, 'bloquea', 'bloquean')} el arranque · ${num(r.nw)} de atención`)}">${num(r.al.length)}</span>` },
+  ...TRABAN.map(s => ({ k: s.k, t: s.c, clase: 'et', val: r => RANGO[r.S[s.k].st], html: r => celda(r, s) }))];
+const COLS_AL = [LOC, TAL,
+  { k: 'nb', t: 'Bloquean', n: 1, val: r => r.nb * 1000 + r.al.length, html: r => num(r.nb) },
+  { k: 'nw', t: 'Atención', n: 1, val: r => r.nw, html: r => num(r.nw) },
+  { k: 'lista', t: 'Qué hay que resolver', clase: 'ancha', html: r => { const ver = [...r.al].sort((a, b) => (b[0] === 'bad') - (a[0] === 'bad')).slice(0, 4), mas = r.al.length - ver.length;
+    return `${alertasDe({ ...r, al: ver })}${mas ? `<button class="enl-f rt-mas" ${abre(r.i)}>${plural(mas, 'alerta más', 'alertas más')}</button>` : ''}`; } }];
 const COLS_VT = [LOC,
-  { k: 'est', t: 'Estado', val: r => r.vt.r, html: r => estado(r.vt.st, r.vt.t) },
-  { k: 'dias', t: 'Días de ventana', val: r => r.vk, html: r => r.vt.dias == null ? '—' : r.vt.dias < 90 ? `<span class="rt-c ${r.vt.dias < 30 ? 'bad' : 'warn'}">${num(r.vt.dias)}</span>` : `<b>${num(r.vt.dias)}</b>` },
-  { k: 'cons', t: 'Construcción', val: r => r.S.cons.st === 'na' ? null : r.S.cons.ejec, html: r => { const cs = r.S.cons; return cs.st === 'na' ? '<span class="rt-c na">Sin cronograma</span>'
-    : `<span class="rt-pp">${barra(cs.ejec, cs.done ? '' : cs.st === 'bad' ? 'tarde' : 'pend')}<b>${num(cs.ejec)} %</b></span><small class="bl">${v((cs.al || []).join(', '))}</small>`; } },
-  { k: 'ent', t: 'Entrega', val: r => r.S.cons.pron, html: r => r.S.cons.st === 'na' ? '—' : `${fc(r.S.cons.pron)}<small class="bl">${r.S.cons.done ? 'Entregada' : 'Pronóstico'}</small>` },
-  TAL,
-  { k: 'comp', t: '1.er completamiento', val: r => r.S.prog.comp1, html: r => fc(r.S.prog.comp1) },
-  { k: 'eq', t: 'Equipos en campo', n: 1, val: r => r.S.inv.n || 0, html: r => `${r.S.inv.n ? num(r.S.inv.n) : '—'}${r.S.trk.pend ? `<small class="bl">${num(r.S.trk.pend)} por llegar</small>` : ''}` }];
+  { k: 'est', t: 'Qué hacer', val: r => r.vt.r, html: r => mu(TONO[r.vt.st], VT[r.vt.r]) },
+  { k: 'dias', t: 'Días para preparar', n: 1, val: r => r.vt.dias, html: r => r.vt.dias == null ? '—' : `<b>${num(r.vt.dias)}</b>` },
+  { k: 'ent', t: 'Entrega de obra', val: r => r.S.cons.pron, html: r => { const cs = r.S.cons; return cs.st === 'na' ? '<span class="rt-na">Sin cronograma</span>' : `<b>${fc(cs.pron)}</b><small class="bl">${cs.done ? 'Entregada' : `${num(cs.ejec)} % ejecutado`} · ${v((cs.al || []).join(', '))}</small>`; } },
+  { k: 'tal', t: 'Taladro llega', val: r => r.S.prog.ini, html: r => r.S.prog.ini ? `<b>${fc(r.S.prog.ini)}</b>${r.S.prog.comp1 ? `<small class="bl">Completa ${fc(r.S.prog.comp1)}</small>` : ''}` : '—' },
+  { k: 'eq', t: 'Equipos por llegar', n: 1, val: r => r.S.trk.pend || 0, html: r => `${num(r.S.trk.pend || 0)}<small class="bl">${num(r.S.inv.n || 0)} en campo</small>` }];
+
+// Qué hacer en cada locación según su ventana de preparación (el orden es el de estadoVentana).
+const VT = { 1: 'Adelantar la obra', 2: 'Preparar ya', 3: 'Esperar la entrega', 4: 'Llevar los equipos', 5: 'Lista para preparar', 6: 'Entregada, sin taladro', 7: 'Ya se completó', 8: 'El taladro ya pasó' };
+const TONO = { bad: 'acento', warn: 'pend', ok: 'on', info: 'gris' };
+// Cuándo llega el taladro, por rango de días.
+const PLAZO = [['0', 'En sitio', -1e9, 0], ['30', '1 a 30 días', 1, 30], ['90', '31 a 90 días', 31, 90], ['180', '91 a 180 días', 91, 180], ['mas', 'Más de 180', 181, 1e9]];
+const plazoDe = r => { const p = r.S.prog; return p.tipo !== 'taladro' || (p.fin && p.fin < HOY.v) ? '' : PLAZO.find(x => p.dias >= x[2] && p.dias <= x[3])[0]; };
 
 function def(c) {
   const D = c.D, e = estadoTabla(c.v, T);
   return {
-    id: T, cosa: 'locaciones', titulo: 'Matriz por locación', icono: 'tabla', filas: e.f.alc ? D.locs : D.base, por: 25, sinBarra: true, clase: 'rt-mx', cols: COLS, fila, vacio: 'Sin locaciones con este filtro',
+    id: T, cosa: 'locaciones', titulo: 'Cómo va cada locación', icono: 'tabla', filas: e.f.alc ? D.locs : D.base, por: 15, sinBarra: true, clase: 'rt-mx', cols: COLS, fila, vacio: 'Sin locaciones con este filtro',
+    cabecera: ley(mu('acento', 'Bloquea'), mu('pend', 'En curso'), mu('on', 'Listo')),
     filtros: [
       { k: 'fr', t: 'Frente', ops: opciones(D.locs, r => r.fr), test: (r, x) => r.fr === x },
       // Sin elegir nada se ve la ruta del taladro, las estaciones y lo que sigue en construcción.
-      { k: 'alc', t: 'Ruta, estaciones y en construcción', ops: [['todas', 'Todas las locaciones'], ['alertas', 'Solo con alertas']], test: (r, x) => x !== 'alertas' || r.al.length > 0 },
-      { k: 'etapa', t: 'Etapa que bloquea', ops: ETAPAS.filter(s => !s.off).map(s => [s.k, s.t]), test: (r, x) => !!r.S[x] && r.S[x].st === 'bad' },
+      { k: 'alc', t: 'Locaciones', ops: [['todas', 'Todas las locaciones'], ['alertas', 'Solo con alertas']], test: (r, x) => x !== 'alertas' || r.al.length > 0 },
+      { k: 'tal', t: 'Taladro', ops: opciones(D.locs, r => r.S.prog.tipo === 'taladro' ? r.S.prog.taladro : []), test: (r, x) => r.S.prog.tipo === 'taladro' && r.S.prog.taladro.includes(x) },
+      { k: 'ali', t: 'Contratista', ops: opciones(D.locs, r => r.S.cons.al || []), test: (r, x) => (r.S.cons.al || []).includes(x) },
+      { k: 'etapa', t: 'Frenada en', ops: TRABAN.map(s => [s.k, s.t]), nombre: k => etapaDe(k).t, test: (r, x) => !!r.S[x] && r.S[x].st === 'bad' },
       { k: 'cat', t: 'Alerta de', oculto: true, ops: CATS.map(k => [k, k]), nombre: k => k, test: (r, x) => r.al.some(a => a[1] === x) },
+      { k: 'loc', t: 'Locación', oculto: true, ops: opciones(D.locs, r => r.loc), test: (r, x) => r.loc === x },
+      { k: 'plazo', t: 'Llegada del taladro', oculto: true, ops: PLAZO.map(p => [p[0], p[1]]), test: (r, x) => plazoDe(r) === x },
+      { k: 'vta', t: 'Qué hacer', oculto: true, ops: Object.entries(VT), test: (r, x) => String(r.vt.r) === x },
     ],
+    chips: [{ k: 'blo', t: 'Con bloqueo', test: r => r.nb > 0 }],
     busca: r => r.loc,
   };
 }
 
-// --- Etapas: las cifras de toda la ruta. Un clic deja las locaciones que esa etapa bloquea -------
-function etapas(c, F, f, x) {
-  const D = c.D, t = D.tot, fe = F('etapa'), de = (a, b) => `${num(a)} de ${num(b)}`, por = (a, b) => b ? Math.round(100 * a / b) : 0;
-  // v: cifra · s: qué cuenta · x: lo que la acompaña · g: reparto [valor, color, nombre] · tip: todo junto
+// --- Totales de cada etapa en todo el campo: van en la ventana de reglas y fuentes --------------
+function totales(D) {
+  const t = D.tot, de = (a, b) => `${num(a)} de ${num(b)}`, por = (a, b) => b ? ` (${Math.round(100 * a / b)} %)` : '';
   const P = {
-    trk: { v: num(t.trk.rec), s: `de ${num(t.trk.n)} recibidos`, x: `${num(t.trk.late)} tarde · ${num(t.trk.sc)} sin compra`, tip: `${de(t.trk.rec, t.trk.n)} equipos recibidos · ${plural(t.trk.late, 'tarde o vencido', 'tarde o vencidos')} · ${num(t.trk.sc)} sin compra`,
-      g: [[t.trk.rec, 'on', 'Recibidos'], [t.trk.pend - t.trk.sc, 'pend', 'Por llegar, con compra'], [t.trk.sc, 'acento', 'Sin compra']] },
-    inv: { v: num(t.inv.trk + t.inv.bod), s: 'equipos en campo', x: `${num(t.inv.bod)} de ellos en bodega`, tip: `${num(t.inv.trk)} recibidos en sitio según tracking · ${num(t.inv.bod)} en bodega según inventario`, g: [[t.inv.trk, 'on', 'Recibidos en sitio'], [t.inv.bod, 'gris', 'En bodega']] },
-    pre: { v: num(t.pre.n - t.pre.hc1), s: 'en preservación', x: `${plural(t.pre.venc, 'vencida', 'vencidas')} · ${num(t.pre.pend)} pend.`, tip: `${num(t.pre.n - t.pre.hc1)} equipos en preservación · ${plural(t.pre.venc, 'rutina vencida', 'rutinas vencidas')} · ${plural(t.pre.pend, 'rutina pendiente', 'rutinas pendientes')}`,
-      g: [[t.pre.n - t.pre.hc1, 'on', 'En preservación'], [t.pre.hc1, 'gris', 'Ya entregados a operaciones (HC1)']] },
-    cons: { v: num(t.cons.ok), s: `de ${num(t.cons.n)} entregadas`, x: `${num(t.cons.tarde)} con taladro antes`, tip: `${de(t.cons.ok, t.cons.n)} locaciones entregadas por construcción · ${num(t.cons.tarde)} con el taladro antes de la entrega`,
-      g: [[t.cons.ok, 'on', 'Entregadas'], [t.cons.n - t.cons.ok - t.cons.tarde, 'pend', 'En curso'], [t.cons.tarde, 'acento', 'Taladro antes de la entrega']] },
-    prog: { v: num(t.prog.cl), s: 'clústeres en ruta', x: `${num(t.prog.activos)} con taladro hoy`, tip: `${num(t.prog.cl)} clústeres en la ruta del taladro · ${num(t.prog.activos)} con taladro hoy` },
-    ac1: { v: `${por(t.ac1.ok, t.ac1.n)} %`, s: `de ${num(t.ac1.n)} cerrados`, x: `${num(t.ac1.n - t.ac1.ok)} sin cerrar`, tip: `${de(t.ac1.ok, t.ac1.n)} AC1 cerrados · Exteriores y Facilidades`, g: [[t.ac1.ok, 'on', 'Cerrados'], [t.ac1.n - t.ac1.ok, 'pend', 'Sin cerrar']] },
-    hc1: { v: `${por(t.hc1.ok, t.hc1.n)} %`, s: `de ${num(t.hc1.n)} entregados`, x: `${num(t.hc1.n - t.hc1.ok)} sin entregar`, tip: `${de(t.hc1.ok, t.hc1.n)} HC1 entregados · Exteriores y Facilidades`, g: [[t.hc1.ok, 'on', 'Entregados'], [t.hc1.n - t.hc1.ok, 'pend', 'Sin entregar']] },
-    dos: { v: `${por(t.dos.ok, t.dos.n)} %`, s: `de ${num(t.dos.n)} entregados`, x: `${plural(t.dos.dev, 'devuelto', 'devueltos')} · ${num(t.dos.crit)} QA crít.`, tip: `${de(t.dos.ok, t.dos.n)} dossieres entregados o avalados · ${num(t.dos.dev)} devueltos · ${num(t.dos.crit)} QA críticos`,
-      g: [[t.dos.ok, 'on', 'Entregados o avalados'], [t.dos.n - t.dos.ok - t.dos.dev, 'pend', 'Pendientes'], [t.dos.dev, 'acento', 'Devueltos']] },
-    gar: { v: num(t.gar.ab), s: `abiertas de ${num(t.gar.n)}`, x: plural(t.gar.n - t.gar.ab, 'cerrada', 'cerradas'), tip: `${plural(t.gar.ab, 'garantía abierta', 'garantías abiertas')} de ${num(t.gar.n)}`, g: [[t.gar.n - t.gar.ab, 'on', 'Cerradas'], [t.gar.ab, 'acento', 'Abiertas']] },
-    ida: { v: '—', s: 'por integrar', x: 'RBI / RCM', tip: 'RBI / RCM: falta el listado por locación o TAG' },
-    qa: { v: num(t.qa.asp + t.qa.ncr + t.qa.sol), s: 'abiertos', x: `${num(t.qa.ncr)} NCR · ${num(t.qa.asp)} asp. · ${num(t.qa.sol)} sol.`, tip: `Abiertos: ${num(t.qa.ncr)} NCR · ${plural(t.qa.asp, 'aspecto', 'aspectos')} · ${plural(t.qa.sol, 'solicitud técnica', 'solicitudes técnicas')}`,
-      g: [[t.qa.ncr, 'acento', 'NCR'], [t.qa.asp, 'pend', 'Aspectos'], [t.qa.sol, 'gris', 'Solicitudes técnicas']] },
+    trk: `${de(t.trk.rec, t.trk.n)} equipos recibidos · ${plural(t.trk.late, 'tarde o vencido', 'tarde o vencidos')} · ${num(t.trk.pend - t.trk.sc)} por llegar con compra · ${num(t.trk.sc)} sin compra`,
+    inv: `${num(t.inv.trk + t.inv.bod)} equipos: ${num(t.inv.trk)} recibidos en sitio según tracking y ${num(t.inv.bod)} en bodega según inventario`,
+    pre: `${num(t.pre.n - t.pre.hc1)} equipos en preservación · ${plural(t.pre.venc, 'rutina vencida', 'rutinas vencidas')} · ${plural(t.pre.pend, 'rutina pendiente', 'rutinas pendientes')} · ${num(t.pre.hc1)} ya entregados a operaciones`,
+    cons: `${de(t.cons.ok, t.cons.n)} locaciones entregadas · ${num(t.cons.tarde)} con el taladro antes de la entrega`,
+    prog: `${num(t.prog.cl)} clústeres en la ruta · ${num(t.prog.activos)} con taladro hoy`,
+    ac1: `${de(t.ac1.ok, t.ac1.n)} cerrados${por(t.ac1.ok, t.ac1.n)}`,
+    hc1: `${de(t.hc1.ok, t.hc1.n)} entregados${por(t.hc1.ok, t.hc1.n)}`,
+    dos: `${de(t.dos.ok, t.dos.n)} entregados o avalados${por(t.dos.ok, t.dos.n)} · ${plural(t.dos.dev, 'devuelto', 'devueltos')} · ${num(t.dos.crit)} en QA crítico`,
+    gar: `${plural(t.gar.ab, 'abierta', 'abiertas')} de ${num(t.gar.n)}`,
+    ida: 'Por integrar: falta el listado por locación o TAG',
+    qa: `Abiertos: ${num(t.qa.ncr)} NCR · ${plural(t.qa.asp, 'aspecto', 'aspectos')} · ${plural(t.qa.sol, 'solicitud técnica', 'solicitudes técnicas')}`,
   };
-  const pieza = s => {
-    const p = P[s.k], nb = s.off ? 0 : fe.filter(r => r.S[s.k].st === 'bad').length, org = s.href && porHref(s.href);
-    return `<div class="rt-et${f.etapa === s.k ? ' sel' : ''}${s.off ? ' off' : ''}" data-tip="${h(`${s.t} · ${p.tip}`)}"${s.off ? '' : ` ${filtra(T, 'etapa', s.k)} ${boton}`}>
-      <span class="rt-et-c"><span class="eti"><b>${s.n}</b>${h(s.c)}</span>${org ? `<button class="icb mini" data-a="abrir" data-href="${h(s.href)}" aria-label="Abrir ${h(org.nombre)}" data-tip="Abrir ${h(org.nombre)}">${ico('flecha')}</button>` : ''}</span>
-      <p class="rt-et-v">${p.v}<small>${h(p.s)}</small></p>
-      <p class="rt-et-x">${h(p.x)}</p>
-      <div class="rt-et-p">${p.g ? partida(p.g.map(([valor, clase, n]) => ({ valor: Math.max(0, valor), clase, tip: `${n}: ${num(valor)}` }))) : ''}${nb ? `<span class="rt-et-n" data-tip="${h(`${plural(nb, 'locación', 'locaciones')} de ${num(fe.length)} con esta etapa bloqueando el arranque`)}">${ico('alerta')}${num(nb)}</span>` : ''}</div>
-    </div>`;
-  };
-  const nb = x.reduce((s, r) => s + r.nb, 0), nw = x.reduce((s, r) => s + r.nw, 0), con = x.filter(r => r.al.length).length;
-  return `<div class="rt-etapas">${ETAPAS.map(pieza).join('')}
-    <div class="rt-et" data-tip="${h(`${plural(nb, 'alerta bloquea', 'alertas bloquean')} el arranque · ${num(nw)} de atención`)}" data-a="pon" data-k="tab" data-val="al" ${boton}>
-      <span class="rt-et-c"><span class="eti">${ico('alerta')}Alertas cruzadas</span>${ico('flecha')}</span>
-      <p class="rt-et-v">${num(nb + nw)}<small>en ${plural(con, 'locación', 'locaciones')}</small></p>
-      <p class="rt-et-x">${nb + nw ? `${plural(nb, 'bloquea', 'bloquean')} · ${num(nw)} de atención` : 'Sin alertas con este filtro'}</p>
-      <div class="rt-et-p">${nb + nw ? partida([{ valor: nb, clase: 'acento', tip: `Bloquean el arranque: ${num(nb)}` }, { valor: nw, clase: 'pend', tip: `Atención: ${num(nw)}` }]) : ''}</div>
-    </div>
-    <p class="rt-ley">${mu('on', 'Listo')}${mu('pend', 'En curso o pendiente')}${mu('acento', 'Bloquea el arranque o falta')}${mu('gris', 'Informativo')}<span class="mu">— Sin datos</span><span class="eti">Etapas: totales de las ${num(D.locs.length)} locaciones</span></p>
-  </div>`;
+  return ETAPAS.map(s => [s.href && porHref(s.href) ? `<button class="enl-f" data-a="origen" data-href="${h(s.href)}">${h(s.c)}</button>` : h(s.c), h(P[s.k])]);
 }
 
 // --- Pestañas ---------------------------------------------------------------------
+const lista4 = rs => rs.slice(0, 12).map(r => r.loc).join(', ') + (rs.length > 12 ? ` y ${num(rs.length - 12)} más` : '');
+function matriz(c, d, F, f, x) {
+  const cuenta = (rs, k, st) => rs.filter(r => r.S[k].st === st), fe = F('etapa'), fp = F('plazo'), libre = F('blo'), frenadas = libre.filter(r => r.nb);
+  const et = TRABAN.map(s => ({ s, b: cuenta(fe, s.k, 'bad'), w: cuenta(fe, s.k, 'warn'), o: cuenta(fe, s.k, 'ok') })).filter(e => e.b.length + e.w.length + e.o.length).sort((a, b) => b.b.length - a.b.length || b.w.length - a.w.length), peor = et[0];
+  const viene = x.filter(r => r.nb && r.S.prog.tipo === 'taladro' && r.S.prog.dias > 0).sort((a, b) => a.S.prog.dias - b.S.prog.dias)[0], antes = cuenta(fe, 'cons', 'bad');
+  const pz = PLAZO.map(p => { const rs = fp.filter(r => plazoDe(r) === p[0]); return { p, rs, b: rs.filter(r => r.nb) }; }), tope = Math.max(4, ...pz.map(i => i.rs.length)), paso = Math.ceil(tope / 4);
+  return `<div class="c12 mosaico cuatro">
+      ${cifra({ titulo: 'Locaciones con bloqueo', icono: 'alerta', valor: num(frenadas.length), sufijo: `de ${num(libre.length)}`, pie: '<span>Algo impide arrancarlas</span>', sel: !!f.blo, attr: `data-a="tch" data-t="${T}" data-k="blo"` })}
+      ${cifra({ titulo: 'Etapa que más traba', icono: 'filtro', valor: peor && peor.b.length ? h(peor.s.c) : '—', pie: `<span>${peor && peor.b.length ? `Bloquea ${plural(peor.b.length, 'locación', 'locaciones')}` : 'Ninguna bloquea'}</span>`, ...(peor && peor.b.length ? alClic(f, 'etapa', peor.s.k) : {}) })}
+      ${cifra({ titulo: 'Próxima llegada con bloqueo', icono: 'calendario', valor: viene ? plural(viene.S.prog.dias, 'día', 'días') : '—', pie: viene ? `<span>${h(viene.loc)} · ${fc(viene.S.prog.ini)}</span>` : '<span>Ninguna</span>', attr: viene ? abre(viene.i) : '' })}
+      ${cifra({ titulo: 'Taladro antes que la obra', icono: 'llave', valor: num(antes.length), sufijo: antes.length === 1 ? 'locación' : 'locaciones', pie: `<span>${antes.length ? h(lista4(antes)) : 'Ninguna'}</span>`, ...alClic(f, 'etapa', 'cons') })}
+    </div>
+    ${tarjeta({ ancho: 'c7', titulo: 'En qué etapa se traban', icono: 'filtro', extra: ley(mu('acento', 'Bloquea'), mu('pend', 'En curso'), mu('on', 'Lista')),
+      cuerpo: et.length ? barras(et.map(e => ({ etiqueta: e.s.c, valor: e.b.length + e.w.length + e.o.length, partes: [{ valor: e.b.length, tipo: 'acento' }, { valor: e.w.length, tipo: 'suave' }, { valor: e.o.length }], html: `<b>${num(e.b.length)}</b>`, ...alClic(f, 'etapa', e.s.k),
+        tip: `${e.s.t}: ${e.b.length ? `bloquea ${lista4(e.b)}` : 'no bloquea a ninguna'} · ${num(e.w.length)} en curso · ${num(e.o.length)} listas` })), { max: Math.max(...et.map(e => e.b.length + e.w.length + e.o.length)) }) : nada('Sin etapas con este filtro') })}
+    ${tarjeta({ ancho: 'c5', titulo: 'Cuánto falta para el taladro', icono: 'reloj', clase: 'rt-pz', extra: ley(mu('acento', 'Con bloqueo'), mu('gris', 'Total')),
+      cuerpo: pz.some(i => i.rs.length) ? series(pz.map(i => ({ etiqueta: i.p[1], valor: i.b.length, antes: i.rs.length, tipo: 'acento', ...alClic(f, 'plazo', i.p[0]), tip: `${i.p[1]}: ${num(i.b.length)} con bloqueo de ${num(i.rs.length)}${i.rs.length ? ` · ${lista4(i.rs)}` : ''}` })), { tope: paso * 4, ticks: [0, 1, 2, 3, 4].map(i => i * paso) }) : nada('Ningún taladro por llegar con este filtro') })}
+    ${tarjetaTabla(c.v, d)}`;
+}
+
 function alertas(c, F, f, x) {
-  const D = c.D, fx = F('cat'), cuenta = (k, sev) => fx.reduce((s, r) => s + r.al.filter(a => a[1] === k && a[0] === sev).length, 0);
-  const cats = CATS.map(k => ({ k, b: cuenta(k, 'bad'), w: cuenta(k, 'warn') })), con = x.filter(r => r.al.length), total = con.reduce((s, r) => s + r.al.length, 0);
-  return `
-    ${tarjeta({ ancho: 'c5', titulo: 'Alertas por etapa', icono: 'alerta', extra: `${mu('acento', 'Bloquea el arranque')}${mu('pend', 'Atención')}`,
-      cuerpo: barras(cats.map(o => ({ etiqueta: o.k, partes: [{ valor: o.b, tipo: 'acento' }, { valor: o.w, tipo: 'suave' }], valor: o.b + o.w, html: `<b>${num(o.b + o.w)}</b>${o.b ? `<small>${num(o.b)} bloq.</small>` : ''}`,
-        tip: `${o.k}: ${plural(o.b, 'alerta bloquea', 'alertas bloquean')} el arranque · ${num(o.w)} de atención`, sel: f.cat === o.k, attr: o.b + o.w || f.cat === o.k ? filtra(T, 'cat', o.k) : '' })), { max: Math.max(1, ...cats.map(o => o.b + o.w)) * 1.05 }) })}
-    ${tarjeta({ ancho: 'c7', titulo: 'Preparación de la ruta del taladro', icono: 'ruta', extra: LEY_PREP,
-      cuerpo: D.rutaT.length ? `<div class="rt-pr">${D.rutaT.map(r => `<div class="rt-pr-i" ${abre(r.i)} ${boton} data-tip="${h(`${r.loc} · ${r.tx.prog.l} · preparación ${pc(r.ready)} · ${plural(r.al.length, 'alerta', 'alertas')}`)}"><b>${h(r.loc)}</b><small>${fc(r.S.prog.ini)}</small>${barra(r.ready, r.ready >= 80 ? '' : r.ready >= 50 ? 'pend' : 'tarde')}<em>${pc(r.ready)}</em></div>`).join('')}</div>` : nada('Sin clústeres en la ruta del taladro') })}
-    ${tarjetaTabla(c.v, { id: 'ruta-al', cosa: 'locaciones', titulo: 'Alertas por locación', icono: 'lista', filas: con, por: 25, sinBarra: true, clase: 'rt-vt rt-al', orden: ['nb', -1], cols: COLS_AL, fila, vacio: 'Sin alertas con este filtro',
-      cabecera: `<span class="eti">${plural(total, 'alerta', 'alertas')} en ${plural(con.length, 'locación', 'locaciones')}</span>` })}`;
+  const fx = F('cat'), fl = F('loc'), cuenta = (k, sev) => suma(fx, r => r.al.filter(a => a[1] === k && a[0] === sev).length);
+  const cats = CATS.map(k => ({ k, b: cuenta(k, 'bad'), w: cuenta(k, 'warn') })).filter(o => o.b + o.w || f.cat === o.k).sort((a, b) => b.b - a.b || b.w - a.w), con = x.filter(r => r.al.length);
+  const top = fl.filter(r => r.al.length).sort((a, b) => b.nb - a.nb || b.al.length - a.al.length), ver = top.slice(0, 9), pronto = con.filter(r => ['0', '30', '90'].includes(plazoDe(r))), blo = F('blo');
+  return `<div class="c12 mosaico cuatro">
+      ${cifra({ titulo: 'Alertas que bloquean', icono: 'alerta', valor: num(suma(x, r => r.nb)), pie: '<span>Hay que resolverlas para arrancar</span>' })}
+      ${cifra({ titulo: 'Alertas de atención', icono: 'reloj', valor: num(suma(x, r => r.nw)), pie: '<span>Aún no bloquean</span>' })}
+      ${cifra({ titulo: 'Locaciones con bloqueo', icono: 'ruta', valor: num(blo.filter(r => r.nb).length), sufijo: `de ${num(blo.length)}`, pie: `<span>${num(blo.filter(r => !r.al.length).length)} sin ninguna alerta</span>`, sel: !!f.blo, attr: `data-a="tch" data-t="${T}" data-k="blo"` })}
+      ${cifra({ titulo: 'Bloqueos más urgentes', icono: 'calendario', valor: num(suma(pronto, r => r.nb)), pie: '<span>Taladro en sitio o en 90 días</span>' })}
+    </div>
+    ${tarjeta({ ancho: 'c6', titulo: 'De qué son las alertas', icono: 'alerta', extra: ley(mu('acento', 'Bloquea'), mu('pend', 'Atención')),
+      cuerpo: cats.length ? barras(cats.map(o => ({ etiqueta: o.k, partes: [{ valor: o.b, tipo: 'acento' }, { valor: o.w, tipo: 'suave' }], valor: o.b + o.w, html: `<b>${num(o.b)}</b><small>de ${num(o.b + o.w)}</small>`, tip: `${o.k}: ${plural(o.b, 'alerta bloquea', 'alertas bloquean')} el arranque · ${num(o.w)} de atención`, ...alClic(f, 'cat', o.k) }))) : nada('Sin alertas con este filtro') })}
+    ${tarjeta({ ancho: 'c6', titulo: 'Locaciones con más alertas', icono: 'ruta', extra: ley(mu('acento', 'Bloquea'), mu('pend', 'Atención')),
+      cuerpo: ver.length ? barras(ver.map(r => ({ etiqueta: r.loc, partes: [{ valor: r.nb, tipo: 'acento' }, { valor: r.nw, tipo: 'suave' }], valor: r.al.length, html: `<b>${num(r.nb)}</b><small>de ${num(r.al.length)}</small>`, tip: `${r.loc}: ${plural(r.nb, 'bloquea', 'bloquean')} · ${num(r.nw)} de atención`, ...alClic(f, 'loc', r.loc) }))) : nada('Sin alertas con este filtro') })}
+    ${tarjetaTabla(c.v, { id: 'ruta-al', cosa: 'locaciones', titulo: 'Qué resolver en cada locación', icono: 'lista', filas: con, por: 8, sinBarra: true, clase: 'rt-vt rt-al', orden: ['nb', -1], cols: COLS_AL, fila, vacio: 'Sin alertas con este filtro' })}`;
 }
 
-function programacion(c, x) {
-  const D = c.D, zoom = c.e.zoom === '4' ? '4' : '2', anio = `${D.hoy.slice(0, 4)}-01-01`, A = D.tot.prog.aliados || [];
-  const enLinea = x.filter(r => (r.ruta && r.S.prog.ini) || (r.S.cons.st !== 'na' && !r.S.cons.done)).sort((a, b) => (a.S.prog.ini || a.S.cons.pron || '9999').localeCompare(b.S.prog.ini || b.S.cons.pron || '9999'));
-  const hasta = finDeMes([D.hoy, ...enLinea.flatMap(r => [r.S.cons.pron, r.S.prog.fin])].filter(Boolean).sort().pop());
-  const lineas = enLinea.map(r => {
-    const cs = r.S.cons, p = r.S.prog, attr = abre(r.i), pie = `preparación ${pc(r.ready)} · ${plural(r.al.length, 'alerta', 'alertas')}`, bs = [], hitos = [];
-    if (cs.st !== 'na') bs.push({ ini: r.cini > cs.pron ? cs.pron : r.cini, fin: cs.pron, tipo: cs.done ? '' : cs.st === 'bad' ? 'acento' : 'pend', avance: cs.done ? undefined : cs.ejec / 100, attr,
-      tip: `${r.loc} · construcción ${(cs.al || []).join(', ')}: ${num(cs.ejec)} % · ${cs.done ? 'entregada el' : 'entrega'} ${fechaCorta(cs.pron)} · ${pie}` });
-    if (r.ruta && p.ini && (p.fin || p.ini) >= anio) {
-      bs.push({ ini: p.ini, fin: p.fin || p.ini, tipo: 'gris', attr, tip: `${r.loc} · taladro ${(p.taladro || []).join(', ')}: ${rango(p.ini, p.fin)}${p.comp1 ? ` · 1.er completamiento ${fechaCorta(p.comp1)}` : ''} · ${pie}` });
-      if (p.comp1) hitos.push({ f: p.comp1, attr, tip: `${r.loc} · 1.er completamiento ${fechaCorta(p.comp1)}` });
+const PCT = { max: 100, ticks: [0, 25, 50, 75, 100], fmt: n => `${n} %` };
+function programacion(c, F, f, x) {
+  const D = c.D, zoom = c.e.zoom === '4' ? '4' : '2', fa = F('ali'), A = (D.tot.prog.aliados || []).filter(a => fa.some(r => (r.S.cons.al || []).includes(a.al)));
+  const atraso = a => a.fin && a.pron ? Math.max(0, diasEntre(a.fin, a.pron)) : 0, clicAl = a => alClic(f, 'ali', a.al), peor = [...A].filter(a => !f.ali || a.al === f.ali).sort((a, b) => atraso(b) - atraso(a))[0];
+  const falta = a => Math.round(a.prog * 100) - Math.round(a.ejec * 100), tarde = F('etapa').filter(r => r.S.cons.st === 'bad');
+  const vivas = x.filter(r => (r.ruta && r.S.prog.ini && !(r.S.prog.fin && r.S.prog.fin < D.hoy)) || (r.S.cons.st !== 'na' && !r.S.cons.done)).sort((a, b) => (a.S.prog.ini || a.S.cons.pron || '9999').localeCompare(b.S.prog.ini || b.S.cons.pron || '9999'));
+  const desde = masDias(D.hoy, zoom === '4' ? -30 : -90), hasta = zoom === '4' ? masDias(D.hoy, 120) : finDeMes([D.hoy, ...vivas.flatMap(r => [r.S.cons.pron, r.S.prog.fin])].filter(Boolean).sort().pop());
+  const lineas = vivas.map(r => {
+    const cs = r.S.cons, p = r.S.prog, bs = [], hitos = [];
+    if (cs.st !== 'na') bs.push({ ini: r.cini > cs.pron ? cs.pron : r.cini, fin: cs.pron, texto: '', tipo: `rt-ob ${cs.done ? '' : cs.st === 'bad' ? 'acento' : 'pend'}`, attr: abre(r.i),
+      tip: `${r.loc} · obra de ${(cs.al || []).join(', ')}: ${num(cs.ejec)} % · ${cs.done ? 'entregada el' : 'entrega'} ${fechaCorta(cs.pron)}` });
+    if (r.ruta && p.ini) {
+      bs.push({ ini: p.ini, fin: p.fin || p.ini, texto: '', tipo: 'rt-ta', attr: abre(r.i), tip: `${r.loc} · ${(p.taladro || []).join(', ')}: ${rango(p.ini, p.fin)}${p.comp1 ? ` · 1.er completamiento ${fechaCorta(p.comp1)}` : ''}` });
+      if (p.comp1) hitos.push({ f: p.comp1, attr: abre(r.i), tip: `${r.loc} · 1.er completamiento ${fechaCorta(p.comp1)}` });
     }
-    return { etiqueta: r.loc, sub: [(cs.al || []).join(', '), (p.taladro || []).join(', ')].filter(Boolean).join(' · ') || r.fr, attr, barras: bs, hitos };
+    return { etiqueta: r.loc, barras: bs, hitos };
   });
-  const ventanas = x.filter(r => r.S.cons.st !== 'na' || (r.ruta && r.S.prog.ini));
-  return `
-    <div class="c12 mosaico cinco">${A.map(a => { const e = Math.round(a.ejec * 100), p = Math.round(a.prog * 100);
-      return `<section class="card kpi rt-ali" data-tip="${h(`${a.al} · ${a.alcance || ''} · fin ${fechaCorta(a.fin)} · pronóstico ${fechaCorta(a.pron)}`)}"><span class="eti">${ico('equipo')}${h(a.al)}</span>
-        <p class="m">${num(e)}<small>% ejecutado</small></p><p class="rt-alc">${h(a.alcance || '')}</p>
-        <div class="pista"><i style="width:${e}%"></i></div><div class="pista"><i class="gris" style="width:${p}%"></i></div>
-        <p class="pie">${mu('on', 'Ejecutado')}${mu('gris', `Prog. ${p} %`)}</p><p class="pie"><span>Fin <b>${fc(a.fin)}</b></span>${a.pron ? `<span>Pronóstico <b class="${a.pron > a.fin ? 'mal' : ''}">${fc(a.pron)}</b></span>` : ''}</p></section>`; }).join('')}</div>
-    ${tarjeta({ ancho: 'c12', titulo: 'Entrega de construcción y ruta del taladro', icono: 'calendario', clase: 'rt-gg',
-      extra: `${mu('on', 'Construida')}${mu('pend', 'En construcción')}${mu('acento', 'Taladro antes de la entrega')}${mu('gris', 'Taladro')}${mu('rombo', '1.er completamiento')}${selector('zoom', zoom, [['2', 'Todo'], ['4', 'Detalle']])}`,
-      cuerpo: lineas.length ? gantt(lineas, { desde: D.desde, hasta, hoy: D.hoy, px: +zoom }) : nada('Sin locaciones con este filtro') })}
-    ${tarjetaTabla(c.v, { id: 'ruta-vt', cosa: 'locaciones', titulo: 'Ventana de preparación por locación', icono: 'reloj', filas: ventanas, por: 25, sinBarra: true, clase: 'rt-vt', orden: ['dias', 1], cols: COLS_VT, fila, vacio: 'Sin locaciones con este filtro',
-      cabecera: `<span class="eti" data-tip="Desde que construcción entrega la locación (o desde hoy, si ya está entregada) hasta el 1.er completamiento del taladro: en esa ventana se llevan los equipos, se preservan y se piden las asistencias técnicas">${ico('info')}De la entrega al 1.er completamiento</span>` })}`;
+  const enVentana = r => r.S.cons.st !== 'na' || (r.ruta && r.S.prog.ini), fv = F('vta').filter(enVentana), ventanas = x.filter(enVentana), dias = F('loc').filter(r => enVentana(r) && r.vt.dias != null).sort((a, b) => a.vt.dias - b.vt.dias);
+  const hacer = [1, 2, 3, 4, 5].map(n => ({ n, rs: fv.filter(r => r.vt.r === n) })), obras = x.filter(r => r.S.cons.st !== 'na' && !r.S.cons.done), n2 = fv.filter(r => r.vt.r === 2);
+  return `<div class="c12 mosaico cuatro">
+      ${cifra({ titulo: 'Obras sin entregar', icono: 'llave', valor: num(obras.length), pie: `<span>${obras.length ? `Última entrega ${fc(obras.map(r => r.S.cons.pron).sort().pop())}` : 'Todas entregadas'}</span>` })}
+      ${cifra({ titulo: 'Mayor atraso de obra', icono: 'reloj', valor: peor && atraso(peor) ? plural(atraso(peor), 'día', 'días') : '—', pie: `<span>${peor && atraso(peor) ? h(peor.al) : 'Ningún contratista atrasado'}</span>`, ...(peor && atraso(peor) ? clicAl(peor) : {}) })}
+      ${cifra({ titulo: 'Taladro antes que la obra', icono: 'alerta', valor: num(tarde.length), pie: `<span>${tarde.length ? h(lista4(tarde)) : 'Ninguna locación'}</span>`, ...alClic(f, 'etapa', 'cons') })}
+      ${cifra({ titulo: 'Menos de 30 días', icono: 'calendario', valor: num(n2.length), pie: `<span>${n2.length ? `Para preparar ${h(lista4(n2))}` : 'Para preparar: ninguna'}</span>`, ...alClic(f, 'vta', 2) })}
+    </div>
+    ${tarjeta({ ancho: 'c6', titulo: 'Avance por contratista', icono: 'equipo', extra: ley(mu('on', 'Ejecutado'), mu('acento', 'Atrasado'), mu('gris', 'Programado')),
+      cuerpo: A.length ? barras([...A].sort((a, b) => falta(b) - falta(a) || a.ejec - b.ejec).map(a => { const e = Math.round(a.ejec * 100), p = Math.round(a.prog * 100); return { etiqueta: a.al, valor: e, antes: p, texto: `${num(e)} %`, tipo: e < p ? 'acento' : '', ...clicAl(a), tip: `${a.al} · ${a.alcance || ''} · ejecutado ${num(e)} % · programado ${num(p)} %` }; }), PCT) : nada('Sin contratistas con este filtro') })}
+    ${tarjeta({ ancho: 'c6', titulo: 'Días de atraso en la entrega', icono: 'reloj',
+      cuerpo: A.length ? barras([...A].sort((a, b) => atraso(b) - atraso(a) || a.al.localeCompare(b.al)).map(a => ({ etiqueta: a.al, valor: atraso(a), cero: true, html: atraso(a) ? `<b>${plural(atraso(a), 'día', 'días')}</b><small>${fc(a.pron)}</small>` : `<b>A tiempo</b><small>${fc(a.fin)}</small>`, tipo: atraso(a) ? 'acento' : '', ...clicAl(a), tip: `${a.al}: fin planeado ${fechaCorta(a.fin)}${a.pron ? ` · pronóstico ${fechaCorta(a.pron)}` : ''}` }))) : nada('Sin contratistas con este filtro') })}
+    ${tarjeta({ titulo: 'Obra y taladro en cada locación', icono: 'calendario', clase: `rt-lt${zoom === '4' ? ' cerca' : ''}`, extra: `${ley(mu('on', 'Obra entregada'), mu('pend', 'Obra en curso'), mu('acento', 'Obra después del taladro'), mu('gris', 'Taladro'), mu('rombo', '1.er completamiento'))}${selector('zoom', zoom, [['2', 'Todo'], ['4', '4 meses']])}`,
+      cuerpo: lineas.length ? carriles(lineas, { desde, hasta, hoy: D.hoy }) : nada('Nada pendiente con este filtro') })}
+    ${tarjeta({ ancho: 'c7', titulo: 'Días para preparar cada locación', icono: 'reloj', extra: ley(mu('acento', 'Menos de 30 días'), mu('on', '30 días o más')),
+      cuerpo: dias.length ? barras(dias.map(r => ({ etiqueta: r.loc, valor: r.vt.dias, cero: true, texto: num(r.vt.dias), tipo: r.vt.dias < 30 ? 'acento' : '', ...alClic(f, 'loc', r.loc), tip: `${r.loc}: ${plural(r.vt.dias, 'día', 'días')} hasta el 1.er completamiento, desde que construcción entrega (o desde hoy, si ya está entregada) · ${r.vt.t}` }))) : nada('Ninguna ventana abierta con este filtro') })}
+    ${tarjeta({ ancho: 'c5', titulo: 'Qué hacer ahora', icono: 'lista', clase: 'rt-alta', extra: '<small class="rt-u">Locaciones</small>',
+      cuerpo: hacer.some(i => i.rs.length) ? barras(hacer.map(i => ({ etiqueta: VT[i.n], valor: i.rs.length, texto: num(i.rs.length), tipo: i.n < 3 ? 'acento' : i.n < 5 ? 'suave' : '', ...alClic(f, 'vta', i.n), tip: `${VT[i.n]}: ${lista4(i.rs) || 'ninguna'}` }))) : nada('Nada pendiente con este filtro') })}
+    ${tarjetaTabla(c.v, { id: 'ruta-vt', cosa: 'locaciones', titulo: 'Preparación de cada locación', icono: 'lista', filas: ventanas, por: 10, sinBarra: true, clase: 'rt-vt', orden: ['dias', 1], cols: COLS_VT, fila, vacio: 'Sin locaciones con este filtro' })}`;
 }
 
-// Reglas de lectura, rutina y fuentes: lo que no sale de un filtro.
+// Reglas de lectura, totales, rutina y fuentes: no salen de un filtro, van en una ventana.
 const lista = pares => `<dl class="rt-rg">${pares.map(([dt, dd]) => `<div><dt>${dt}</dt><dd>${dd}</dd></div>`).join('')}</dl>`;
-function reglas(c) {
-  const D = c.D, origen = x => (etapaDe(x) || {}).href || x;
+function reglas(D) {
+  const origen = x => (etapaDe(x) || {}).href || x, grupo = (t, x) => `<section class="fd-g"><h3>${t}</h3>${lista(x)}</section>`;
   const prox = D.rutaT.filter(r => r.S.prog.dias <= 90 && !(r.S.prog.fin && r.S.prog.fin < D.hoy));
   const reunion = prox.length ? `<span class="fichas">${prox.map(r => `<button class="rt-c ${r.nb ? 'bad' : r.nw ? 'warn' : 'ok'}" ${abre(r.i)} data-tip="${h(`${r.loc} · ${r.tx.prog.l} · ${plural(r.nb, 'alerta bloquea', 'alertas bloquean')} · ${num(r.nw)} de atención`)}">${h(r.loc)} · ${h(r.tx.prog.c.toLowerCase())}</button>`).join('')}</span>` : '';
-  return `
-    ${tarjeta({ ancho: 'c7', titulo: 'Cuándo una etapa bloquea el arranque', icono: 'alerta', extra: `${mu('on', 'Listo')}${mu('pend', 'En curso')}${mu('acento', 'Bloquea')}${mu('gris', 'Informativo')}`,
-      cuerpo: lista([['Compra', 'Un equipo llega después del taladro o tiene la ETA vencida'], ['Construcción', 'El taladro llega antes de que el aliado entregue la locación; en curso mientras no esté al 100 %'], ['Preservación', 'Hay rutinas vencidas'],
-        ['AC1 y HC1', 'Hay fechas programadas vencidas'], ['Dossier', 'Hay dossieres devueltos o un dossier QA crítico'], ['Garantías', 'Hay garantías abiertas'], ['QA', 'Hay NCR abiertas']]) })}
-    ${tarjeta({ ancho: 'c5', titulo: 'Cómo se lee', icono: 'info',
-      cuerpo: lista([['Locación', 'Clúster, centro de maniobra o sistema de estación: reúne lo que pasa en los 11 tableros'], ['Preparación', 'Etapas listas sobre las que aplican a la locación; arranca cuando todas están listas'],
-        ['Programación', 'Hasta que construcción entregue la locación, con el aliado al 100 %, no se llevan equipos'], ['Ventana', 'De esa entrega al 1.er completamiento del taladro: traslado de equipos, preservación y asistencias técnicas; luego AC1, HC1 y dossier']]) })}
-    ${tarjeta({ ancho: 'c4', titulo: 'Fuentes', icono: 'doc', extra: `<span class="eti">Actualizado ${h(fechaCorta(D.hoy))}</span>`,
-      cuerpo: lista(FUENTES.map(([k, n, o]) => [porHref(origen(o)) ? `<button class="enl-f" data-a="abrir" data-href="${h(origen(o))}">${h(n)}</button>` : h(n), h(fechaFuente(D.meta.fuentes[k]))])) })}
-    ${tarjeta({ ancho: 'c4', titulo: 'Rutina semanal', icono: 'calendario',
-      cuerpo: lista([['Lunes', 'Actualizar las fuentes (tracking, inventario, preservación, RyC, dossieres, garantías y QA) y regenerar'], ['Reunión', `Revisar las alertas cruzadas de los clústeres que el taladro toca en 90 días o menos${reunion}`], ['Cada alerta', 'Con responsable y fecha en el registro de acciones']]) })}
-    ${tarjeta({ ancho: 'c4', titulo: 'Por integrar', icono: 'mas',
-      cuerpo: lista([['IDA', 'RBI / RCM: falta su listado por locación o TAG'], ['Estaciones', 'El reporte consolidado está atrasado; se integra al ponerse al día'], ['TAG único', 'Entre tracking, preservación y garantías, para trazar equipo por equipo']]) })}`;
+  return ventana({ titulo: 'Reglas y fuentes', sub: `Actualizado ${fechaCorta(D.hoy)} · ${num(D.locs.length)} locaciones`, cuerpo: `
+    ${grupo('Cuándo una etapa bloquea el arranque', [['Compra', 'Un equipo llega después del taladro o tiene la ETA vencida'], ['Construcción', 'El taladro llega antes de que el aliado entregue la locación; en curso mientras no esté al 100 %'], ['Preservación', 'Hay rutinas vencidas'],
+      ['AC1 y HC1', 'Hay fechas programadas vencidas'], ['Dossier', 'Hay dossieres devueltos o un dossier QA crítico'], ['Garantías', 'Hay garantías abiertas'], ['QA', 'Hay NCR abiertas']])}
+    ${grupo('Cómo se lee', [['Locación', 'Clúster, centro de maniobra o sistema de estación: reúne lo que pasa en los 11 tableros'], ['Preparación', 'Etapas listas sobre las que aplican a la locación; arranca cuando todas están listas'],
+      ['Programación', 'Hasta que construcción entregue la locación, con el aliado al 100 %, no se llevan equipos'], ['Días para preparar', 'De esa entrega (o desde hoy, si ya está entregada) al 1.er completamiento del taladro: traslado de equipos, preservación y asistencias técnicas; luego AC1, HC1 y dossier']])}
+    ${grupo('Totales de todas las locaciones', totales(D))}
+    ${grupo('Fuentes', FUENTES.map(([k, n, o]) => [porHref(origen(o)) ? `<button class="enl-f" data-a="origen" data-href="${h(origen(o))}">${h(n)}</button>` : h(n), h(fechaFuente(D.meta.fuentes[k]))]))}
+    ${grupo('Rutina semanal', [['Lunes', 'Actualizar las fuentes (tracking, inventario, preservación, RyC, dossieres, garantías y QA) y regenerar'], ['Reunión', `Revisar las alertas cruzadas de los clústeres que el taladro toca en 90 días o menos${reunion}`], ['Cada alerta', 'Con responsable y fecha en el registro de acciones']])}
+    ${grupo('Por integrar', [['IDA', 'RBI / RCM: falta su listado por locación o TAG'], ['Estaciones', 'El reporte consolidado está atrasado; se integra al ponerse al día'], ['TAG único', 'Entre tracking, preservación y garantías, para trazar equipo por equipo']])}` });
 }
 
 export function vista(c) {
-  const d = def(c), f = estadoTabla(c.v, T).f, F = (...salvo) => filtrar(c.v, d, salvo), x = F(), tab = ['al', 'pg', 'gd'].includes(c.e.tab) ? c.e.tab : 'mx';
-  return `${pestanas('tab', tab, [['mx', 'Matriz por locación', num(x.length)], ['al', 'Alertas cruzadas', num(x.reduce((s, r) => s + r.al.length, 0))], ['pg', 'Programación'], ['gd', 'Reglas y fuentes']])}
-  ${tab === 'gd' ? '' : barraFiltros(c.v, d)}
-  <div class="bento">${tab === 'gd' ? reglas(c) : tab === 'al' ? alertas(c, F, f, x) : tab === 'pg' ? programacion(c, x) : `${etapas(c, F, f, x)}${tarjetaTabla(c.v, d)}`}</div>`;
+  HOY.v = c.D.hoy;
+  const d = def(c), f = estadoTabla(c.v, T).f, F = (...salvo) => filtrar(c.v, d, salvo), x = F(), tab = ['al', 'pg'].includes(c.e.tab) ? c.e.tab : 'mx';
+  return `${pestanas('tab', tab, [['mx', 'Dónde se traba'], ['al', 'Alertas', num(suma(x, r => r.al.length))], ['pg', 'Obra y taladro']])}
+  ${barraFiltros(c.v, d)}
+  <div class="bento">${tab === 'al' ? alertas(c, F, f, x) : tab === 'pg' ? programacion(c, F, f, x) : matriz(c, d, F, f, x)}</div>`;
 }
 
 // --- Ventanas ---------------------------------------------------------------------
@@ -348,6 +370,7 @@ function fichaEtapa(r, s, c) {
     ${tablaDet(tabla, o, r.i, s.k)}` });
 }
 export function ficha(d, c) {
+  if (d.id === 'reglas') return { html: reglas(c.D) };
   const r = c.D.locs[+d.id], s = d.tipo ? etapaDe(d.tipo) : null;
   if (!r) return '';
   return s && DET[s.k] && r.S[s.k].st !== 'na' ? { html: fichaEtapa(r, s, c), clase: 'ancha' } : { html: fichaLoc(r) };

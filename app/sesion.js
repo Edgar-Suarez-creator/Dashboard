@@ -215,7 +215,8 @@ simular('quien_soy', (a, u) => { if (!permite(u, 'schedule')) throw new Error('C
 // --- Ventana de ingreso ---------------------------------------------------------------------
 let espera = null;   // { fin } de la ventana abierta
 const cierra = r => { const e = espera; espera = null; if (e) e.fin(r); };
-const ventana = (titulo, cuerpo) => `<header class="fd-c"><div><h2>${h(titulo)}</h2></div><button class="icb" data-a="cerrar" aria-label="Cerrar">${ico('x')}</button></header><div class="fd-b">${cuerpo}</div>`;
+const ventana = (titulo, cuerpo, fija) => fija ? `<h1>${h(titulo)}</h1>${cuerpo}` : `<header class="fd-c"><div><h2>${h(titulo)}</h2></div><button class="icb" data-a="cerrar" aria-label="Cerrar">${ico('x')}</button></header><div class="fd-b">${cuerpo}</div>`;
+// Con `c.host` (la pantalla de entrada) el formulario va dentro de ese elemento y no se puede cerrar: hay que entrar.
 // Abre la ventana y promete true cuando la persona entra; false si la cierra. Quien ya entró no vuelve a escribir la clave.
 export function ingresar(c) {
   if (actual) return Promise.resolve(true);
@@ -227,14 +228,14 @@ export function ingresar(c) {
   }
   return new Promise(fin => {
     const mia = { fin }; espera = mia;
-    c.dialogo(modo === 'sim' ? ventana('Ingresar · simulación', `<p>Usuarios ficticios. Nada sale de esta pestaña.</p><ul class="ses-l">${SIMU.filter(u => u.activo && u.rol !== 'rutina').map(u => `<li><button data-u="${h(u.usuario)}"><span class="avatar ses-av">${h(iniciales(u.nombre))}</span><span><b>${h(u.nombre)}</b><small>${h(rolTexto(u.rol))}${conFuentes(u.rol) && u.fuentes.length ? ` · ${h(u.fuentes.map(fuenteTexto).join(', '))}` : ''}</small></span>${ico('flecha')}</button></li>`).join('')}</ul>`)
+    c.dialogo(modo === 'sim' ? ventana('Ingresar · simulación', `<p>Usuarios ficticios. Nada sale de esta pestaña.</p><ul class="ses-l">${SIMU.filter(u => u.activo && u.rol !== 'rutina').map(u => `<li><button data-u="${h(u.usuario)}"><span class="avatar ses-av">${h(iniciales(u.nombre))}</span><span><b>${h(u.nombre)}</b><small>${h(rolTexto(u.rol))}${conFuentes(u.rol) && u.fuentes.length ? ` · ${h(u.fuentes.map(fuenteTexto).join(', '))}` : ''}</small></span>${ico('flecha')}</button></li>`).join('')}</ul>`, c.host)
       : ventana('Ingresar', `<form id="ses-f"><div class="cam"><label for="ses-clave">Clave personal</label><span class="clave"><input id="ses-clave" type="password" autocomplete="off" maxlength="200" required><button type="button" class="icb mini" id="ses-ver" aria-label="Ver la clave" aria-pressed="false">${ico('ojo')}</button></span></div>
-        <p class="err" role="alert"></p><p class="nota">Ver los tableros no pide clave. Ingresar sirve para subir datos y editar el Schedule. La sesión queda abierta en este navegador hasta que pulse «Salir».</p>
-        <div class="acc"><button type="button" class="btn" data-a="cerrar">Cancelar</button><button class="btn pri" id="ses-ok">Ingresar</button></div></form>`), 'ses-d');
-    const d = document.getElementById('dlg');
+        <p class="err" role="alert"></p><p class="nota">${c.host ? '' : 'Se necesita para subir datos y editar el Schedule. '}La sesión queda abierta en este navegador hasta que pulse «Salir».</p>
+        <div class="acc">${c.host ? '' : '<button type="button" class="btn" data-a="cerrar">Cancelar</button>'}<button class="btn pri" id="ses-ok">Ingresar</button></div></form>`, c.host), 'ses-d');
+    const d = c.host || document.getElementById('dlg');
     // El aviso de cierre llega tarde: puede ser el de una ventana anterior. Por eso se mira si esta sigue abierta.
     const alCerrar = () => { if (d.open) return; d.removeEventListener('close', alCerrar); if (espera === mia) cierra(false); };
-    d.addEventListener('close', alCerrar);
+    if (!c.host) d.addEventListener('close', alCerrar);
     const listo = (u, k) => { entra(u, k); espera = null; c.cerrar(); fin(true); };
     d.querySelectorAll('[data-u]').forEach(b => b.addEventListener('click', () => listo(limpio(SIMU.find(u => u.usuario === b.dataset.u)), '')));
     const f = d.querySelector('#ses-f'); if (!f) return;

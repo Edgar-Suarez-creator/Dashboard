@@ -6,7 +6,7 @@ import { portada, texto, constante, json } from './datos.js';
 import { SECCIONES, tableroDe, porHref } from './secciones.js';
 import { fechaCorta } from './comun.js';
 import { apilar, vigilarAncho } from './apilar.js';
-import { usuario, puede, permisos, rolTexto, iniciales, ingresar, salir, revalidar, alCambiar } from './sesion.js';
+import { usuario, puede, permisos, rolTexto, iniciales, ingresar, salir, revalidar, alCambiar, modo } from './sesion.js';
 
 function guardado(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
@@ -33,12 +33,12 @@ function ctx(clave = S.tab) {
   return { S, clave, D: S.D[clave], P: S.P, v: S.ver, e, tabla, pintar: pintarVista, dialogo, cerrar: () => $('#dlg').close(), aviso, ir: mover, preguntar, preparar };
 }
 
-// --- Sesión: botón «Ingresar» o, con alguien dentro, su nombre y su menú ------------
+// --- Sesión: el usuario se pide antes de entrar (puerta); adentro solo queda su nombre y su menú ------------
 // Carga de datos por pestaña (cargas.js). Si el archivo falta o falla, la app sigue igual y solo no aparece el botón.
 let CG = {};
 import('./cargas.js').then(m => { CG = m; if (S.P) pintarVista(); }).catch(e => console.warn('Carga de datos no disponible:', e.message));
 const botonCarga = c => { try { return CG.botonCarga ? CG.botonCarga(c) || '' : ''; } catch (e) { console.error(e); return ''; } };
-// Publicada en Cloudflare, la página ya pidió usuario y clave (functions/_middleware.js) y deja aquí el nombre: no se vuelve a ofrecer «Ingresar».
+// Publicada en Cloudflare, la página ya pidió usuario y clave (functions/_middleware.js) y deja aquí el nombre: no se vuelve a pedir.
 const quienEntro = () => { try { return decodeURIComponent((/(?:^|; )cse-usuario=([^;]*)/.exec(document.cookie) || [])[1] || ''); } catch (e) { return ''; } };
 function pintarSesion() {
   const el = $('#ses'), u = usuario();
@@ -48,7 +48,7 @@ function pintarSesion() {
   if (cta) { cta.hidden = !w; cta.innerHTML = w ? `<span class="avatar ses-av">${h(w.slice(0, 2).toUpperCase())}</span><p><b>${h(w)}</b></p><button class="icb" data-a="pag-salir" aria-label="Salir" data-tip="Salir">${ico('salir')}</button>` : ''; }
   el.innerHTML = !u && w ? `<button class="btn ses-b dentro" id="bses" data-a="ses-menu" aria-haspopup="true" aria-expanded="false" aria-controls="ses-m" aria-label="${h(`Sesión de ${w}`)}"><span class="avatar ses-av">${h(w.slice(0, 2).toUpperCase())}</span><span class="ses-t"><b>${h(w)}</b></span>${ico('abajo')}</button>
       <div class="ses-m" id="ses-m" hidden><div class="ses-a"><button data-a="ses-entrar">${ico('llave')}Clave para subir y editar</button><button data-a="pag-salir">${ico('salir')}Salir</button></div></div>`
-    : !u ? `<button class="btn ses-b" data-a="ses-entrar">${ico('usuario')}<span>Ingresar</span></button>`
+    : !u ? ''   // solo pasa en ?sinbase=1, que se ve sin usuario
     : `<button class="btn ses-b dentro" id="bses" data-a="ses-menu" aria-haspopup="true" aria-expanded="false" aria-controls="ses-m" aria-label="${h(`Sesión de ${u.nombre}, ${rolTexto(u.rol)}`)}"><span class="avatar ses-av">${h(iniciales(u.nombre))}</span><span class="ses-t"><b>${h(u.nombre)}</b><small>${h(rolTexto(u.rol))}</small></span>${ico('abajo')}</button>
       <div class="ses-m" id="ses-m" hidden><header><b>${h(u.nombre)}</b><small>${h(u.usuario === u.nombre ? '' : u.usuario + ' · ')}${h(rolTexto(u.rol))}</small></header>
         <ul class="ses-p" aria-label="Permisos">${permisos(u).map(([si, t]) => `<li class="${si ? 'si' : 'no'}">${ico(si ? 'ok' : 'x')}<span>${h(t)}</span></li>`).join('')}</ul>
@@ -56,7 +56,15 @@ function pintarSesion() {
 }
 const verMenu = abierto => { const m = $('#ses-m'); if (!m || m.hidden === !abierto) return; m.hidden = !abierto; $('#bses').setAttribute('aria-expanded', abierto); };
 // Al entrar o salir se repinta después de que todos los que escuchan hayan terminado (Schedule limpia antes sus datos protegidos).
-alCambiar(() => { pintarSesion(); queueMicrotask(pintarVista); });
+alCambiar(() => { if (!!$('.app') === sinEntrar()) { queueMicrotask(abrir); return; } pintarSesion(); queueMicrotask(pintarVista); });
+const sinEntrar = () => modo !== 'sinbase' && !usuario() && !quienEntro();
+function puerta() {
+  const d = $('#dlg'); if (d.open) d.close();
+  $('#raiz').innerHTML = `<main class="puerta"><section class="card">${marca}<div id="puerta"></div></section></main>`;
+  const host = $('#puerta'); ingresar({ host, dialogo: x => { host.innerHTML = x; }, cerrar: () => {} });
+}
+// Muestra la entrada o, si ya hay quién, la app en la pantalla que dice la dirección.
+function abrir() { if (sinEntrar()) { puerta(); return; } if ($('.app')) return; pintarApp(); vigilarAncho(); mover(...deHash()); }
 
 // --- Estado de la vista --------------------------------------------------------
 function mover(sec, tab) {
@@ -122,7 +130,7 @@ function pintarApp() {
 
 let pintada = '';
 function pintarVista() {
-  const el = $('#vista');
+  const el = $('#vista'); if (!el) return;
   if (!el) return;
   const act = document.activeElement, id = act && el.contains(act) ? act.id : '';
   const cursor = id && act.selectionStart != null ? [act.selectionStart, act.selectionEnd] : null;
@@ -341,12 +349,10 @@ document.addEventListener('change', e => {
   else if (s.matches('input.loc[type=checkbox][data-k]')) { ctx().e[s.dataset.k] = s.checked; pintarVista(); }
 });
 const deHash = () => { const [s, t] = location.hash.slice(1).split('/'); return [s || 'inicio', t]; };
-window.addEventListener('hashchange', () => { const [s, t] = deHash(); const ruta = SECCIONES.find(x => x.clave === S.sec).tableros.length > 1 ? `${S.sec}/${S.tab}` : S.sec; if (location.hash.slice(1) !== ruta) mover(s, t); });
+window.addEventListener('hashchange', () => { if (!$('.app')) return; const [s, t] = deHash(); const ruta = SECCIONES.find(x => x.clave === S.sec).tableros.length > 1 ? `${S.sec}/${S.tab}` : S.sec; if (location.hash.slice(1) !== ruta) mover(s, t); });
 
-pintarApp();
+abrir();
 activarTips();
-vigilarAncho();
-mover(...deHash());
 revalidar();   // con una sesión guardada, comprueba en segundo plano que la clave siga sirviendo
 // Enlace directo a una pestaña interna: nuevo.html?e=tab:cierre,hor:12#garantias fija el estado propio del tablero al abrir.
 const inicial = new URLSearchParams(location.search).get('e');

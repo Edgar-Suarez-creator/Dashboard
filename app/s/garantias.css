@@ -1,26 +1,23 @@
 /* Garantías: lo que solo usa este tablero. Todo va bajo .s-garantias o dentro de la ficha. */
-.s-garantias .tira { padding: 8px 0 0; }
-.s-garantias .tira-a { position: relative; height: 96px; border-radius: 12px; background: var(--sub); }
-.s-garantias .tira-a u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line2); }
-.s-garantias .tira-a i { position: absolute; top: 50%; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--sub); cursor: pointer; transition: transform .15s; }
-.s-garantias .tira-a i.acento { background: var(--acc); }
-.s-garantias .tira-a i:hover { transform: scale(1.5); z-index: 1; }
-.s-garantias .tira .gb-eje { grid-column: auto; }
-.s-garantias .rangos { margin-top: 12px; }
-.s-garantias .comp th { font-weight: 500; color: var(--ink2); padding-left: 18px; }
-.s-garantias .comp thead th { padding-left: 10px; }
-.s-garantias .comp tr.pri th { font-weight: 600; color: var(--ink); padding-left: 0; }
-.s-garantias .comp tr.pri td { font-weight: 600; }
+.s-garantias .gar-ley { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.s-garantias .garan .gb-e { max-width: 240px; flex-direction: column; align-items: flex-start; gap: 0; }
+/* Dos o tres tarjetas cortas al lado de una alta */
+.s-garantias .gar-col { display: grid; gap: 16px; align-content: stretch; }
+@container vista (min-width: 900px) {
+  .s-garantias .barra-f .buscar { flex-basis: 170px; }
+  .s-garantias .barra-f select.tf { max-width: 170px; }
+}
+.s-garantias .tg td.gar-e { min-width: 220px; }
+.s-garantias .tg td.gar-e .enl-f { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: left; }
+.s-garantias .tg td:not(.ancha), .s-garantias .tg td:not(.ancha) small { white-space: nowrap; }
+/* Todos los totales de un corte al otro */
+#dlg .gar-tot th { font-weight: 500; color: var(--ink2); padding-left: 18px; }
+#dlg .gar-tot thead th { padding-left: 10px; }
+#dlg .gar-tot tr.pri th { font-weight: 600; color: var(--ink); padding-left: 0; }
+#dlg .gar-tot tr.pri td { font-weight: 600; }
 #dlg .bit { display: grid; gap: 2px; }
 #dlg .bit li { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 12px; padding: 10px 14px; border-radius: 12px; }
 #dlg .bit li:first-child { background: var(--sub); }
 #dlg .bit li + li { border-top: 1px solid var(--line); border-radius: 0; }
 #dlg .bit b { font-size: var(--f1); font-weight: 600; color: var(--ink3); white-space: nowrap; }
 #dlg .bit p { white-space: pre-wrap; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
-
-/* En portátil la tabla de garantías (11 columnas) aprieta sus celdas para caber sin desplazamiento lateral. */
-@container vista (max-width: 1100px) {
-  .s-garantias #t-gar .tabla th, .s-garantias #t-gar .tabla td { padding-inline: 4px; }
-  .s-garantias #t-gar .tabla td.ancha { min-width: 112px; }
-  .s-garantias #t-gar .tabla td.cod { min-width: 0; max-width: 112px; overflow-wrap: anywhere; }
-}

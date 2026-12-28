@@ -1017,9 +1017,82 @@ async function acompanar(r, c) {
   const pie = [d.ficha ? irA(d, 'Abrir la ficha') : '', angosta() ? irA({ ...d, ficha: null }, 'Ver en el tablero') : ''].join('');
   r.html = r.html.replace(/(<div class="as-pie"><span>[^<]*<\/span>)<button[^>]*data-as="ir"[\s\S]*?<\/button>/, (_, x) => x + (pie && `<span class="as-pb">${pie}</span>`));
 }
+// Maneras de decir lo mismo que se cambian antes de buscar: «…, ábralo», «quién la fabrica», «qué me muestra el tablero X».
+function llana(p) {
+  let s = String(p).trim().replace(/^[¿¡\s]+|[?!.\s]+$/g, ''); const q = plano(s);
+  s = s.replace(/[\s,;:]+(?:deme|d[ií]game|quiero)(?: las)? (?:dos|ambas) cifras$/i, '');
+  const ab = s.match(/^(.{4,}?)\s*,\s*(?:[aá]bral[oa]s?|mu[eé]stremel[oa]s?|ll[eé]veme)$/i); if (ab) s = `abra ${ab[1]}`;
+  s = s.replace(/\bqui[eé]n(es)? (la |lo |las |los )?(?:fabrican?|suministran?|proveen?|venden?)\b/i, (m, a, b) => `de qué proveedor es ${b ? 'esa' : ''}`.trim());
+  if (/^(?:que|cual) (?:me |nos )?(?:muestra|trae|tiene|informacion (?:trae|tiene|muestra)) el tablero /.test(q)) s = s.replace(/^.*?el tablero /i, 'para qué sirve el tablero ');
+  return s.replace(/\b(m[aá]s )fresc([oa]s?)\b/gi, '$1reciente');
+}
+// Un dato de la única cosa de la que se venía hablando: «¿quién la fabrica?», «¿en qué porcentaje va?» tras una orden.
+async function deEso(Q, c) {
+  if (!conv || !conv.clave || conv.clave === 'general' || Q.codigos.length || Q.fechas.length) return null;
+  const el = (!conv.C || conv.clave === 'organigrama') && conv.q && Q.q.match(/^(?:y |e )?(?:cual|cuales|quien|quienes|cuant[oa]s) (?:de|entre) (?:ell[oa]s|es[oa]s) (?:es |son |estan? |hay )?(.+)$/);
+  if (el) { const g = conv, u = ULTIMO, r = await enTablero(conv.clave, `${plano(conv.q).replace(/[¿?]/g, '')} ${el[1]}`, c); if (r && !r.incompleta && r.texto !== (g.r || {}).texto) return r; conv = g; ULTIMO = u;
+    // Si la respuesta anterior fue una lista de nombres, se mira cada uno en su ficha.
+    const tb = String((g.r || {}).html || '').match(/<tbody>([\s\S]*?)<\/tbody>/), ns = tb ? [...tb[1].matchAll(/<tr[^>]*>\s*<td[^>]*>([\s\S]*?)<\/td>/g)].map(x => quita(x[1]).split(' · ')[0].trim()).filter(x => x.length > 4) : [], pal = raices(el[1].replace(/^(?:de|del|en) (?:el |la |los |las )?/, ''));
+    if (g.clave === 'organigrama' && ns.length && ns.length <= 12 && pal.length) {
+      const si = []; for (const x of ns) { const z = await enTablero('organigrama', `quien es ${x}`, c); if (z && !z.sinDatos && pal.every(w => raices(z.texto).includes(w))) si.push(x); } conv = g; ULTIMO = u;
+      return vestir({ html: `<p class="as-d">${si.length ? `<b>${h(rayar(si))}</b>.` : `Ninguno: de ${ns.length === 1 ? `la persona de la lista, ${h(ns[0])},` : `las ${ns.length} personas de la lista`} no hay quien cumpla «${h(el[1])}».`}</p>`, valor: si.length, destino: (g.r || {}).destino }, A[g.clave] && A[g.clave].listo); } }
+  const q = Q.q.replace(/^(?:y|e) /, ''), k = conv.q && leer(conv.q, Q.hoy).codigos, s = k && k.length === 1 && k[0].clase !== 'modulo' ? k[0].cod : '';
+  if (!s || Q.toks.length > 7 || !/^(?:de que|en que|que|cual|cuando|cuanto|donde|quien|como) /.test(q) || /\b(?:mas|menos|mejor|peor|cual de|l[oa]s que)\b/.test(q) || nombra(Q)) return null;
+  const pide = Q.toks.filter(t => !t.vacia && !t.relleno && !(t.t in OPS)); if (!pide.length && !/\b(?:proveedor|porcentaje)\b/.test(q)) return null;
+  const de = k[0].clase === 'odb' ? `la ODB ${s}` : s, g = conv, u = ULTIMO, r = await enTablero(conv.clave, `${q.replace(/ (?:esa|ese|eso|la|lo)$/, '').replace(/ (?:va|esta|es|lleva)$/, '')} de ${de}`, c);
+  if (r && !r.sinDatos && !r.incompleta && plano(r.texto).includes(plano(s)) && plano(r.lead || r.texto) !== plano((g.r || {}).lead || '')) return r;
+  conv = g; ULTIMO = u; return null;
+}
+// Dos preguntas que comparten de qué se habla: «biocampamentos: cómo va en obra y cuántos dossieres críticos tiene», «el 566, cuándo llega y qué asistencias».
+async function mismoSujeto(Q, c) {
+  const s = Q.q.replace(/\s+/g, ' ').trim(), m = s.match(/^(.+?) y (?=(?:cuant[oa]s?|que|cual(?:es)?|quien(?:es)?|cuando|donde|como)\b)(.+)$/); if (!m) return null;
+  const R = await Promise.all([m[1], m[2]].map(x => rango(leer(x), null))), k2 = (R[1].lista.find(x => x.nombrada && x.propias.size && x.k !== 'general') || {}).k || (/\bdossier/.test(leer(m[2]).q) ? 'dossieres' : ''); if (!k2) return null;
+  const Q1 = leer(m[1]), Q2 = leer(m[2]); if (Q2.codigos.length) return null;
+  const k = Q1.codigos.length === 1 ? Q1.codigos[0] : null, ini = !k && Q1.toks.find(t => !/^(?:para|de|del|en|el|la|los|las)$/.test(t.t)), num = !k && !ini ? null : s.match(/^(?:para |de |del |en )?(?:el |la )?(\d{3,4})\b/);
+  const dos = [...new Set([k2, ...(/^(?:dossieres|facilidades)$/.test(k2) ? ['qa'] : [])])], a3 = (await Promise.all(dos.map(x => area(x, c)))).filter(Boolean);
+  const de = k ? k.cod : num ? `CASE-${num[1].padStart(4, '0')}` : ini && ini.tipo === 'pal' && ini.t.length > 2 && !(ini.t in OPS) && !COMUN.test(ini.r) && a3.some(a => a.tablas.some(X => camposDe(X, ini.r).size)) ? ini.t : ''; if (!de) return null;
+  if (R[0].lista.some(x => x.k === k2 && x.nombrada)) return null;
+  const g = conv, u = ULTIMO, p1 = (num && !k ? m[1].replace(num[1], de) : m[1]).replace(/\b(?:digame|deme|quiero saber|necesito saber)\b/g, ' ').replace(/^(?:para )(?:el )?/, '').replace(/\s+/g, ' ').trim(), p2 = `${m[2].replace(/\b(?:le|les) (?=\w)/g, '').replace(/ (?:tiene|lleva) calidad$/, '').replace(/ (?:tiene|tienen|lleva|hay que tener listas?|hay que tener)$/, '')} de ${de}`;
+  const p0 = p1.replace(/ (?:en|de) (?:la )?(?:obra|construccion)\b/, ''), r1 = await resolver(p0, c, 1), malo = r => !r || r.sinDatos || r.incompleta;
+  let r2 = null; for (const x of k ? [k2] : [...dos].reverse()) { r2 = await enTablero(x, p2, c); if (!malo(r2)) break; } if (malo(r2) && !k) r2 = await resolver(p2, c, 1);
+  if (malo(r1) || malo(r2) || r1.accion || r1.texto === r2.texto) { conv = g; ULTIMO = u; return null; }
+  return juntas([r1, r2]);
+}
+// Comparar dos cortes («¿cuál se actualizó más reciente, calidad o taladros?») o dos llegadas del taladro («¿al 0008 o al 0391?»).
+async function dosFechas(Q, c) {
+  const q = Q.q, fin = async (cab, l, tarde, dice, destino, k) => { const o = [...l].sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : 0) * (tarde ? -1 : 1)), n = Math.abs(Math.round((Date.parse(o[0].f) - Date.parse(o[1].f)) / 864e5)); return vestir({ html: `<p class="as-d">${n ? dice(o, `${num(n)} ${n === 1 ? 'día' : 'días'}`) : `${h(o[0].n)} y ${h(o[1].n)} tienen la misma fecha.`}</p>${tablaHtml(cab, o.map(x => [h(x.n), h(L.fmtFecha ? L.fmtFecha(x.f) : fmt({ tipo: 'fecha' }, x.f))]))}`, valor: n, destino }, await area(k, c)); };
+  const cl = q.match(/\b(?:taladro|rig|entra|llega)\b/) && /\b(?:primero|antes|despues|ultimo)\b/.test(q) && q.match(/(?:^|[ ,])(?:al?|el|en|la)? ?(?:case|cluster|locacion)?[ -]?(\d{3,4}) [ou] (?:al?|el|en|la)? ?(?:case|cluster|locacion)?[ -]?(\d{3,4})$/);
+  if (cl) { const l = []; for (const x of [cl[1], cl[2]]) { const n = `CASE-${x.padStart(4, '0')}`, r = await enTablero('taladro', `cuando llega el taladro a ${n}`, c), m = r && !r.sinDatos && plano(r.texto).includes(plano(n)) && plano(r.texto).match(/\b\d{1,2} [a-z]{3} \d{4}\b/), f = m && L.leerFecha(m[0], Q.hoy); if (!f || !f.desde) return null; l.push({ n, f: f.desde, d: r.destino }); }
+    const tarde = /\b(?:despues|ultimo)\b/.test(q); return fin(['Clúster', 'Llega el taladro'], l, tarde, (o, n) => `El taladro llega ${tarde ? 'después' : 'primero'} a <b>${h(o[0].n)}</b>, ${n} ${tarde ? 'después' : 'antes'} que a ${h(o[1].n)}.`, l[0].d, 'taladro'); }
+  if (!/\b(?:corte|actualiz\w*)\b/.test(q) || !/\b(?:cuant[oa]s dias|diferencia|recient\w*|ultimo|primero|antes|viej\w*)\b/.test(q)) return null;
+  const m = q.match(/\b(?:de|del?|entre|tablero|corte) (?:el |la |los |las )?((?:\w+ ?){1,4}?),? (?:o|u|y|al|contra|que) (?:el |la |los |las )?(?:de )?(?:el |la |los |las )?((?:\w+ ?){1,4})$/); if (!m) return null;
+  const P = await portada(c), l = []; for (const x of [m[1], m[2]]) { const z = (await rango(leer(x), null)).lista.filter(y => y.k !== 'general' && y.nombrada).sort((a, b) => b.propias.size - a.propias.size || b.p - a.p)[0], a = z && await area(z.k, c), tb = a && (P.tableros || []).find(y => y.clave === z.k), f = tb && tb.corte || a && a.corte; if (!z || !/^\d{4}-\d\d-\d\d/.test(String(f))) return null; l.push({ n: tituloTab(z.k), f: String(f).slice(0, 10), k: z.k }); }
+  if (l[0].k === l[1].k) return null;
+  const viejo = /viej|primero|antes/.test(q); return fin(['Tablero', 'Corte'], l, !viejo, (o, n) => `El corte más ${viejo ? 'antiguo' : 'reciente'} es el de <b>${h(o[0].n)}</b>: ${n} ${viejo ? 'antes' : 'después'} que ${h(o[1].n)}.`, { sec: 'inicio', tab: 'inicio' }, 'general');
+}
+// «…según el organigrama y según el schedule»: la misma pregunta en cada tablero.
+async function segunCada(Q, c) {
+  const m = Q.q.match(/^(.+?) (?:segun|en|para) (?:el |la |los |las )?(\w+) y (?:segun|en|para) (?:el |la |los |las )?(\w+)$/); if (!m || !/\bcuant/.test(m[1])) return null;
+  const ks = []; for (const x of [m[2], m[3]]) { const z = (await rango(leer(x), null)).lista.find(y => y.nombrada && y.propias.size && y.k !== 'general'); if (!z) return null; ks.push(z.k); } if (ks[0] === ks[1]) return null;
+  const g = conv, q = m[1].replace(/^(?:la |el |los |las )?(gente|personas?|equipos?) (de(?:l)? .+?) cuant[oa]s (?:son|hay|estan)$/, (_, a, b) => `cuantas ${a === 'gente' ? 'personas' : a} hay ${b}`), rs = []; for (let i = 0; i < 2; i++) { const r = await enTablero(ks[i], `${q} en ${[m[2], m[3]][i]}`, c); if (!r || r.sinDatos || r.incompleta) { conv = g; return null; } rs.push(r); }
+  return juntas(rs);
+}
+// «cuántas actividades atrasadas tiene biocampamentos y cuántas gtc»: la segunda parte solo cambia el valor.
+async function otroValor(Q, c) {
+  const m = Q.q.match(/^(cuant[oa]s (?:\w+ ){1,4}(?:tienen?|hay|son|llevan?|estan)(?: (?:en|de|del))? (?:el |la |los |las )?)(\w{3,}) y cuant[oa]s (?:tienen? |en |de |del |son de )?(?:el |la |los |las )?(\w{3,})$/); if (!m) return null;
+  const [r1, r2] = [raiz(m[2]), raiz(m[3])], { lista } = await rango(Q, c), ab = lista.find(x => x.abierta && x.k !== 'general'), van = [...new Set([...(ab ? [ab.k] : []), ...lista.filter(x => x.k !== 'general' && (x.nombrada || x.abierta || x.p >= .4)).map(x => x.k)])].slice(0, 4);
+  for (const k of van) { const a = await area(k, c); if (!a || !a.tablas.some(X => { const s2 = camposDe(X, r2); return [...camposDe(X, r1)].some(x => s2.has(x)); })) continue;
+    const g = conv, rs = []; for (const v of [m[2], m[3]]) { const r = await enTablero(k, m[1] + v, c); if (r && !r.sinDatos && !r.incompleta) rs.push(r); } if (rs.length === 2 && rs[0].texto !== rs[1].texto) return juntas(rs); conv = g; }
+  return null;
+}
 async function resolver(pregunta, c, vuelta = 0) {
-  CTX = c; pregunta = L.sinSaludo(pregunta);
+  CTX = c; pregunta = L.sinSaludo(pregunta); if (!vuelta) pregunta = llana(pregunta);
   let Q = leer(pregunta); if (!Q.toks.length) return vestir(di('Escriba una pregunta.', { hecho: false }));
+  // «¿Quién maneja garantías?» pregunta por la persona del equipo, no por los proveedores de ese tablero.
+  if (!vuelta && /^quien(?:es)? (?:maneja\w*|lleva\w*|atiende\w*|gestiona\w*|se encargan? de|responden? por) (?:el |la |los |las )*(?:garantias?|inventarios?|preservacion|tracking|asistencias?|qa|calidad|logistica|materiales|planeacion|perforacion)$/.test(Q.q)) { const que = Q.q.match(/(\w+)$/)[1], r = await enTablero('organigrama', `quien lleva las ${que}`, c); if (r && !r.sinDatos && !r.incompleta) { if (que && !/^quien lleva las /.test(Q.q)) return resolver(`quien lleva las ${que}`, c); } }
+  // «¿Qué tableros están más viejos?»: pregunta por los tableros mismos.
+  if (!vuelta && /^(?:que|cual(?:es)?) (?:de los )?tableros? /.test(Q.q) && /\b(?:viej\w*|antigu\w*|recient\w*|actualiz\w*|desactualiz\w*|corte)\b/.test(Q.q)) { const g = conv, r = await enTablero('general', Q.crudo, c); if (r && !r.sinDatos && !r.incompleta) return r; conv = g; }
+  if (!vuelta && !PRIVADO.test(Q.q)) { const d = await deEso(Q, c) || await dosFechas(Q, c) || await segunCada(Q, c) || await otroValor(Q, c) || await mismoSujeto(Q, c); if (d) return d; }
   if (!vuelta) { const d = await dobles(Q, c); if (d) return d; }
   // Un dato que ningún tablero trae («¿cuánto pesa…?»): se dice, en vez de contestar otra cosa.
   const falta1 = Q.q.match(/\bcuanto (pesan?|miden?|consumen?)\b|\b(?:que|cual es el|cual es la|el|la) (color|tamano|altura|ancho|clima|salario|sueldo|marca|temperatura)(?: (?:tiene|de|del|hace|gana)\b|$)/);
@@ -1041,7 +1114,7 @@ async function resolver(pregunta, c, vuelta = 0) {
   // --- «Lléveme allá», «ábralo en el tablero»: al lugar de la última respuesta
   if (ULTIMO && /^(?:(?:quiero |quisiera |puedo )?(?:muestremel[oa]|muestramel[oa]|ensenemel[oa]|muestrel[oa]|verl[oa]|abramel[oa]|abrirl[oa])|lleveme)(?: por favor)?$|^(?:(?:lleve(?:me)?|lleva(?:me)?|vamos|vaya|ir|abra(?:lo|la|los|las)?|abrir(?:lo|la)?|muestre(?:me)?(?:lo|la|los|las)?|ver(?:lo|la|los|las)?|pase(?:me)?) )?(?:para |por |a |en |hasta )?(?:alla|alli|ahi|ese lugar|esa pantalla|ese tablero|el tablero|al tablero|la pantalla)$|^(?:abralo|abrala|abralos|abralas|vamos)$/.test(Q.q)) { const ok = !(c.S && c.ir) || await intento(() => ejecutar(ULTIMO, c), false); return vestir({ ...di(ok ? `Abrí ${dondeEs(completa(ULTIMO))}.` : `No pude abrir ${dondeEs(completa(ULTIMO))}.`), destino: ULTIMO, accion: 'ir' }); }
   // «Muéstremelas»: la lista de lo que se contó; si la respuesta no salió de una tabla, su lugar.
-  if (ULTIMO && /^(?:quiero |quisiera |puedo )?(?:muestremel[oa]s|muestramel[oa]s|ensenemel[oa]s|muestrel[oa]s|verl[oa]s|abramel[oa]s)(?: por favor)?$/.test(Q.q)) { const X = conv && (conv.C || conv.C2); if (X) return cerrar({ tipo: 'tabla', a: X.X.a, C: { ...X, op: 'listar', agrupa: false, grupo: [], distintos: '', campo: '', extremo: 0 } }, Q, c, { muestra: true, mueve: true }); return resolver('lleveme alla', c, 2); }
+  if (ULTIMO && /^(?:quiero |quisiera |puedo )?(?:muestremel[oa]s|muestramel[oa]s|ensenemel[oa]s|muestrel[oa]s|verl[oa]s|abramel[oa]s)(?: por favor)?$/.test(Q.q)) { const X = conv && (conv.C || conv.C2); if (X) return cerrar({ tipo: 'tabla', a: X.X.a, C: { ...X, op: 'listar', agrupa: false, grupo: [], distintos: '', campo: '', extremo: 0 } }, Q, c, { muestra: true, mueve: true }); if (conv && conv.r && conv.r.html && !conv.r.sinDatos) { if (c.S && c.ir) await intento(() => ejecutar(ULTIMO, c), false); return { ...conv.r, fue: true }; } return resolver('lleveme alla', c, 2); }
   // --- Señalar una fila de la respuesta anterior: «abra la segunda», «el primero»
   const nth = conv && conv.filas && conv.filas.length && Q.q.match(/^(?:(?:abra|abrir|abre|muestre\w*|ver|detalle|la ficha|ficha)\b.*?)?(?:y |el |la |los |las )*\b(primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|ultim[oa]|numero \d+)$/);
   const laFicha = conv && Q.q.match(/^(?:abra\w*|abrir|abre|muestre\w*|ver|lleveme a) (?:la |su |esa |el )?(?:ficha|detalle)$|^(?:abra|abrala|abralo|abrala|mas detalle|detalle|detalles)$/);
@@ -1053,7 +1126,7 @@ async function resolver(pregunta, c, vuelta = 0) {
   const nt = vuelta ? null : await sinTablero(Q, R, c, mueve || muestra); if (nt) return nt;
   // --- ¿Continúa la conversación?
   if (!vuelta) { const s = await enLaPantalla(Q, c, R, mueve, true); if (s) return s; }   // la persona cambió los filtros después de la última respuesta
-  if (conv && (!vuelta || vuelta > 1)) {
+  if (conv && (!vuelta || vuelta > 1) && !/^cuant[oa]s (?!de )\w+ .* y cuant[oa]s \w+/.test(Q.q)) {   // dos conteos completos no siguen a nada
     const s = await seguimiento(Q, c, R, mueve); if (s) return s;
   }
   if (!vuelta) { const s = await enLaPantalla(Q, c, R, mueve, false); if (s) return s; }
@@ -1131,7 +1204,7 @@ function partir(Q) {
 // «Del frente Exteriores: cuántas alertas hay y cuántas bloquean», «cuántas garantías son de M3 y cuántas de M4»: las dos partes sobre la misma tabla.
 // Lo que se dijo en la primera vale para la segunda, salvo que la segunda diga otro valor del mismo campo.
 async function dobleTabla(pregunta, c, antes) {
-  const Q = leer(L.sinSaludo(pregunta)); if (PRIVADO.test(Q.q) || !/ (?:y|e) .*\bcuant/.test(Q.q)) return null;
+  const Q = leer(L.sinSaludo(pregunta)); if (PRIVADO.test(Q.q) || !/ (?:y|e) .*\bcuant/.test(Q.q) || /\bfaltan?\b/.test(Q.q)) return null;   // «les falta A y a cuántas B» son dos preguntas aparte: juntas, las dos faltas se encadenarían
   const ps = partir(Q); if (!ps || ps.some(p => !/\bcuant[oa]s\b/.test(p))) return null;
   const { lista, r } = await rango(Q, c, false), nom = lista.find(x => x.nombrada && x.k !== 'general'), ks = nom ? [nom.k] : lista.filter(x => x.p >= .45).slice(0, 5).map(x => x.k); let mejor = null;
   for (const k of ks) { const a = await area(k, c); if (!a) continue;
@@ -1158,7 +1231,12 @@ async function dobles(Q, c) {
   if (PRIVADO.test(Q.q)) return null;
   const antes = conv, u0 = ULTIMO, deja = () => { conv = antes; ULTIMO = u0; return null; };
   let ps = partir(Q);
-  if (ps) for (const x of (await rango(Q, c, false)).lista.filter(x => x.k !== 'general' && (x.nombrada || x.abierta || x.p >= .45)).slice(0, 4)) { const a = await area(x.k, c); if (!a) continue; const t = paraArea(a, Q, c, c && c.S ? deTab(c.S.tab) : '', x.nombrada ? x.k : ''); if ((a.m.especiales || []).some(e => e.manda && seguro(() => e.puntaje(Q.plana, t), 0) >= .93)) return null; }
+  // Cada parte nombra su tablero («cuántas asistencias hay y cuántas garantías abiertas»): se parte siempre.
+  const nomP = ps ? await Promise.all(ps.map(async p => (await rango(leer(p), null)).lista.filter(x => x.nombrada && x.propias.size && x.k !== 'general').map(x => x.k))) : [], aparte = nomP.length > 1 && ps.every(p => /\bcuant/.test(p)) && nomP.every(n => n.length) && !nomP[0].some(k => nomP[1].includes(k));
+  if (ps && !aparte) for (const x of (await rango(Q, c, false)).lista.filter(x => x.k !== 'general' && (x.nombrada || x.abierta || x.p >= .45)).slice(0, 4)) { const a = await area(x.k, c); if (!a) continue; const t = paraArea(a, Q, c, c && c.S ? deTab(c.S.tab) : '', x.nombrada ? x.k : ''); if (x.k === 'asistencias' && ps.every(p => /\b(?:rspa|kom|hse|polizas?|acta)\b/.test(p))) return null;   // su checklist responde varios documentos juntos
+    const Q0 = leer(ps[0]), t0 = paraArea(a, Q0, c, c && c.S ? deTab(c.S.tab) : '', x.nombrada ? x.k : '');
+    // Manda el especial que necesita las dos partes («compare…»); si ya contesta la primera sola, la pregunta se parte.
+    if ((a.m.especiales || []).some(e => e.manda && seguro(() => e.puntaje(Q.plana, t), 0) >= .93 && (seguro(() => e.puntaje(Q0.plana, t0), 0) < .93 || !ps.every(p => /\bcuant/.test(p))))) return null; }
   // «cuántos son de estaciones y cuántos de exteriores», sin decir de qué: dos valores del mismo campo son una comparación dentro de esa tabla,
   // aunque también sean nombres de tablero. Manda el tablero abierto, luego el de la conversación; si se dijo «son», la gente.
   // Con el tablero dicho al final («… en el organigrama»), esa parte no es un valor: dice dónde.
@@ -1423,7 +1501,7 @@ async function sobreLoMismo(Q, c, C0) {
 let RECIENTES = [];
 const X0 = X => X.a.tablas.indexOf(X);
 async function recordar(r, c) {
-  if (!conv || !conv.q || !r || r.sinDatos || !conv.clave || conv.clave === 'general') return;
+  if (!conv || !conv.q || !r || r.sinDatos || r.compara || !conv.clave || conv.clave === 'general') return;
   const a = await area(conv.clave, c), Q = a && leer(conv.q); if (!Q) return;
   if (RECIENTES[0] && RECIENTES[0].clave !== a.clave) RECIENTES = [];
   const o = (await rango(Q, null)).r[a.clave] || {};
@@ -1438,10 +1516,17 @@ async function entreEsos(Q, c) {
   // Los de una misma tabla y un mismo campo: el grupo más numeroso; a igual número, el que se nombró de último.
   const gs = new Map(); for (const z of RECIENTES) { const id = `${X0(z.X)}|${z.k}`; gs.set(id, [...(gs.get(id) || []), z]); } const G0 = [...gs.values()].reverse().sort((x, y) => y.length - x.length)[0]; if (G0.length < 2) return null;
   const cu = m[1] || m[2], n = cu ? +cu || { dos: 2, tres: 3, cuatro: 4, cinco: 5 }[cu] : G0.length; if (n < 2 || n > G0.length) return null;
-  const L0 = G0.slice(-n), { X, k } = L0[0], a = X.a, g = conv, dicho = rayar(L0.map(x => x.dicho)), guarda = RECIENTES, resto = Q.q.replace(m[0], ' ').replace(/^(?:y|e) /, '').replace(/\s+/g, ' ').trim(), peor = /\b(?:peor|menos|menor|atrasad\w*|demorad\w*)\b/.test(resto), sup = /\b(?:mejor|peor|mas|menos|mayor|menor)\b/.test(resto), como = /\b(?:mejor|peor)\b|\b(?:va|van|adelantad\w*|atrasad\w*)\b/.test(resto);
+  const L0 = G0.slice(-n), { X, k } = L0[0], a = X.a, g = conv, dicho = rayar(L0.map(x => x.dicho)), guarda = RECIENTES, resto = Q.q.replace(m[0], ' ').replace(/^(?:y|e) /, '').replace(/\s+/g, ' ').trim(), peor = /\b(?:peor|menos|menor|atrasad\w*|demorad\w*)\b/.test(resto), sup = /\b(?:mejor|peor|mas|menos|mayor|menor|primero|antes|ultimo|despues)\b/.test(resto), como = /\b(?:mejor|peor)\b|\b(?:va|van|adelantad\w*|atrasad\w*)\b/.test(resto);
   const fin = r => { conv = { clave: a.clave, q: g.q, C: null, filas: null, r }; RECIENTES = guarda; return r; };
   if (sup && !como) {   // «¿cuál tiene más abiertas de los dos?»: la tabla agrupada, solo con ellos
     const C = compilar(X, leer(resto.replace(/^(?:cual|quien)\b/, `que ${plano(X.K.get(k).nombre)}`), Q.hoy)); if (C.agrupa && C.grupo[0] === k && C.extremo && !C.no.length) { C.filtros.push({ k, op: 'en', vs: new Set(L0.flatMap(x => x.vs)), partes: L0.map(x => x.vs), i: 0 }); const r = await cerrar({ tipo: 'tabla', a, C }, Q, c); if (!r.sinDatos) return r; }
+  }
+  if (/\b(?:primero|antes|ultimo|despues)\b/.test(resto)) {   // «¿cuál de los dos acaba primero?»: la fecha de cada uno
+    const w = leer(resto, Q.hoy).toks.map(t => t.r), fs = X.campos.filter(x => x.tipo === 'fecha'), nom = x => plano(`${x.nombre} ${(x.sinonimos || []).join(' ')}`), f = fs.find(x => /\b(?:acab|termin|finaliz|cierr|sal)/.test(resto) ? /\b(?:fin|salida|cierre|entrega)\b/.test(nom(x)) : /\b(?:empie|comien|inici|arranc|lleg|entr)/.test(resto) ? /\b(?:comienzo|inicio|entrada|llegada|arranque)\b/.test(nom(x)) : raices(x.nombre).some(z => w.includes(z)));
+    if (f) for (const x of L0) {   // manda la fecha que da el resumen de cada uno; si no la trae, la última de sus filas
+      const r = await enTablero(a.clave, `como va ${x.dicho}`, c), m = r && !r.sinDatos && plano(r.texto).match(new RegExp(`${plano(f.nombre)} (\\d{1,2} [a-z]{3} \\d{4})`)), l = m && L.leerFecha(m[1], Q.hoy); x.df = l && l.desde || ''; }
+    const v = f && L0.map(x => { if (L0.every(z => z.df)) return { ...x, d: x.df }; const ds = X.T.filas.filter(y => x.vs.includes(String([X.val(y, k)].flat()[0]))).map(y => X.val(y, f.k)).filter(Boolean).sort(); return { ...x, d: ds[ds.length - 1] }; });
+    if (v && v.every(x => x.d)) { const tarde = /\b(?:ultimo|despues)\b/.test(resto), o = [...v].sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0) * (tarde ? -1 : 1)); return fin(vestir({ html: `<p class="as-d">${o[0].d === o[1].d ? `${h(dicho)} tienen la misma fecha.` : `<b>${h(o[0].dicho)}</b>, el ${h(fmt(f, o[0].d))}.`}</p>${tablaHtml([X.K.get(k).nombre, f.nombre], o.map(x => [h(x.dicho), h(fmt(f, x.d))]))}`, valor: o[0].d, sujeto: o[0].dicho, destino: o[0].destino, compara: true }, a)); }
   }
   const de = []; for (const x of L0) { const r = como && !/\bcomo va|avance/.test(plano(x.q)) ? await enTablero(a.clave, `como va ${x.dicho}`, c) : { valor: x.valor, lead: x.lead, destino: x.destino }; if (!r || r.sinDatos || !r.lead) return null; de.push({ ...x, valor: r.valor, lead: r.lead, destino: r.destino }); }
   if (!sup || !de.every(x => typeof x.valor === 'number')) { return fin(vestir({ html: `<p class="as-d">De ${h(dicho)}:</p><ul class="as-l">${de.map(puntoDe).join('')}</ul>`, valor: de.length, destino: de[0].destino }, a)); }

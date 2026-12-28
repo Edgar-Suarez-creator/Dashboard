@@ -1,22 +1,27 @@
 // Garantías: seguimiento a garantías con proveedores. Lee DATA y PREV de la página publicada del tablero.
 // Inventario de funciones que cumple: inventario/14_garantias.md
 import { h, ico, num, mu, filtra } from '../util.js';
-import { barras, anillos, chispa, partida, minicols } from '../graficos.js';
+import { barras } from '../graficos.js';
 import { tarjetaTabla, barraFiltros, filtrar, estadoTabla } from '../tabla.js';
-import { cifra, tarjeta, nada, pestanas, selector, datos, texto, ficha as ventana, descargarCSV, fechaCorta, mesCorto, plural, porc, matriz, columnasPar, abre, boton } from '../comun.js';
+import { cifra, tarjeta, nada, pestanas, selector, datos, texto, ficha as ventana, descargarCSV, fechaCorta, mesCorto, plural, porc, columnasPar, diasEntre, abre } from '../comun.js';
 
 export const estilos = true;
 const T = 'gar';
-const NIV = ['CRÍTICO', 'ALTO', 'NORMAL', 'BAJO', 'Pendiente', 'Por confirmar', 'No disponible', 'Sin definir'];
+const NIV = ['CRÍTICO', 'ALTO', 'MEDIO', 'NORMAL', 'BAJO', 'Pendiente', 'Por confirmar', 'No disponible', 'Sin definir', 'N/a'];
 export const AG = ['0–90 días', '91–180 días', '181–365 días', 'Más de 365 días'];
 export const DUR = ['0–30 días', '31–90 días', '91–180 días', '181–365 días', 'Más de 365 días'];
+// Cuánto hace de la última entrada en la bitácora de una garantía abierta.
+const SEG = ['Hasta 7 días', '8 a 14 días', '15 a 30 días', 'Más de 30 días', 'Sin bitácora'];
+const MOV = { nueva: 'Nueva', cerrada: 'Se cerró', reabierta: 'Reabierta', bitacora: 'Con seguimiento', quieta: 'Sigue igual' };
 const DISC = ['Eléctrica', 'I&C', 'Mecánica', 'Civil', '(sin dato)'];
-const VIG = ['VIGENTE', 'EXPIRADA', 'Sin registro'];
+const VIG = ['VIGENTE', 'EXPIRADA', 'Sin registro', 'N/A'];
 const EST = { ABIERTA: 'Abierta', CERRADA: 'Cerrada', 'SIN CLASIFICAR': 'Sin clasificar' };
 const MESL = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const mesLargo = ym => `${MESL[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
 const frase = s => s ? String(s)[0].toUpperCase() + String(s).slice(1).toLowerCase() : '';
 const media = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+// El mismo sitio escrito con o sin tilde, espacio o guion cuenta una sola vez.
+const sitio = u => String(u || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
 const abiertas = rs => rs.filter(r => r.estado === 'ABIERTA'), cerradas = rs => rs.filter(r => r.estado === 'CERRADA');
 const distintos = (rs, de) => new Set(rs.map(de)).size;
 
@@ -29,6 +34,11 @@ export async function cargar({ texto: leer, constante, tablero }) {
     r.durb = d == null ? '' : d <= 30 ? DUR[0] : d <= 90 ? DUR[1] : d <= 180 ? DUR[2] : d <= 365 ? DUR[3] : DUR[4];
     r.vig = r.vigencia || 'Sin registro';
     r.anio = r.fecha_apertura ? String(r.fecha_apertura).slice(0, 4) : 'Sin fecha';
+    r.anioc = r.fecha_cierre ? String(r.fecha_cierre).slice(0, 4) : '';
+    r.dseg = r.ult_bitacora ? diasEntre(r.ult_bitacora, D.today) : null;
+    r.seg = r.estado !== 'ABIERTA' ? '' : r.dseg == null ? SEG[4] : r.dseg <= 7 ? SEG[0] : r.dseg <= 14 ? SEG[1] : r.dseg <= 30 ? SEG[2] : SEG[3];
+    r.mov = r.nueva ? 'nueva' : r.cerrada_desde_corte ? 'cerrada' : r.reabierta ? 'reabierta' : r.bitacora_nueva ? 'bitacora' : r.estado === 'ABIERTA' ? 'quieta' : '';
+    r.sitio = sitio(r.ubic); r.equipo = r.tipo && r.tipo !== '(sin dato)' ? String(r.tipo).replace(/\s+/g, ' ') : 'Equipo sin nombre';
     r.crit = r.estado === 'ABIERTA' && ((r.dias || 0) > 180 || ['ALTO', 'CRÍTICO'].includes(r.nivel));
   });
   return { ...D, prev, anio: D.today.slice(0, 4) };
@@ -38,44 +48,59 @@ export const cabecera = c => `<span class="eti">${ico('reloj')}Corte ${h(c.D.cor
 
 // --- Tabla y filtros ---------------------------------------------------------------
 const insEstado = r => r.estado === 'ABIERTA' ? `<span class="ins e-INDETERMINADA">${ico('reloj')}Abierta</span>` : r.estado === 'CERRADA' ? `<span class="ins e-ELEGIBLE">${ico('ok')}Cerrada</span>` : `<span class="ins">${h(EST[r.estado] || r.estado)}</span>`;
-const marca = r => { const t = r.nueva ? 'Nueva' : r.cerrada_desde_corte ? 'Cerrada desde el corte' : r.reabierta ? 'Reabierta' : r.bitacora_nueva ? 'Bitácora' : ''; return t ? `<span class="ins min" data-tip="Cambió frente al corte anterior"><i></i>${t}</span>` : ''; };
-const dias = r => r.dias == null ? '—' : `<b class="${r.estado === 'ABIERTA' && r.dias > 180 ? 'mal' : ''}" data-tip="${r.estado === 'ABIERTA' ? 'Días abierta hasta el corte' : 'Días entre apertura y cierre'}">${num(r.dias)}</b>`;
-const COLS = [
-  { k: 'estado', t: 'Estado', val: r => r.estado, html: r => `<span class="fichas">${insEstado(r)}${marca(r)}</span>` },
-  { k: 'rep', t: 'Reporte', val: r => r.rep, html: r => `<button class="enl-f" ${abre(r.i)}>${h(r.rep || 'Sin VA')}</button><small class="bl">ODB ${h(r.odb)}</small>` },
-  { k: 'proveedor', t: 'Proveedor', clase: 'ancha', val: r => r.proveedor, html: r => `${h(r.proveedor)}${r.tipo && r.tipo !== '(sin dato)' ? `<small class="bl">${h(String(r.tipo).slice(0, 70))}</small>` : ''}` },
-  { k: 'disc', t: 'Disciplina', val: r => r.disc, html: r => `${h(r.disc)}<small class="bl">${h(r.grupo)}</small>` },
-  { k: 'mod', t: 'Mód.', val: r => r.mod, html: r => h(r.mod) },
-  { k: 'tag', t: 'TAG', clase: 'cod', val: r => r.tag, html: r => r.tag ? h(String(r.tag).split('\n')[0].slice(0, 28)) : '—' },
-  { k: 'nivel', t: 'Nivel', val: r => r.nivel, html: r => h(r.nivel || '—') },
-  { k: 'ap', t: 'Apertura', val: r => r.fecha_apertura, html: r => h(fechaCorta(r.fecha_apertura)) },
-  { k: 'ci', t: 'Cierre', val: r => r.fecha_cierre, html: r => h(fechaCorta(r.fecha_cierre)) },
-  { k: 'dias', t: 'Días', n: 1, val: r => r.dias, html: dias },
-  { k: 'ult', t: 'Bitácora', val: r => r.ult_bitacora, html: r => h(fechaCorta(r.ult_bitacora)) },
-];
+const fraseDias = r => r.estado === 'ABIERTA' ? 'Días abierta hasta el corte' : 'Días entre apertura y cierre';
+const COLS = {
+  gar: { k: 'tipo', t: 'Garantía', clase: 'ancha gar-e', val: r => r.equipo, html: r => `<button class="enl-f" ${abre(r.i)}>${h(r.equipo)}</button><small class="bl">${h(r.rep || 'Sin VA')} · ODB ${h(r.odb)}</small>` },
+  mov: { k: 'mov', t: 'Qué cambió', val: r => Object.keys(MOV).indexOf(r.mov), html: r => `<span class="mu"><i class="${r.mov === 'quieta' ? 'gris' : ''}"></i>${h(MOV[r.mov] || '—')}</span>` },
+  estado: { k: 'estado', t: 'Estado', val: r => r.estado, html: insEstado },
+  proveedor: { k: 'proveedor', t: 'Proveedor', clase: 'ancha', val: r => r.proveedor, html: r => h(r.proveedor) },
+  mod: { k: 'mod', t: 'Módulo', val: r => r.mod, html: r => `${h(r.mod)}<small class="bl">${h(r.disc)} · ${h(r.grupo)}</small>` },
+  ult: { k: 'ult', t: 'Último seguimiento', val: r => r.ult_bitacora, html: r => `${h(fechaCorta(r.ult_bitacora))}${r.estado === 'ABIERTA' && r.dseg != null ? `<small class="bl">${r.dseg ? `hace ${plural(r.dseg, 'día', 'días')}` : 'el día del corte'}</small>` : ''}` },
+  ap: { k: 'ap', t: 'Apertura', val: r => r.fecha_apertura, html: r => h(fechaCorta(r.fecha_apertura)) },
+  ci: { k: 'ci', t: 'Cierre', val: r => r.fecha_cierre, html: r => h(fechaCorta(r.fecha_cierre)) },
+  dias: { k: 'dias', t: 'Días', n: 1, val: r => r.dias, html: r => r.dias == null ? '—' : `<b class="${r.crit ? 'mal' : ''}" data-tip="${fraseDias(r)}">${num(r.dias)}</b>${r.estado === 'ABIERTA' ? `<small class="bl">desde ${h(fechaCorta(r.fecha_apertura))}</small>` : ''}` },
+};
 const enOrden = orden => (a, b) => (orden.indexOf(a) - orden.indexOf(b)) || String(a).localeCompare(String(b), 'es', { numeric: true });
 
-function def(c) {
-  const D = c.D, y = D.anio, igual = k => (r, x) => r[k] === x;
+// Cada pestaña arranca con lo suyo: el resumen, en las abiertas. Es un filtro como los demás: se ve en la barra y «Quitar filtros» lo quita.
+// `auto` recuerda el que puso la página, para cambiarlo al pasar de pestaña sin tocar el que eligió la persona.
+function arranque(c, tab) {
+  const e = (c.v.t || {})[T], quiere = tab === 'resumen' ? 'ABIERTA' : '';
+  if (e && (e.auto == null || e.auto !== (e.f || {}).estado || e.auto === quiere)) return;
+  c.v.t = { ...c.v.t, [T]: { ...estadoTabla(c.v, T), f: { ...((e || {}).f || {}), estado: quiere }, auto: quiere } };
+}
+
+function def(c, tab) {
+  const D = c.D, y = D.anio, igual = k => (r, x) => r[k] === x, e = estadoTabla(c.v, T), cierra = tab === 'cierre', cambia = tab === 'cambios', cer = cierra || e.f.estado === 'CERRADA', por = k => e.col === k;
   const d = {
-    id: T, cosa: 'garantías', titulo: 'Garantías', icono: 'lista', filas: D.items, por: 25, sinBarra: true, orden: ['dias', -1], cols: COLS,
+    id: T, cosa: 'garantías', icono: 'lista', filas: cierra ? cerradas(D.items) : cambia ? D.items.filter(r => r.mov) : D.items, por: 10, sinBarra: true, orden: cambia ? ['mov', 1] : ['dias', -1],
+    titulo: cierra ? 'Cerradas, de la más lenta a la más rápida' : cambia ? 'Garantía por garantía' : e.f.estado === 'ABIERTA' ? 'Abiertas, de la más vieja a la más nueva' : 'Garantías',
+    // La fecha que se muestra es la que sirve en cada caso; las otras aparecen si se ordena por ellas.
+    cols: [COLS.gar, ...(cambia ? [COLS.mov] : cierra || e.f.estado ? [] : [COLS.estado]), COLS.proveedor, COLS.mod, ...(por('ap') ? [COLS.ap] : []), ...(cer || por('ci') ? [COLS.ci] : []), ...(!cer || por('ult') ? [COLS.ult] : []), COLS.dias],
     filtros: [
-      { k: 'mes', t: 'Mes', de: r => [r.mes_apertura, r.mes_cierre], rot: mesLargo, baja: true, test: (r, x) => r.mes_apertura === x || r.mes_cierre === x },
+      ...(cierra || cambia ? [] : [{ k: 'estado', t: 'Estado', de: r => r.estado, orden: Object.keys(EST), rot: x => EST[x] || x, test: igual('estado') }]),
+      ...(cambia ? [{ k: 'mov', t: 'Qué cambió', de: r => r.mov, orden: Object.keys(MOV), rot: m => MOV[m], test: igual('mov') }] : []),
       { k: 'mod', t: 'Módulo', de: r => r.mod, rot: m => `Módulo ${String(m).replace(/^M/, '')}`, test: igual('mod') },
-      { k: 'proveedor', t: 'Proveedor', de: r => r.proveedor, test: igual('proveedor') },
       { k: 'disc', t: 'Disciplina', de: r => r.disc, orden: DISC, test: igual('disc') },
-      { k: 'estado', t: 'Estado', de: r => r.estado, orden: Object.keys(EST), rot: e => EST[e] || e, test: igual('estado') },
-      { k: 'grupo', t: 'Grupo de trabajo', de: r => r.grupo, test: igual('grupo') },
-      { k: 'nivel', t: 'Nivel', de: r => r.nivel, orden: NIV, test: igual('nivel') },
-      { k: 'aging', t: 'Antigüedad', de: r => r.aging, orden: AG, test: igual('aging') },
-      // Estos tres solo se ponen con un clic en su gráfica; puestos, aparecen en la barra para poder quitarlos.
-      { k: 'anio', t: 'Año de apertura', oculto: true, de: r => r.anio, test: igual('anio') },
+      { k: 'proveedor', t: 'Proveedor', de: r => r.proveedor, test: igual('proveedor') },
+      // Los demás se ponen con un clic en su gráfica; puestos, aparecen en la barra para poder quitarlos.
+      { k: 'aging', t: 'Antigüedad', oculto: true, de: r => r.aging, orden: AG, test: igual('aging') },
+      { k: 'grupo', t: 'Grupo', oculto: true, de: r => r.grupo, test: igual('grupo') },
+      { k: 'mes', t: 'Mes', oculto: true, de: r => [r.mes_apertura, r.mes_cierre], rot: mesLargo, baja: true, test: (r, x) => r.mes_apertura === x || r.mes_cierre === x },
+      { k: 'nivel', t: 'Nivel', oculto: true, de: r => r.nivel, orden: NIV, test: igual('nivel') },
+      { k: 'anio', t: 'Año de apertura', oculto: true, de: r => r.anio, rot: a => `Abiertas en ${a}`, test: igual('anio') },
+      { k: 'anioc', t: 'Año de cierre', oculto: true, de: r => r.anioc, rot: a => `Cerradas en ${a}`, test: igual('anioc') },
       { k: 'durb', t: 'Tiempo de cierre', oculto: true, de: r => r.durb, orden: DUR, test: igual('durb') },
-      { k: 'vig', t: 'Vigencia', oculto: true, de: r => r.vig, orden: VIG, rot: frase, test: igual('vig') },
+      { k: 'vig', t: 'Vigencia', oculto: true, de: r => r.vig, orden: VIG, rot: vigencia, test: igual('vig') },
+      { k: 'seg', t: 'Último seguimiento', oculto: true, de: r => r.seg, orden: SEG, test: igual('seg') },
+      ...(cambia ? [] : [{ k: 'mov', t: 'Qué cambió', oculto: true, de: r => r.mov, orden: Object.keys(MOV), rot: m => MOV[m], test: igual('mov') }]),
+      { k: 'mat', t: 'Material', oculto: true, de: r => r.tipo, test: igual('tipo') },
+      { k: 'sitio', t: 'Ubicación', oculto: true, de: r => r.sitio, rot: k => lugar(D, k), test: igual('sitio') },
+      { k: 'cyr', t: `Cerradas en ${y}`, oculto: true, de: () => '1', rot: () => `Cerradas en ${y}`, test: r => r.estado === 'CERRADA' && String(r.fecha_cierre || '').startsWith(y) },
     ],
-    chips: [{ k: 'crit', t: 'Abiertas críticas', test: r => r.crit }, { k: 'cyr', t: `Cerradas en ${y}`, test: r => r.estado === 'CERRADA' && String(r.fecha_cierre || '').startsWith(y) }],
+    chips: cierra ? [] : [{ k: 'crit', t: 'Críticas', test: r => r.crit }],
     busca: r => r._h || (r._h = [r.odb, r.reporte, r.proveedor, r.tag, r.tipo, r.ubic, r.sistema, r.subsistema, r.cod_material, r.descripcion, r.bitacora, r.obs, r.contacto, r.cerrado_por].join(' ')),
-    fila: r => `class="clic" ${abre(r.i)}`,
+    fila: r => `class="clic" ${abre(r.i)}`, vacio: 'Ninguna garantía con este filtro',
   };
   // Cada lista ofrece solo los valores que quedan con los demás filtros puestos.
   d.filtros.forEach(x => {
@@ -88,109 +113,99 @@ function def(c) {
 }
 
 // --- Piezas ---------------------------------------------------------------------
-// Barras de un campo: total a la derecha y, en naranja, lo abierto. `clic` da los atributos de cada barra.
-function porCampo(rs, de, { orden, tope, rot = x => x, clic, sel, base = rs.length } = {}) {
+const alClic = (f, k, x) => ({ sel: f[k] === x, attr: filtra(T, k, x) });
+const vigencia = v => v === 'N/A' ? 'No aplica' : frase(v);
+const corta = (t, n = 46) => String(t).length > n ? String(t).slice(0, n).replace(/\s+\S*$/, '') + '…' : t;
+const ley = (...x) => `<span class="gar-ley">${x.join('')}</span>`;
+// El nombre con el que se muestra un sitio: el que más se usa en la matriz.
+function lugar(D, k) {
+  const m = D._lug || (D._lug = D.items.reduce((o, r) => { if (r.sitio) { const t = String(r.ubic).replace(/\s+/g, ' ').trim(), x = o[r.sitio] || (o[r.sitio] = {}); x[t] = (x[t] || 0) + 1; } return o; }, {}));
+  return m[k] ? Object.entries(m[k]).sort((a, b) => b[1] - a[1])[0][0] : k;
+}
+// Barras de un campo. Naranja, las abiertas críticas; negro, las demás abiertas; gris, las cerradas (si el filtro las deja).
+function porCampo(rs, de, k, f, { orden, tope, rot = x => x, sub, clic = alClic } = {}) {
   const g = new Map();
-  rs.forEach(r => { const k = de(r); if (k == null || k === '') return; const o = g.get(k) || g.set(k, { k, n: 0, ab: 0 }).get(k); o.n++; if (r.estado === 'ABIERTA') o.ab++; });
-  let xs = [...g.values()];
-  xs.sort(orden ? (a, b) => enOrden(orden)(a.k, b.k) : (a, b) => b.n - a.n || String(a.k).localeCompare(String(b.k), 'es'));
-  if (tope) xs = xs.slice(0, tope);
+  rs.forEach(r => { const v = de(r); if (v == null || v === '') return; const o = g.get(v) || g.set(v, { v, rs: [], ab: 0, cr: 0 }).get(v); o.rs.push(r); if (r.estado === 'ABIERTA') o.ab++; if (r.crit) o.cr++; });
+  const xs = [...g.values()].sort(orden ? (a, b) => enOrden(orden)(a.v, b.v) : (a, b) => b.rs.length - a.rs.length || b.cr - a.cr || String(a.v).localeCompare(String(b.v), 'es')), ver = tope ? xs.slice(0, tope) : xs;
   if (!xs.length) return nada();
-  return barras(xs.map(o => ({ etiqueta: rot(o.k), partes: [{ valor: o.n - o.ab, tipo: '' }, { valor: o.ab, tipo: 'acento' }], valor: o.n, html: `<b>${num(o.n)}</b><small>${porc(o.n, base)}${o.ab ? ` · ${o.ab} ab.` : ''}</small>`,
-    tip: `${rot(o.k)} · ${plural(o.n, 'garantía', 'garantías')} · ${plural(o.ab, 'abierta', 'abiertas')}`, sel: sel === o.k, attr: clic(o.k) })), { max: Math.max(...xs.map(o => o.n)) * 1.05 });
+  return barras(ver.map(o => ({ etiqueta: corta(rot(o.v)), sub: sub ? sub(o.rs) : '', valor: o.rs.length, partes: [{ valor: o.cr, tipo: 'acento' }, { valor: o.ab - o.cr }, { valor: o.rs.length - o.ab, tipo: 'gris' }], html: `<b>${num(o.rs.length)}</b>`,
+    tip: `${rot(o.v)}: ${plural(o.rs.length, 'garantía', 'garantías')}, ${plural(o.ab, 'abierta', 'abiertas')}${o.cr ? ` y ${plural(o.cr, 'crítica', 'críticas')}` : ''}`, ...clic(f, k, o.v) })))
+    + (xs.length > ver.length ? `<p class="nota">Y ${num(xs.slice(tope).reduce((t, o) => t + o.rs.length, 0))} más de otros ${num(xs.length - ver.length)}.</p>` : '');
 }
-const leyenda = `${mu('on', 'Cerradas')}${mu('acento', 'Abiertas')}`;
-const busca = q => `data-a="busca" data-q="${h(q)}"`;
-
-// Cada garantía abierta, un punto sobre los días que lleva esperando. En naranja, las críticas.
-function tira(ab) {
-  const con = ab.filter(r => r.dias != null);
-  if (!con.length) return nada('No hay garantías abiertas con este filtro');
-  const bruto = Math.max(400, Math.ceil(Math.max(...con.map(r => r.dias)) / 100) * 100), cada = bruto > 1600 ? 400 : bruto > 800 ? 200 : 100;   // con más de ocho tramos las marcas se pisan
-  const max = Math.ceil(bruto / cada) * cada, casillas = {};
-  const puntos = [...con].sort((a, b) => a.dias - b.dias).map(r => {
-    const k = Math.round(r.dias / max * 60), n = casillas[k] = (casillas[k] || 0) + 1, salto = (n >> 1) * 13 * (n % 2 ? 1 : -1);
-    return `<i class="${r.crit ? 'acento' : ''}" style="left:${(r.dias / max * 100).toFixed(2)}%;margin-top:${salto - 5}px" ${abre(r.i)} ${boton} data-tip="${h(`${r.rep || 'Sin VA'} · ${r.proveedor} · ${num(r.dias)} días · ${r.disc} · nivel ${r.nivel || '—'}`)}"></i>`;
-  });
-  const ticks = Array.from({ length: Math.floor(max / cada) + 1 }, (_, i) => i * cada);
-  return `<div class="tira"><div class="tira-a">${[90, 180, 365].filter(t => t < max).map(t => `<u style="left:${t / max * 100}%" data-tip="${t} días"></u>`).join('')}${puntos.join('')}</div>
-    <div class="gb-eje">${ticks.map(t => `<span style="left:${t / max * 100}%">${num(t)}</span>`).join('')}</div></div>`;
-}
+const leyenda = rs => ley(mu('acento', 'Críticas'), mu('', 'Abiertas'), rs.some(r => r.estado !== 'ABIERTA') ? mu('gris', 'Cerradas') : '');
+const CRITICA = 'Crítica: más de 180 días abierta, o de nivel alto o crítico';
+// Los días de espera más largos de un grupo de abiertas.
+const espera = rs => { const x = abiertas(rs).map(r => r.dias || 0); return x.length ? `${x.length > 1 ? 'hasta ' : ''}${num(Math.max(...x))} días` : ''; };
+// Una barra por tramo; en naranja, los tramos desde `desde`.
+const tramos = (nombres, rs, k, f, desde) => rs.length ? barras(nombres.map((n, i) => { const x = rs.filter(r => r[k] === n); return { etiqueta: n, valor: x.length, tipo: i >= desde ? 'acento' : '', html: `<b>${num(x.length)}</b>`, tip: `${n}: ${x.length} de ${rs.length} (${porc(x.length, rs.length)})`, ...alClic(f, k, n) }; })) : nada('Ninguna garantía con este filtro');
 
 // --- Pestañas ---------------------------------------------------------------------
 function resumen(c, d, F, f) {
-  const D = c.D, x = F(), ab = abiertas(x), ce = cerradas(x), sin = x.length - ab.length - ce.length, y = D.anio, hoyMes = D.today.slice(0, 7);
-  const dur = ce.map(r => r.duracion).filter(n => n != null).sort((a, b) => a - b), crit = ab.filter(r => r.crit), anual = ab.filter(r => (r.dias || 0) > 365).length;
-  const delAnio = F('cyr').filter(r => r.estado === 'CERRADA' && String(r.fecha_cierre || '').startsWith(y)), sinFecha = ce.filter(r => !r.fecha_cierre).length;
-  // Meses seguidos desde la primera apertura hasta el mes del corte, sin el filtro de mes.
-  const fm = F('mes'), desde = fm.map(r => r.mes_apertura).filter(Boolean).sort()[0] || hoyMes, meses = [];
+  const D = c.D, x = F(), base = F('estado', 'crit', 'mov'), abB = abiertas(base), conCrit = abiertas(F('crit', 'estado')), crit = conCrit.filter(r => r.crit), conMov = abiertas(F('mov', 'estado')), quietas = conMov.filter(r => r.mov === 'quieta');
+  const vieja = abiertas(x).filter(r => r.dias != null).sort((a, b) => b.dias - a.dias)[0], unAnio = crit.filter(r => r.dias > 365).length, hoyMes = D.today.slice(0, 7);
+  // Aperturas y cierres miran toda la historia: no aplican los filtros de estado ni de tiempo.
+  const fm = F('mes', 'estado', 'crit', 'aging', 'seg', 'mov', 'anio', 'anioc', 'cyr'), hor = c.e.hor || '12', porAnio = hor === 'anio', desde = fm.map(r => r.mes_apertura).filter(Boolean).sort()[0] || hoyMes, meses = [];
   for (let m = desde; m <= hoyMes; m = (+m.slice(5) === 12 ? `${+m.slice(0, 4) + 1}-01` : `${m.slice(0, 4)}-${String(+m.slice(5) + 1).padStart(2, '0')}`)) meses.push(m);
-  const flujo = meses.map(m => ({ m, a: fm.filter(r => r.mes_apertura === m).length, c: fm.filter(r => r.mes_cierre === m).length,
-    saldo: fm.filter(r => r.mes_apertura && r.mes_apertura <= m && !(r.mes_cierre && r.mes_cierre <= m) && !(r.estado === 'CERRADA' && !r.fecha_cierre)).length }));
-  const hor = c.e.hor || '12', vistos = hor === '12' ? flujo.slice(-12) : flujo;
-  const fd = F('disc'), discs = DISC.filter(k => fd.some(r => r.disc === k)), fa = F('anio');
-  const anios = [...new Set(fa.map(r => r.anio))].sort((a, b) => (a === 'Sin fecha') - (b === 'Sin fecha') || a.localeCompare(b));
-  const viejas = [...ab].filter(r => r.dias != null).sort((a, b) => b.dias - a.dias);
-  const fag = F('aging');
-
+  const saldo = m => fm.filter(r => r.mes_apertura && r.mes_apertura <= m && !(r.mes_cierre && r.mes_cierre <= m) && !(r.estado === 'CERRADA' && !r.fecha_cierre)).length;
+  const flujo = porAnio ? [...new Set(meses.map(m => m.slice(0, 4)))].map(a => ({ m: a, a: fm.filter(r => r.anio === a).length, c: fm.filter(r => r.anioc === a).length, saldo: saldo(a === D.anio ? hoyMes : `${a}-12`) }))
+    : (hor === '12' ? meses.slice(-12) : meses).map(m => ({ m, a: fm.filter(r => r.mes_apertura === m).length, c: fm.filter(r => r.mes_cierre === m).length, saldo: saldo(m) }));
+  const t = k => num(flujo.reduce((s, o) => s + o[k], 0));
   return `
-    <section class="hero c5 fin"><header><span class="hero-ic">${ico('escudo')}</span><div><span class="eti">Garantías abiertas</span></div>
-      <span class="hero-i"><span class="ins">${plural(distintos(ab, r => r.proveedor), 'proveedor', 'proveedores')}</span>${ab.length ? `<span class="ins">media ${num(media(ab.map(r => r.dias || 0)))} días</span>` : ''}</span></header>
-      <p class="xl">${num(ab.length)}<small class="suf">de ${num(x.length)}</small></p>
-      ${chispa(flujo.map(o => o.saldo))}
-    </section>
-    <div class="c7 mosaico">
-      ${cifra({ titulo: 'Cerradas', icono: 'visto', valor: x.length ? num(100 * ce.length / x.length, 1) : '—', sufijo: '%', sel: f.estado === 'CERRADA', attr: filtra(T, 'estado', 'CERRADA'),
-        grafico: partida([{ valor: ce.length, clase: 'on', tip: `Cerradas: ${ce.length}` }, { valor: ab.length, clase: 'acento', tip: `Abiertas: ${ab.length}` }, { valor: sin, clase: 'gris', tip: `Sin clasificar: ${sin}` }]),
-        pie: `${mu('on', `Cerradas ${num(ce.length)}`)}${mu('acento', `Abiertas ${num(ab.length)}`)}` })}
-      ${cifra({ titulo: `Cerradas en ${y}`, icono: 'calendario', valor: num(delAnio.length), sel: !!f.cyr, attr: `data-a="tch" data-t="${T}" data-k="cyr"`, tip: sinFecha ? `${sinFecha} cerradas sin fecha de cierre no se cuentan` : '',
-        grafico: minicols(MESL.map((n, i) => { const m = `${y}-${String(i + 1).padStart(2, '0')}`, k = delAnio.filter(r => r.mes_cierre === m).length; return { valor: k, tip: `${n} ${y}: ${k}` }; })),
-        pie: '<span>ene</span><span>dic</span>' })}
-      ${cifra({ titulo: 'Tiempo medio de cierre', icono: 'reloj', valor: dur.length ? num(media(dur)) : '—', sufijo: 'días', attr: 'data-a="lentas"', tip: 'Muestra las cerradas, de la más lenta a la más rápida',
-        pie: dur.length ? `<span>Mediana <b>${num(dur[Math.floor(dur.length / 2)])}</b></span><span><b>${num(dur[0])}</b> a <b>${num(dur[dur.length - 1])}</b></span>` : '' })}
-      ${cifra({ titulo: 'Abiertas críticas', icono: 'alerta', valor: num(crit.length), sufijo: `de ${num(ab.length)}`, sel: !!f.crit, attr: `data-a="tch" data-t="${T}" data-k="crit"`, tip: 'Más de 180 días abiertas, o nivel alto o crítico',
-        grafico: partida([{ valor: crit.length, clase: 'acento', tip: `Críticas: ${crit.length}` }, { valor: ab.length - crit.length, clase: 'gris', tip: `Las demás: ${ab.length - crit.length}` }]),
-        pie: `<span><b>${num(anual)}</b> ${anual === 1 ? 'supera' : 'superan'} un año</span>` })}
-      <section class="card kpi dos-c riesgo"><span class="eti">${ico('reloj')}Abiertas más antiguas</span>
-        ${viejas.length ? `<ul>${viejas.slice(0, 3).map(r => `<li ${abre(r.i)} ${boton}><b>${h(r.rep || 'Sin VA')}</b><span>${h(String(r.tipo || '').slice(0, 44))}<small> ${h(r.proveedor)}</small></span><em>${num(r.dias)} d</em></li>`).join('')}</ul>${viejas.length > 3 ? `<p class="pie"><span>y ${viejas.length - 3} más</span></p>` : ''}` : '<p class="nada-g corta">Ninguna con este filtro</p>'}</section>
+    <div class="c12 mosaico cuatro">
+      ${cifra({ titulo: 'Garantías abiertas', icono: 'escudo', valor: num(abB.length), sufijo: `de ${num(base.length)}`, sel: f.estado === 'ABIERTA', attr: filtra(T, 'estado', 'ABIERTA'), tip: `De ${plural(distintos(abB, r => r.proveedor), 'proveedor', 'proveedores')}`, pie: `<span>${abB.length ? num(media(abB.map(r => r.dias || 0))) : 0} días en promedio</span>` })}
+      ${cifra({ titulo: 'Críticas', icono: 'alerta', valor: num(crit.length), sufijo: `de ${num(conCrit.length)}`, sel: !!f.crit, attr: `data-a="tch" data-t="${T}" data-k="crit"`, tip: CRITICA, pie: `<span>${num(unAnio)} ${unAnio === 1 ? 'supera' : 'superan'} un año</span>` })}
+      ${cifra({ titulo: 'Sin movimiento', icono: 'reloj', valor: num(quietas.length), sufijo: `de ${num(conMov.length)}`, sel: f.mov === 'quieta', attr: filtra(T, 'mov', 'quieta'), tip: 'Abiertas sin entradas nuevas en la bitácora frente al corte anterior', pie: `<span>desde el ${h(fechaCorta(D.prev.ref_ant))}</span>` })}
+      ${cifra({ titulo: 'La más vieja', icono: 'calendario', valor: vieja ? num(vieja.dias) : '—', sufijo: vieja ? 'días' : '', attr: vieja ? abre(vieja.i) : '', tip: vieja ? `${vieja.equipo} · ${vieja.proveedor}` : '', pie: vieja ? `<span>${h(corta(vieja.proveedor, 30))}</span>` : '<span>Ninguna abierta con este filtro</span>' })}
     </div>
-    ${tarjeta({ ancho: 'c8', titulo: 'Aperturas y cierres por mes', icono: 'barras', extra: `${mu('acento', `Aperturas ${num(vistos.reduce((t, o) => t + o.a, 0))}`)}${mu('on', `Cierres ${num(vistos.reduce((t, o) => t + o.c, 0))}`)}${selector('hor', hor, [['12', '12 meses'], ['todo', 'Todo']])}`,
-      cuerpo: columnasPar(vistos.map(o => ({ etiqueta: vistos.length > 14 ? (o.m.slice(5) === '01' ? o.m.slice(2, 4) : '') : mesCorto(o.m).split(' ')[0], a: o.a, b: o.c, sel: f.mes === o.m, attr: filtra(T, 'mes', o.m),
-        tip: `${mesLargo(o.m)}: ${o.a} abiertas en el mes, ${o.c} cerradas. Quedaban ${o.saldo} abiertas al final.` })), { tipoA: 'acento', tipoB: '' }) })}
-    ${tarjeta({ ancho: 'c4', titulo: 'Cerradas por disciplina', icono: 'resumen', cuerpo: discs.length ? anillos(discs.map(k => { const rs = fd.filter(r => r.disc === k), a = abiertas(rs), v = a.filter(r => (r.dias || 0) > 180).length;
-        return { valor: rs.length ? Math.round(100 * cerradas(rs).length / rs.length) : 0, html: `<b class="dato">${rs.length ? Math.round(100 * cerradas(rs).length / rs.length) : 0}</b>`, unidad: '%', pie: `<span class="eti">${h(k)} · ${num(rs.length)}</span>`,
-          tip: `${k}: ${a.length} abiertas, ${cerradas(rs).length} cerradas${v ? `, ${v} con más de 180 días` : ''}`, sel: f.disc === k, attr: filtra(T, 'disc', k) }; }), { max: 100, clase: 'dos' }) : nada() })}
-    ${tarjeta({ ancho: 'c6', titulo: 'Por año de apertura', icono: 'calendario', extra: leyenda, cuerpo: anios.length ? barras(anios.map(a => { const rs = fa.filter(r => r.anio === a), nc = cerradas(rs).length, na = abiertas(rs).length;
-        return { etiqueta: a, partes: [{ valor: nc, tipo: '' }, { valor: na, tipo: 'acento' }, { valor: rs.length - nc - na, tipo: 'gris' }], valor: rs.length, html: `<b>${num(rs.length)}</b><small>${porc(nc, rs.length)} cerrado</small>`,
-          tip: `${a}: ${rs.length} garantías · ${nc} cerradas · ${na} abiertas`, sel: f.anio === a, attr: filtra(T, 'anio', a) }; }), { max: Math.max(...anios.map(a => fa.filter(r => r.anio === a).length)) * 1.05 }) : nada() })}
-    ${tarjeta({ ancho: 'c6', titulo: 'Abiertas: días de espera', icono: 'reloj', extra: `${mu('on', 'Hasta 180 días')}${mu('acento', 'Críticas')}`,
-      cuerpo: `${tira(ab)}<p class="fichas rangos">${AG.map(k => `<button class="chip" aria-pressed="${f.aging === k}" ${filtra(T, 'aging', k)}>${k.replace(' días', '')} · ${abiertas(fag).filter(r => r.aging === k).length}</button>`).join('')}</p>` })}`;
+    ${tarjeta({ ancho: 'c7', titulo: f.estado || f.crit ? 'Qué proveedor tiene pendientes' : 'Garantías por proveedor', icono: 'usuario', extra: leyenda(x), cuerpo: porCampo(F('proveedor'), r => r.proveedor, 'proveedor', f, { tope: 12, sub: espera }) })}
+    <div class="c5 gar-col">
+      ${tarjeta({ ancho: '', titulo: 'Cuánto llevan abiertas', icono: 'calendario', extra: ley(mu('acento', 'Más de 180 días')), cuerpo: tramos(AG, abiertas(F('aging')), 'aging', f, 2) })}
+      ${tarjeta({ ancho: '', titulo: 'Hace cuánto fue el último seguimiento', icono: 'doc', extra: ley(mu('acento', 'Más de 14 días')), cuerpo: tramos(SEG, abiertas(F('seg')), 'seg', f, 2) })}
+    </div>
+    <div class="c5 gar-col">
+      ${tarjeta({ ancho: '', titulo: 'En qué módulo', icono: 'ruta', cuerpo: porCampo(F('mod', 'grupo'), r => `${r.mod}|${r.grupo}`, '', f, { rot: v => v.replace(/^M/, 'Módulo ').replace(/\|0$/, ' · sin grupo').replace('|', ' · '), clic: (e, k, v) => { const [m, g] = v.split('|'); return { sel: e.mod === m && e.grupo === g, attr: `data-a="mg" data-m="${h(m)}" data-g="${h(g)}"` }; } }) })}
+      ${tarjeta({ ancho: '', titulo: 'De qué disciplina', icono: 'llave', cuerpo: porCampo(F('disc'), r => r.disc, 'disc', f) })}
+    </div>
+    ${tarjeta({ ancho: 'c7', titulo: '¿Se cierran al ritmo que llegan?', icono: 'barras', extra: `${ley(mu('acento', `Abiertas ${t('a')}`), mu('', `Cerradas ${t('c')}`))}${selector('hor', hor, [['12', '12 meses'], ['anio', 'Por año'], ['todo', 'Todos los meses']])}`,
+      cuerpo: columnasPar(flujo.map(o => ({ etiqueta: porAnio ? o.m : flujo.length > 14 ? (o.m.slice(5) === '01' ? o.m.slice(0, 4) : '') : mesCorto(o.m).split(' ')[0], a: o.a, b: o.c, ...alClic(f, porAnio ? 'anio' : 'mes', o.m),
+        tip: `${porAnio ? o.m : mesLargo(o.m)}: se abrieron ${o.a} y se cerraron ${o.c}. Al final quedaban ${o.saldo} abiertas.` })), { tipoA: 'acento', tipoB: '' }) })}`;
 }
 
-function proveedores(c, d, F, f, q) {
-  const met = c.e.met || 'todas', solo = rs => met === 'abiertas' ? abiertas(rs) : rs, x = F();
-  const fp = solo(F('proveedor')), fg = solo(F('grupo', 'disc')), grupos = [...new Set(fg.map(r => r.grupo))].sort((a, b) => String(a).localeCompare(String(b), 'es')), discs = DISC.filter(k => fg.some(r => r.disc === k));
+function proveedores(c, d, F, f) {
+  const met = c.e.met || 'todas', solo = rs => met === 'abiertas' ? abiertas(rs) : rs, x = F(), sinUbic = x.filter(r => !r.sitio).length;
   return `
-    ${tarjeta({ ancho: 'c7', titulo: 'Proveedores', icono: 'usuario', extra: `<span class="eti">los 12 con más garantías</span>${selector('met', met, [['todas', 'Todas'], ['abiertas', 'Solo abiertas']])}`,
-      cuerpo: porCampo(fp, r => r.proveedor, { tope: 12, sel: f.proveedor, clic: k => filtra(T, 'proveedor', k), base: fp.length }) })}
-    ${tarjeta({ ancho: 'c5', titulo: 'Grupo de trabajo y disciplina', icono: 'tabla', cuerpo: grupos.length ? matriz(grupos, discs, (g, k) => { const rs = fg.filter(r => r.grupo === g && r.disc === k), a = abiertas(rs).length;
-        return { valor: rs.length, tip: `${g} · ${k}: ${rs.length}${a ? ` · ${a} abiertas` : ''}`, sel: f.grupo === g && f.disc === k, attr: `data-a="gd" data-g="${h(g)}" data-d="${h(k)}"` }; }) : nada() })}
-    ${tarjeta({ ancho: 'c6', titulo: 'Nivel de compromiso', icono: 'alerta', extra: leyenda, cuerpo: porCampo(F('nivel'), r => r.nivel, { orden: NIV, sel: f.nivel, clic: k => filtra(T, 'nivel', k) }) })}
-    ${tarjeta({ ancho: 'c6', titulo: 'Vigencia de la garantía', icono: 'escudo', extra: '<span class="eti">según la notificación al proveedor</span>', cuerpo: porCampo(F('vig'), r => r.vig, { orden: VIG, rot: frase, sel: f.vig, clic: k => filtra(T, 'vig', k) }) })}
-    ${tarjeta({ ancho: 'c6', titulo: 'Tipos de material', icono: 'caja', extra: '<span class="eti">los 10 más frecuentes</span>', cuerpo: porCampo(x.filter(r => r.tipo !== '(sin dato)'), r => r.tipo, { tope: 10, sel: q, clic: busca, base: x.length }) })}
-    ${tarjeta({ ancho: 'c6', titulo: 'Ubicaciones', icono: 'ruta', extra: '<span class="eti">las 10 con más garantías</span>', cuerpo: porCampo(x, r => r.ubic, { tope: 10, sel: q, clic: busca, base: x.length }) })}`;
+    ${tarjeta({ ancho: 'c7', titulo: 'Quién ha tenido más garantías', icono: 'usuario', extra: `${leyenda(solo(x))}${selector('met', met, [['todas', 'Todas'], ['abiertas', 'Solo abiertas']])}`, cuerpo: porCampo(solo(F('proveedor')), r => r.proveedor, 'proveedor', f, { tope: 12 }) })}
+    <div class="c5 gar-col">
+      ${tarjeta({ ancho: '', titulo: '¿La garantía sigue vigente?', icono: 'escudo', extra: `<small class="eti">Según la notificación al proveedor</small>`, cuerpo: porCampo(F('vig'), r => r.vig, 'vig', f, { orden: VIG, rot: vigencia }) })}
+      ${tarjeta({ ancho: '', titulo: 'Nivel de compromiso', icono: 'alerta', cuerpo: porCampo(F('nivel'), r => r.nivel, 'nivel', f, { orden: NIV, rot: v => v === 'N/a' ? 'Sin nivel' : frase(v) }) })}
+    </div>
+    ${tarjeta({ ancho: 'c6', titulo: 'Qué material falla más', icono: 'caja', cuerpo: porCampo(F('mat').filter(r => r.tipo !== '(sin dato)'), r => r.tipo, 'mat', f, { tope: 10 }) })}
+    ${tarjeta({ ancho: 'c6', titulo: 'Dónde han aparecido', icono: 'ruta', extra: sinUbic ? `<small class="eti">${num(sinUbic)} sin ubicación registrada</small>` : '', cuerpo: porCampo(F('sitio'), r => r.sitio, 'sitio', f, { tope: 10, rot: k => lugar(c.D, k) }) })}`;
 }
 
 function cierre(c, d, F, f) {
-  const ce = cerradas(F('durb')).filter(r => r.duracion != null), ds = ce.map(r => r.duracion).sort((a, b) => a - b), pronto = ce.filter(r => r.duracion <= 90).length, lentas = ce.filter(r => r.duracion > 365).length;
-  const porD = DISC.map(k => { const v = ce.filter(r => r.disc === k).map(r => r.duracion); return { k, n: v.length, m: media(v) }; }).filter(o => o.n).sort((a, b) => a.m - b.m);
+  const con = rs => rs.filter(r => r.duracion != null), ce = con(F()), ds = ce.map(r => r.duracion).sort((a, b) => a - b), y = c.D.anio, fd = con(F('durb')), pronto = fd.filter(r => r.duracion <= 90).length, lentas = fd.filter(r => r.duracion > 365).length;
+  const fc = F('cyr', 'anioc'), cyr = fc.filter(r => r.anioc === y), sinFecha = fc.filter(r => !r.fecha_cierre).length;
+  // Días en promedio por grupo; en naranja, los que pasan de un año.
+  const por = (rs, k, { orden, max = 99 } = {}) => {
+    const g = [...new Set(rs.map(r => r[k]))].filter(Boolean).map(v => { const xs = rs.filter(r => r[k] === v).map(r => r.duracion); return { v, n: xs.length, m: media(xs) }; }).sort(orden || ((a, b) => b.m - a.m)), ver = g.slice(0, max);
+    return !g.length ? nada() : barras(ver.map(o => ({ etiqueta: o.v, sub: plural(o.n, 'cierre', 'cierres'), valor: o.m, tipo: o.m > 365 ? 'acento' : '', html: `<b>${num(o.m)} días</b>`, tip: `${o.v}: ${num(o.m)} días en promedio, ${plural(o.n, 'garantía cerrada', 'garantías cerradas')}`, ...alClic(f, k, o.v) })))
+      + (g.length > ver.length ? `<p class="nota">Otros ${num(g.length - ver.length)} proveedores tardaron menos.</p>` : '');
+  };
+  const lento = ley(mu('acento', 'Más de un año'));
   return `
-    ${tarjeta({ ancho: 'c7', titulo: 'Cuánto tardó el cierre', icono: 'reloj', extra: '<span class="eti">garantías cerradas</span>', cuerpo: ce.length ? barras(DUR.map(k => { const n = ce.filter(r => r.durb === k).length;
-        return { etiqueta: k, valor: n, cero: true, tipo: k === DUR[4] ? 'acento' : '', html: `<b>${num(n)}</b><small>${porc(n, ce.length)}</small>`, tip: `${k}: ${n} de ${ce.length} cerradas`, sel: f.durb === k, attr: filtra(T, 'durb', k) }; })) : nada() })}
-    ${tarjeta({ ancho: 'c5', titulo: 'Indicadores de cierre', icono: 'grafico', cuerpo: !ce.length ? nada() : `${datos([['Media', `${num(media(ds))} días`], ['Mediana', `${num(ds[Math.floor(ds.length / 2)])} días`],
-        ['Disciplina más rápida', `${h(porD[0].k)} · ${num(porD[0].m)} días (${porD[0].n})`], ['Disciplina más lenta', `${h(porD[porD.length - 1].k)} · ${num(porD[porD.length - 1].m)} días (${porD[porD.length - 1].n})`],
-        ['En 90 días o menos', `${porc(pronto, ce.length)} (${pronto} de ${ce.length})`]])}
-        <p class="pie-b"><button class="btn" ${abre('lentas', 'lista')}>${ico('lista')}Cierres de más de un año · ${num(lentas)}</button></p>` })}`;
+    <div class="c12 mosaico cuatro">
+      ${cifra({ titulo: 'Tiempo medio de cierre', icono: 'reloj', valor: ds.length ? num(media(ds)) : '—', sufijo: 'días', pie: ds.length ? `<span>La mitad cerró en ${num(ds[Math.floor(ds.length / 2)])} días o menos</span>` : '' })}
+      ${cifra({ titulo: 'Cerradas en 90 días o menos', icono: 'visto', valor: fd.length ? porc(pronto, fd.length) : '—', pie: `<span>${num(pronto)} de ${num(fd.length)}</span>` })}
+      ${cifra({ titulo: 'Tardaron más de un año', icono: 'alerta', valor: num(lentas), sufijo: `de ${num(fd.length)}`, sel: f.durb === DUR[4], attr: filtra(T, 'durb', DUR[4]), pie: `<span>${porc(lentas, fd.length)} de las cerradas</span>` })}
+      ${cifra({ titulo: `Cerradas en ${y}`, icono: 'calendario', valor: num(cyr.length), sufijo: `de ${num(fc.length)}`, sel: !!f.cyr, attr: filtra(T, 'cyr', '1'), pie: `<span>${sinFecha ? `${plural(sinFecha, 'cerrada', 'cerradas')} sin fecha de cierre` : 'Todas con fecha de cierre'}</span>` })}
+    </div>
+    ${tarjeta({ ancho: 'c6', titulo: 'Con quién se demora más', icono: 'usuario', extra: lento, cuerpo: por(con(F('proveedor')), 'proveedor', { max: 16 }) })}
+    <div class="c6 gar-col">
+      ${tarjeta({ ancho: '', titulo: 'Cuánto tardaron en cerrar', icono: 'reloj', extra: ley(mu('acento', 'Más de un año')), cuerpo: tramos(DUR, fd, 'durb', f, 4) })}
+      ${tarjeta({ ancho: '', titulo: '¿Se cierra más rápido que antes?', icono: 'calendario', extra: `<small class="eti">Por año de cierre</small>`, cuerpo: por(con(fc), 'anioc', { orden: (a, b) => a.v.localeCompare(b.v) }) })}
+      ${tarjeta({ ancho: '', titulo: 'Qué disciplina tarda más', icono: 'llave', cuerpo: por(con(F('disc')), 'disc') })}
+    </div>`;
 }
 
 // Lo que cambió entre cortes: no depende de los filtros.
@@ -205,32 +220,47 @@ export const COMP = [['Garantías registradas', 'n', 1, 1], ['Módulo 3', 'n_M3'
   ['Abiertas', 'abiertas', 1, -1], ['Abiertas M4', 'ab_M4', 0, -1], ['Abiertas eléctrica', 'ab_Eléctrica', 0, -1], ['Abiertas I&C', 'ab_I&C', 0, -1], ['Abiertas mecánica', 'ab_Mecánica', 0, -1],
   ['Abiertas con más de 180 días', 'ab_180', 0, -1], ['Abiertas con más de un año', 'ab_365', 0, -1], ['Abiertas nivel alto o crítico', 'alto', 0, -1], ['Proveedores con garantías abiertas', 'prov_abiertas', 0, -1],
   ['Cerradas', 'cerradas', 1, 1], ['% de cierre', 'pct_cierre', 1, 1, 'pp'], ['Sin clasificar', 'sin', 0, -1], ['Antigüedad media de abiertas', 'aging_medio', 1, -1, 'días'], ['Tiempo medio de cierre', 'dur_media', 0, -1, 'días'], ['Mediana de cierre', 'dur_mediana', 0, -1, 'días']];
-function cambios(c) {
-  const D = c.D, P = D.prev, G = D.items, de = k => G.filter(LISTAS[k][2]), nu = de('nuevas'), ce = de('cerradas'), re = de('reabiertas'), bi = de('bitacora');
-  const quietas = abiertas(G).filter(r => !r.bitacora_nueva && !r.nueva).length, lista = (rs, f) => rs.slice(0, 3).map(f).join('') + (rs.length > 3 ? `<span>y ${rs.length - 3} más</span>` : '') || '<span>Ninguna</span>';
-  const fila = ([t, k, pri, bueno, uni]) => {
+// Lo que estaba abierto en el corte anterior, con los días que llevaba entonces.
+export const antesDe = (D, rs) => rs.filter(r => r.estado_ant === 'ABIERTA').map(r => ({ ...r, dias: r.fecha_apertura ? diasEntre(r.fecha_apertura, D.prev.ref_ant) : r.dias }));
+export const AHORA = [['Todas las abiertas', () => true], ['Módulo 3', r => r.mod === 'M3', 'mod', 'M3'], ['Módulo 4', r => r.mod === 'M4', 'mod', 'M4'], ['Eléctrica', r => r.disc === 'Eléctrica', 'disc', 'Eléctrica'], ['I&C', r => r.disc === 'I&C', 'disc', 'I&C'],
+  ['Mecánica', r => r.disc === 'Mecánica', 'disc', 'Mecánica'], ['Más de 180 días', r => r.dias > 180], ['Más de un año', r => r.dias > 365]];
+function cambios(c, d, F, f) {
+  const D = c.D, P = D.prev, x = F('mov'), de = k => x.filter(k === 'bitacora' ? r => r.bitacora_nueva : r => r.mov === k), n = k => de(k).length, ah = abiertas(x), an = antesDe(D, x);
+  const pares = AHORA.map(([t, test, k, v]) => ({ t, a: an.filter(test).length, b: ah.filter(test).length, k, v })).filter(o => o.a || o.b);
+  // A quién insistir: las abiertas que siguen igual, por proveedor, con los días desde la última entrada de su bitácora.
+  const quietas = F('mov', 'proveedor').filter(r => r.mov === 'quieta'), q = [...new Set(quietas.map(r => r.proveedor))].map(p => { const rs = quietas.filter(r => r.proveedor === p); return { p, n: rs.length, m: Math.max(...rs.map(r => r.dseg || 0)) }; }).sort((a, b) => b.m - a.m || b.n - a.n), ver = q.slice(0, 8);
+  const uno = k => { const r = de(k)[0]; return r ? `<span>${h(corta(r.proveedor, 30))}</span>` : '<span>Ninguna</span>'; };
+  const cif = (k, titulo, icono, pie, sufijo = '') => cifra({ titulo, icono, valor: num(n(k)), sufijo, sel: f.mov === k, attr: filtra(T, 'mov', k), pie });
+  return `
+    <div class="c12 mosaico cuatro">
+      ${cif('nueva', 'Nuevas', 'mas', uno('nueva'))}
+      ${cif('cerrada', 'Se cerraron', 'visto', uno('cerrada'))}
+      ${cif('bitacora', 'Tuvieron seguimiento', 'doc', '<span>Con entradas nuevas en la bitácora</span>', `de ${num(ah.length)}`)}
+      ${cif('quieta', 'Siguen igual', 'reloj', `<span>${n('reabierta') ? plural(n('reabierta'), 'reabierta', 'reabiertas') : 'Ninguna reabierta'}</span>`, `de ${num(ah.length)}`)}
+    </div>
+    ${tarjeta({ ancho: 'c6', titulo: 'Abiertas: antes y ahora', icono: 'barras', extra: `${ley(mu('', fechaCorta(P.ref_act)), mu('gris', fechaCorta(P.ref_ant)))}<button class="btn" ${abre('totales', 'totales')}>${ico('tabla')}Todos los totales</button>`,
+      cuerpo: pares.length ? barras(pares.map(o => ({ etiqueta: o.t, valor: o.b, antes: o.a, html: `<b>${num(o.b)}</b>${o.b !== o.a ? `<small>${o.b > o.a ? '+' : '−'}${num(Math.abs(o.b - o.a))}</small>` : ''}`, tip: `${o.t}: ${num(o.a)} en el corte anterior, ${num(o.b)} ahora`, ...(o.k ? alClic(f, o.k, o.v) : {}) }))) : nada('Ninguna abierta con este filtro') })}
+    ${tarjeta({ ancho: 'c6', titulo: 'A quién hay que insistir', icono: 'usuario', extra: '<small class="eti">Días desde el último seguimiento</small>', cuerpo: ver.length ? `${barras(ver.map(o => ({ etiqueta: o.p, sub: plural(o.n, 'garantía', 'garantías'), valor: o.m, cero: true, tipo: o.m > 14 ? 'acento' : '', html: `<b>${num(o.m)} días</b>`, tip: `${o.p}: ${plural(o.n, 'garantía sin movimiento', 'garantías sin movimiento')}. La última entrada fue hace ${num(o.m)} días.`, ...alClic(f, 'proveedor', o.p) })))}${q.length > ver.length ? `<p class="nota">Y otros ${num(q.length - ver.length)} proveedores.</p>` : ''}` : nada('Todas tuvieron seguimiento') })}
+    ${P.retiradas.length ? `<p class="c12 nota">Retiradas de la matriz: ${P.retiradas.map(r => `${h(r.reporte)} (${h(r.proveedor)}, fila ${h(r.fila)})`).join(' · ')}.</p>` : ''}`;
+}
+// Todos los totales de un corte al otro, de la matriz completa.
+function fichaTotales(D) {
+  const P = D.prev, fila = ([t, k, pri, bueno, uni]) => {
     const a = P.tot_ant[k], b = P.tot_act[k], dif = (b ?? 0) - (a ?? 0), cambia = Math.abs(dif) >= .05, fav = dif * bueno > 0, val = n => n == null ? '—' : `${num(n, 1)}${uni === 'pp' ? ' %' : uni ? ' ' + uni : ''}`;
     return `<tr class="${pri ? 'pri' : ''}"><th>${h(t)}</th><td class="n">${val(a)}</td><td class="n">${val(b)}</td><td class="n">${cambia ? `<span class="ins ${fav ? 'e-ELEGIBLE' : 'e-INDETERMINADA'}">${dif > 0 ? '+' : '−'}${num(Math.abs(dif), 1)}${uni ? ' ' + uni : ''}${!uni && a ? ` (${dif > 0 ? '+' : '−'}${num(Math.abs(100 * dif / a), 1)} %)` : ''}</span>` : '—'}</td></tr>`;
   };
-  return `
-    <div class="c12 mosaico cuatro">
-      ${cifra({ titulo: 'Nuevas en la matriz', icono: 'mas', valor: num(nu.length), attr: abre('nuevas', 'lista'), pie: lista(nu, r => `<span><b>${h(r.rep)}</b> ${h(String(r.proveedor).split(' ').slice(0, 2).join(' '))}</span>`) })}
-      ${cifra({ titulo: 'Cerradas desde el corte', icono: 'visto', valor: num(ce.length), attr: abre('cerradas', 'lista'), pie: lista(ce, r => `<span><b>${h(r.rep)}</b> ${h(fechaCorta(r.fecha_cierre))}</span>`) })}
-      ${cifra({ titulo: 'Reabiertas', icono: 'reinicio', valor: num(re.length), attr: abre('reabiertas', 'lista'), pie: lista(re, r => `<span><b>${h(r.rep)}</b></span>`) })}
-      ${cifra({ titulo: 'Bitácora actualizada', icono: 'doc', valor: num(bi.length), sufijo: `de ${num(P.tot_act.abiertas)} abiertas`, attr: abre('bitacora', 'lista'), pie: `<span><b>${num(quietas)}</b> sin movimiento</span>` })}
-    </div>
-    ${tarjeta({ ancho: 'c12', titulo: 'Totales de un corte al otro', icono: 'tabla', extra: '<span class="eti">de toda la matriz: no cambian con los filtros</span>',
-      cuerpo: `<div class="rollo"><table class="tabla comp"><thead><tr><th>Indicador</th><th class="n">${h(P.corte_ant)}</th><th class="n">${h(P.corte_act)}</th><th class="n">Variación</th></tr></thead><tbody>${COMP.map(fila).join('')}</tbody></table></div>
-        <p class="nota">${P.retiradas.length ? `Retiradas de la matriz: ${P.retiradas.map(r => `${h(r.reporte)} (${h(r.proveedor)}, fila ${h(r.fila)})`).join(' · ')}. ` : ''}${P.otros_estado.length ? `Otros cambios de estado: ${P.otros_estado.map(o => `ODB ${h(o.odb)}: ${h(o.de)} → ${h(o.a)}`).join(' · ')}. ` : ''}Las garantías se emparejan entre cortes por número ODB y reporte. Corte anterior: <b>${h(P.archivo_ant)}</b> · corte actual: <b>${h(P.archivo_act)}</b>.</p>` })}`;
+  return { clase: 'ancha', html: ventana({ titulo: 'Totales de un corte al otro', sub: 'De toda la matriz: no cambian con los filtros', cuerpo: `
+    <div class="rollo"><table class="tabla gar-tot"><thead><tr><th>Indicador</th><th class="n">${h(fechaCorta(P.ref_ant))}</th><th class="n">${h(fechaCorta(P.ref_act))}</th><th class="n">Variación</th></tr></thead><tbody>${COMP.map(fila).join('')}</tbody></table></div>
+    <p class="nota">${P.otros_estado.length ? `Otros cambios de estado: ${P.otros_estado.map(o => `ODB ${h(o.odb)}: ${h(o.de)} → ${h(o.a)}`).join(' · ')}. ` : ''}Las garantías se emparejan entre cortes por número ODB y reporte. Corte anterior: <b>${h(P.archivo_ant)}</b> · corte actual: <b>${h(P.archivo_act)}</b>.</p>` }) };
 }
 
+const PEST = ['resumen', 'proveedores', 'cierre', 'cambios'];
 export function vista(c) {
-  const d = def(c), e = estadoTabla(c.v, T), F = (...salvo) => filtrar(c.v, d, salvo), tab = c.e.tab || 'resumen', G = c.D.items, x = F();
-  const n = G.filter(r => r.nueva || r.cerrada_desde_corte || r.reabierta || r.bitacora_nueva).length;
-  const totales = `<span class="eti">${plural(abiertas(x).length, 'abierta', 'abiertas')} · ${plural(cerradas(x).length, 'cerrada', 'cerradas')} · ${plural(distintos(x, r => r.proveedor), 'proveedor', 'proveedores')}</span>`;
+  const tab = PEST.includes(c.e.tab) ? c.e.tab : 'resumen'; arranque(c, tab);
+  const d = def(c, tab), f = estadoTabla(c.v, T).f, F = (...salvo) => filtrar(c.v, d, salvo), n = c.D.items.filter(r => r.mov && r.mov !== 'quieta').length;
   return `${pestanas('tab', tab, [['resumen', 'Resumen'], ['proveedores', 'Proveedores y equipos'], ['cierre', 'Tiempo de cierre'], ['cambios', 'Cambios del corte', n]])}
-  ${tab === 'cambios' ? '' : barraFiltros(c.v, d)}
-  <div class="bento">${tab === 'cambios' ? cambios(c) : `${tab === 'proveedores' ? proveedores(c, d, F, e.f, e.q) : tab === 'cierre' ? cierre(c, d, F, e.f) : resumen(c, d, F, e.f)}${tarjetaTabla(c.v, { ...d, cabecera: totales })}`}</div>`;
+  ${barraFiltros(c.v, d)}
+  <div class="bento garan">${{ resumen, proveedores, cierre, cambios }[tab](c, d, F, f)}${tarjetaTabla(c.v, d)}</div>`;
 }
 
 // --- Ventanas ---------------------------------------------------------------------
@@ -255,19 +285,17 @@ function fichaGarantia(r) {
       ['Notificación al proveedor', /^\d{4}-\d\d-\d\d$/.test(r.notif_txt || '') ? v(f(r.notif_txt)) : v(r.notif_txt)], ['Vigencia', v(frase(r.vigencia))], ['Gestión de cierre (días de atraso)', r.atraso != null ? num(r.atraso) : ''], ['Último seguimiento', /^\d{4}-\d\d-\d\d$/.test(r.seguimiento || '') ? v(f(r.seguimiento)) : v(r.seguimiento)], ['Observaciones', v(r.obs)]])}` });
 }
 function listaGarantias(k, D) {
-  const [t, sub, test, campo] = LISTAS[k], rs = D.items.filter(test).sort((a, b) => (b[campo] ?? -1) - (a[campo] ?? -1));
+  const [t, sub, test, campo] = LISTAS[k], rs = D.items.filter(test).sort((a, b) => (b[campo] ?? -1) - (a[campo] ?? -1)), cols = [COLS.gar, COLS.estado, COLS.proveedor, COLS.mod, COLS.ap, COLS.ci, COLS.ult, COLS.dias];
   return { clase: 'ancha', html: ventana({ titulo: t, sub, cuerpo: `
     ${datos([['Garantías', num(rs.length)], ['Abiertas', num(abiertas(rs).length)], ['Cerradas', num(cerradas(rs).length)], ['Proveedores', num(distintos(rs, r => r.proveedor))]])}
-    ${rs.length ? `<div class="rollo"><table class="tabla tg"><thead><tr>${COLS.map(x => `<th class="${x.n ? 'n' : ''}">${h(x.t)}</th>`).join('')}</tr></thead><tbody>${rs.map(r => `<tr class="clic" ${abre(r.i)}>${COLS.map(x => `<td class="${x.n ? 'n' : ''}">${x.html(r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="nada-g corta">No hay garantías en esta condición</p>'}` }) };
+    ${rs.length ? `<div class="rollo"><table class="tabla tg"><thead><tr>${cols.map(x => `<th class="${x.n ? 'n' : ''}">${h(x.t)}</th>`).join('')}</tr></thead><tbody>${rs.map(r => `<tr class="clic" ${abre(r.i)}>${cols.map(x => `<td class="${x.n ? 'n' : ''}">${x.html(r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="nada-g corta">No hay garantías en esta condición</p>'}` }) };
 }
-export const ficha = (d, c) => d.tipo === 'lista' ? listaGarantias(d.id, c.D) : c.D.items[+d.id] ? { html: fichaGarantia(c.D.items[+d.id]) } : '';
+export const ficha = (d, c) => d.tipo === 'totales' ? fichaTotales(c.D) : d.tipo === 'lista' ? listaGarantias(d.id, c.D) : c.D.items[+d.id] ? { html: fichaGarantia(c.D.items[+d.id]) } : '';
 
 // --- Acciones propias ---------------------------------------------------------------
 export const acciones = {
-  // Cerradas, de la más lenta a la más rápida.
-  lentas: (d, c) => c.tabla(T, e => ({ f: { ...e.f, estado: 'CERRADA', crit: '' }, col: 'dias', dir: -1 }), true),
-  gd: (d, c) => c.tabla(T, e => { const puesto = e.f.grupo === d.g && e.f.disc === d.d; return { f: { ...e.f, grupo: puesto ? '' : d.g, disc: puesto ? '' : d.d } }; }),
-  busca: (d, c) => c.tabla(T, e => ({ q: e.q === d.q ? '' : d.q })),
+  // Módulo y grupo de trabajo a la vez: la barra de la gráfica es la pareja.
+  mg: (d, c) => c.tabla(T, e => { const puesto = e.f.mod === d.m && e.f.grupo === d.g; return { f: { ...e.f, mod: puesto ? '' : d.m, grupo: puesto ? '' : d.g } }; }),
   csv: (d, c) => {
     const filas = (c.v.res && c.v.res[T]) || c.D.items;
     descargarCSV(`garantias_${c.D.today}`, [['Fila MATRIZ', r => r.fila], ['Estado', r => r.estado], ['ODB', r => r.odb], ['Reporte QA', r => r.reporte], ['Proveedor', r => r.proveedor], ['Módulo', r => r.mod], ['Disciplina', r => r.disc], ['Grupo', r => r.grupo], ['Nivel', r => r.nivel],
