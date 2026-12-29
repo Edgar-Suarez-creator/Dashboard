@@ -9,10 +9,10 @@
     trk: "Tracking_Equipos/Ejecutable/Dashboard_Tracking_Equipos.html", inv: "Inventarios/Ejecutable/Dashboard_Inventarios.html",
     pano: "Panorama_3_Meses/Ejecutable/Panorama_3_Meses.html"
   };
-  const COD = { T: "Trabajo en campo", E: "Entrada a turno", RUB: "Rubiales", D: "Descanso", R: "Trabajo remoto", DS: "Descanso · día de salida",
+  const COD = { T: "Trabajo en campo", E: "Entrada a turno", RUB: "Rubiales", "CÑS": "Caño Sur", D: "Descanso", R: "Trabajo remoto", DS: "Descanso · día de salida",
     RS: "Remoto · día de salida", S: "Cambio de turno", V: "Vacaciones", C: "Compensatorio", CD: "Calamidad doméstica", L: "Licencia",
     I: "Incapacidad / novedad", M: "Novedad (M)", NR: "No reporta", DF: "Día de la familia", FIN: "Sin programación" };
-  const CAMPO = new Set(["T", "E", "RUB"]), SALE = new Set(["DS", "RS", "S"]), FUERA = new Set(["D", "DS", "RS", "S", "V", "C", "CD", "L", "I", "M", "NR", "DF", ""]);
+  const CAMPO = new Set(["T", "E", "RUB", "CÑS"]), SALE = new Set(["DS", "RS", "S"]), FUERA = new Set(["D", "DS", "RS", "S", "V", "C", "CD", "L", "I", "M", "NR", "DF", ""]);
   const SINON = { TRANSFORMADOR: ["TRANSFORMER"], BOMBA: ["PUMP"], VALVULA: ["VALVE"], TUBERIA: ["PIPE", "TUBE"], TUBO: ["PIPE", "TUBE"], TABLERO: ["SWITCHBOARD", "PANEL", "BOARD"],
     FILTRO: ["STRAINER", "FILTER"], VARIADOR: ["DRIVE", "VFD"], MEDIDOR: ["METER", "TRANSMITTER"], TRANSMISOR: ["TRANSMITTER"], CABLE: ["CABLE"], BRIDA: ["FLANGE"],
     CODO: ["ELBOW"], TANQUE: ["TANK"], BATERIA: ["BATTERY"], LUMINARIA: ["LUMINAIRE", "LIGHT"], EMPAQUE: ["GASKET"], ESPARRAGO: ["STUD"], TORNILLO: ["BOLT", "SCREW"] };
