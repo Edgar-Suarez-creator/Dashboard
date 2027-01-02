@@ -439,7 +439,7 @@ const CID=Math.random().toString(36).slice(2);
 let sb=null,online=false,lastId=0;
 function applyEvent(d){if(!d)return;
   if(d.k==="ov")(d.cambios||[]).forEach(c=>{if(c.code===null){if(ED.ov[c.nombre])delete ED.ov[c.nombre][c.fecha]}else{ED.ov[c.nombre]=ED.ov[c.nombre]||{};ED.ov[c.nombre][c.fecha]=c.code}});
-  else if(d.k==="mv"&&d.mv)ED.mv.push(d.mv);
+  else if(d.k==="mv"&&d.mv){if(!String(d.mv.nombre||"").includes("|"))ED.mv.push(d.mv)}
   else if(d.k==="vu"&&d.id){ED.vu=ED.vu||{};ED.vu[d.id]=d.v||null}
   else if(d.k==="np"&&d.p){ED.np=ED.np||[];if(!ED.np.some(x=>norm(x.nombre)===norm(d.p.nombre)))ED.np.push(d.p)}
   else if(d.k==="rm"&&d.op){ED.rm=ED.rm||[];ED.rm.push(d);RMV++;if(d.op==="asg")applyRM()}}
@@ -611,7 +611,7 @@ function rmState(){if(_rmV===RMV&&RMS)return RMS;_rmV=RMV;const S={al:{},hal:{},
   (ED.rm||[]).forEach(d=>{if(d.op==="add"){S.add.push(d.key);S.del.delete(d.key)}else if(d.op==="del")S.del.add(d.key);
     else if(d.op==="ren"){S.al[d.de]=d.a;delete S.al[d.a];S.del.delete(d.a)}else if(d.op==="renh"){S.hal[d.de]=d.a;delete S.hal[d.a]}});return RMS=S}
 function canon(k){if(!k)return k||"";const S=rmState();for(let i=0;i<8;i++){let n=S.al[k]||k;const j=n.indexOf("|"),h=n.slice(0,j);if(S.hal[h])n=S.hal[h]+n.slice(j);if(n===k)break;k=n}return k}
-function applyRM(){if(!DATA||!DATA.hab)return;(ED.rm||[]).forEach(d=>{if(d.op==="asg"&&!DATA.hab.filas.some(o=>norm(o.nombre)===norm(d.nombre))){const j=d.key.indexOf("|");
+function applyRM(){if(!DATA||!DATA.hab)return;(ED.rm||[]).forEach(d=>{if(d.op==="asg"&&!String(d.nombre||"").includes("|")&&!DATA.hab.filas.some(o=>norm(o.nombre)===norm(d.nombre))){const j=d.key.indexOf("|");
   DATA.hab.filas.push({hotel:d.key.slice(0,j),hab:d.key.slice(j+1),terna:d.t||"",nombre:d.nombre,c:[],nueva:true})}})}
 function keyAt(o,f){let k=rk(o);const n=norm(o.nombre),mv=(n?ED.mv.filter(m=>m.n===n):[]).concat(o.mv||[]).filter(m=>m.desde<=f);mv.sort((a,b)=>a.desde.localeCompare(b.desde)||a.ts.localeCompare(b.ts)).forEach(m=>k=m.a);
   if(o.alt&&!mv.length)return altAt(o,f);return canon(k)}
@@ -901,7 +901,7 @@ document.addEventListener("click",e=>{
   const re=e.target.closest("[data-rmed]");if(re){e.stopPropagation();editRoom(re.dataset.rmed);return}
   const ra=e.target.closest("[data-rmasg]");if(ra){e.stopPropagation();asgRoom(ra.dataset.rmasg);return}
   const rd=e.target.closest("[data-rmdel]");if(rd){e.stopPropagation();delRoom(rd.dataset.rmdel);return}
-  const ag=e.target.closest("[data-asg]");if(ag){doAsg(ag.dataset.asg);return}
+  const ag=e.target.closest("button[data-asg]");if(ag){doAsg(ag.dataset.asg);return}
   const mt=e.target.closest("[data-mvto]");if(mt){doMove(mt.dataset.mvto);return}
   const mv=e.target.closest("[data-mv]");if(mv){e.stopPropagation();openMove(mv.dataset.mv);return}
   const p=e.target.closest("[data-p]");if(p){e.preventDefault();openPerson(p.dataset.p);return}

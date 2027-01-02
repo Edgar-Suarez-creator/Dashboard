@@ -146,7 +146,7 @@
     RM.forEach(d => { if (d.op === "ren") { S.al[d.de] = d.a; delete S.al[d.a]; } else if (d.op === "renh") { S.hal[d.de] = d.a; delete S.hal[d.a]; } }); return RMS = S; }
   function canon(k) { if (!k) return ""; const S = rmState(); for (let i = 0; i < 8; i++) { let n = S.al[k] || k; const j = n.indexOf("|"), h = n.slice(0, j); if (S.hal[h]) n = S.hal[h] + n.slice(j); if (n === k) break; k = n; } return k; }
   function filasHab() { const F = (D.sch.hab || []).map(o => ({ hotel: o.h, hab: o.r, terna: o.t, nombre: o.n, alt: o.a, rubFuera: o.rf }));
-    RM.forEach(d => { if (d.op === "asg" && d.nombre && !F.some(o => norm(o.nombre) === norm(d.nombre))) { const j = d.key.indexOf("|"); F.push({ hotel: d.key.slice(0, j), hab: d.key.slice(j + 1), terna: d.t || "", nombre: d.nombre }); } });
+    RM.forEach(d => { if (d.op === "asg" && d.nombre && !String(d.nombre).includes("|") && !F.some(o => norm(o.nombre) === norm(d.nombre))) { const j = d.key.indexOf("|"); F.push({ hotel: d.key.slice(0, j), hab: d.key.slice(j + 1), terna: d.t || "", nombre: d.nombre }); } });
     NP.forEach(np => { if (np.hotel && !F.some(o => norm(o.nombre) === norm(np.nombre))) F.push({ hotel: np.hotel, hab: np.hab, terna: "", nombre: np.nombre }); });
     return F; }
   function keyAt(o, f) { let k = o.hotel + "|" + o.hab; const n = norm(o.nombre);
